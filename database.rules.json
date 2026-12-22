@@ -10,11 +10,12 @@
     "currentVersion": { ".read": true },
     "settings": { ".read": true },
 
+    // 비밀번호를 아직 정하지 않았으면(자리 표시 글자 그대로면) 아무도 쓸 수 없음
     // 입력한 비밀번호를 적어 두는 곳. 본인 칸에 쓰기만 가능하고 아무도 읽을 수 없음
     "editors": {
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.isString() && newData.val().length <= 100"
+        ".validate": "newData.isString() && newData.val().length <= 100 && newData.val() !== '여기에-' + '비밀번호'"
       }
     }
   }
