@@ -1267,28 +1267,11 @@ function restoreSelectedVersionData() {
     // [추가] 변경이력 패널 즉시 갱신 및 변경이력 모달 자동 표시
     if (Array.isArray(changeHistory) && changeHistory.length > 0) {
         renderChangeHistoryPanel();
-        // showChangeHistoryModal(); // 자동 팝업 제거
         // 변경이력이 있을 때 강제로 diff 갱신
         getCurrentDiffSummary();
     }
 }
 
-function showChangeHistoryModal() {
-    // 모바일(≤768px)에서는 자동으로 열지 않는다. 좁은 화면을 덮어 방해가 되므로,
-    // 사용자가 필요할 때 '변경 이력' 버튼으로 직접 열도록 한다. (데스크톱은 기존대로 자동 표시)
-    if (window.matchMedia && window.matchMedia('(max-width: 768px), (pointer: coarse)').matches) {
-        return;
-    }
-    // 변경이력 패널을 보이게 함
-    const panel = document.getElementById('changeHistoryPanel');
-    if (panel) {
-        panel.style.display = 'block';
-        // 변경이력 패널 내용 갱신
-        if (typeof renderChangeHistoryPanel === 'function') {
-            renderChangeHistoryPanel();
-        }
-    }
-}
 
 // 페이지 로드 시 이력 불러오기
 loadChangeHistory();
@@ -2834,7 +2817,6 @@ function showTab(tabName, event) {
         // 변경이력이 있을 때만 모달 팝업 + 표 갱신
         if (Array.isArray(changeHistory) && changeHistory.length > 0) {
             getCurrentDiffSummary();
-            showChangeHistoryModal();
             setTimeout(() => {
                 renderCurriculumTable();
             }, 100);
@@ -3173,7 +3155,7 @@ function editCourse(index) {
     form.professor.value = course.professor || '';
     form.description.value = course.description || '';
     // 모달 제목 항상 '교과목 수정'
-    document.querySelector('.modal-header h2').textContent = '교과목 수정';
+    document.querySelector('#courseModal .modal-header h2').textContent = '교과목 수정';
     // 수행평가기준 리스트 표시
     const matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
     const criteriaNames = [
@@ -3199,7 +3181,7 @@ function editCourse(index) {
     listHtml += '</ul>';
     const criteriaDiv = document.getElementById('coursePerformanceCriteria');
     if (criteriaDiv) criteriaDiv.innerHTML = listHtml;
-    showModal();
+    showModal('교과목 수정');
 }
 
 // 교과목 삭제
@@ -3891,17 +3873,16 @@ function drawSubjectTypeChart() {
 }
 
 // 모달 관련 함수
-function showModal() {
+function showModal(title = '교과목 추가') {
     if (!requireEditor()) return;
     document.getElementById('courseModal').style.display = 'block';
     document.body.classList.add('modal-open');
-    // 모달 제목 항상 '교과목 수정'으로 고정
-    document.querySelector('.modal-header h2').textContent = '교과목 수정';
+    document.querySelector('#courseModal .modal-header h2').textContent = title;
 }
 function closeModal() {
     document.getElementById('courseModal').style.display = 'none';
     document.getElementById('courseForm').reset();
-    document.querySelector('.modal-header h2').textContent = '교과목 추가';
+    document.querySelector('#courseModal .modal-header h2').textContent = '교과목 추가';
     editingIndex = -1;
 }
 
@@ -4170,6 +4151,13 @@ function initCoursesTableResize() {
     });
 }
 
+// Esc로 버전 창 닫기 (과목 입력 창은 입력 내용이 사라지므로 제외)
+document.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    if (document.getElementById('versionSaveModal').style.display === 'block') closeVersionSaveModal();
+    else if (document.getElementById('versionManagerModal').style.display === 'block') closeVersionManager();
+});
+
 // 모달 외부 클릭 시 닫기 - 외부 클릭 시 아무 반응 없음
 window.onclick = function(event) {
     const modal = document.getElementById('courseModal');
@@ -4386,8 +4374,8 @@ function editCourseFromMatrix(course, isDeleted = false) {
     listHtml += '</ul>';
     const criteriaDiv = document.getElementById('coursePerformanceCriteria');
     if (criteriaDiv) criteriaDiv.innerHTML = listHtml;
-    document.querySelector('.modal-header h2').textContent = '교과목 수정';
-    showModal();
+    document.querySelector('#courseModal .modal-header h2').textContent = '교과목 수정';
+    showModal('교과목 수정');
 }
 
 // 전체 화면 토글
@@ -9618,6 +9606,7 @@ function showVersionManager(event) {
             showFullVersionManager();
         } else {
             // 일반 버전 관리 모드
+            modal.querySelector('.modal-header h2').textContent = '버전 관리';
             modal.style.display = 'block';
             renderVersionList();
         }
@@ -9831,29 +9820,23 @@ function getVersionOrder() {
     }
 }
 
-// 이전 버전으로 이동
-function previousVersion() {
+// 버전 목록은 최신 버전이 앞에 있다. 이전(◀) = 더 오래된 쪽, 다음(▶) = 더 최근 쪽
+function moveVersion(step, edgeMessage) {
     const versionNames = getVersionOrder();
-    const currentIndex = versionNames.indexOf(currentVersion);
-    if (currentIndex > 0) {
-        const previousVersionName = versionNames[currentIndex - 1];
-        restoreVersion(previousVersionName);
-        showToast(`이전 버전 '${previousVersionName}'으로 이동했습니다.`);
-    } else {
-        showToast('첫 번째 버전입니다.');
+    const target = versionNames[versionNames.indexOf(currentVersion) + step];
+    if (!target) {
+        showToast(edgeMessage);
+        return;
     }
+    restoreVersion(target);
 }
-// 다음 버전으로 이동
+
+function previousVersion() {
+    moveVersion(1, '가장 오래된 버전입니다.');
+}
+
 function nextVersion() {
-    const versionNames = getVersionOrder();
-    const currentIndex = versionNames.indexOf(currentVersion);
-    if (currentIndex < versionNames.length - 1) {
-        const nextVersionName = versionNames[currentIndex + 1];
-        restoreVersion(nextVersionName);
-        showToast(`다음 버전 '${nextVersionName}'으로 이동했습니다.`);
-    } else {
-        showToast('마지막 버전입니다.');
-    }
+    moveVersion(-1, '가장 최근 버전입니다.');
 }
 
 // 버전 네비게이션 버튼 상태 업데이트
@@ -9861,15 +9844,15 @@ function updateVersionNavigationButtons() {
     const versionNames = getVersionOrder();
     const currentIndex = versionNames.indexOf(currentVersion);
 
-    const prevBtn = document.querySelector('.version-nav-btn[onclick=\"previousVersion()\"]');
-    const nextBtn = document.querySelector('.version-nav-btn[onclick=\"nextVersion()\"]');
+    const prevBtn = document.querySelector('[onclick="previousVersion()"]');
+    const nextBtn = document.querySelector('[onclick="nextVersion()"]');
 
     if (prevBtn) {
-        prevBtn.disabled = currentIndex <= 0;
+        prevBtn.disabled = currentIndex >= versionNames.length - 1;
     }
 
     if (nextBtn) {
-        nextBtn.disabled = currentIndex >= versionNames.length - 1;
+        nextBtn.disabled = currentIndex <= 0;
     }
 }
 
@@ -10179,6 +10162,14 @@ function renderCommonValuesNetworkGraph() {
     valueKeys.forEach(key => {
         valueCourseIds[key] = Array.from(new Set(valueCourseIds[key]));
     });
+    
+    const isEmpty = valueKeys.every(key => valueCourseIds[key].length === 0);
+    container.classList.toggle('is-empty', isEmpty);
+    if (isEmpty) {
+        container.style.display = 'block';
+        container.innerHTML = '<strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>아래 표에서 수정모드를 켜고 과목을 공통가치 칸으로 끌어다 놓으면 관계 그래프가 나타납니다.';
+        return;
+    }
     
     // 비교과 노드 ID 누락 검사 및 자동 복구
     const allExtracurricularIds = [];

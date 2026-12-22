@@ -5979,3 +5979,27 @@ body:not(.is-editor) :is(
 @media (max-width: 768px), (pointer: coarse) {
     #editLockButton { display: none !important; }
 }
+
+/* =========================================================
+   컴퓨터 화면: 도구줄 줄바꿈, 표 제목 줄 고정
+   ========================================================= */
+@media (min-width: 769px) and (pointer: fine) {
+    .matrix-controls { flex-wrap: wrap; }
+    .matrix-filters { flex: 0 1 auto; flex-wrap: wrap; gap: 6px 20px; margin-right: auto; }
+    .matrix-controls > .btn, .view-mode-switch, .filter-section { white-space: nowrap; }
+    #courses .table-container, #matrix .table-container {
+        max-height: calc(100vh - 24px);
+        overflow: auto !important;
+        padding-bottom: 0;
+        margin-bottom: 20px;
+    }
+    #matrix .table-container > div:has(> #matrixTable) { overflow: visible !important; }
+    #coursesTable > thead th, #matrixTable > thead th { box-shadow: 0 0 0 1px #c4c4c4; }
+    #coursesTable > thead, #matrixTable > thead { position: sticky; top: -1px; z-index: 20; background: #fff; box-shadow: 0 1px 0 #adb5bd; }
+}
+#commonValuesNetworkGraph.is-empty {
+    height: auto !important; min-height: 0 !important; padding: 28px 16px; box-sizing: border-box;
+    text-align: center; line-height: 1.8; color: #5b6577; background: #f8f9fb; border-radius: 10px;
+}
+/* 보기 전용일 때는 비어 있는 '작업' 열을 감춘다 */
+body:not(.is-editor) #coursesTable tr > :last-child:not([colspan]) { display: none; }
