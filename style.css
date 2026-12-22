@@ -6486,3 +6486,39 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
     #valueViewBox .value-detail > .value-course { position: fixed; left: 50%; bottom: 14px; z-index: 900; width: min(1040px, calc(100vw - 80px)); max-height: 40vh; margin: 0; overflow: auto; box-sizing: border-box; transform: translateX(-50%); box-shadow: 0 6px 26px rgba(20,35,60,.24); }
     #valueViewBox:has(.value-course) { padding-bottom: 190px; }
 }
+
+/* =========================================================
+   2.9 A3 내보내기
+   ========================================================= */
+#exportHost { position: fixed; left: -100000px; top: 0; }
+#exportRoot, #exportRoot .table-container, #exportRoot div:has(> table) { max-width: none !important; max-height: none !important; min-height: 0 !important; height: auto !important; overflow: visible !important; margin-left: 0 !important; margin-right: 0 !important; margin-bottom: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; }
+#exportRoot :is(th, td), #exportRoot thead { position: static !important; transform: none !important; }
+#exportRoot, #exportRoot * { transition: none !important; animation: none !important; }
+#exportRoot :is(.matrix-table, .curriculum-table, .common-values-table, .matrix-extra-table) { width: 100% !important; margin-bottom: 0 !important; }
+#exportRoot h3 { margin: 4px 0 6px !important; border: 0 !important; font-size: 18px; background: none !important; }
+#exportRoot .editable-cell { background-color: transparent; }
+#exportRoot.export-font :is(table, th, td, .course-block, .course-block-title) { font-size: var(--export-font) !important; }
+#exportRoot.export-font :is(.course-block-info, .course-credits-text) { font-size: calc(var(--export-font) - 2px) !important; }
+#exportDialog { width: min(1240px, 97vw); height: min(960px, 96vh); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 12px; margin: auto; box-sizing: border-box; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+#exportDialog[open] { display: flex; flex-direction: column; }
+#exportDialog::backdrop { background: rgba(0,0,0,.45); }
+.export-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 14px 20px; }
+.export-head h2 { margin: 0; font-size: 18px; }
+.export-head .close-btn { margin-left: auto; }
+.export-shape { display: inline-flex; border: 1px solid #ccd3dc; border-radius: 8px; overflow: hidden; }
+.export-shape button, .export-size button { min-height: 34px; padding: 0 14px; font: inherit; font-size: 13.5px; color: #2f3742; background: #fff; border: 0; cursor: pointer; }
+.export-shape button + button { border-left: 1px solid #ccd3dc; }
+.export-shape button[aria-pressed=true] { color: #1d4f95; background: #e5eefb; font-weight: 700; }
+.export-size { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: #5a6473; }
+.export-size button { min-width: 34px; padding: 0; font-size: 17px; border: 1px solid #ccd3dc; border-radius: 8px; }
+.export-size output { min-width: 74px; text-align: center; color: #232a34; }
+.export-preview { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: #e1e5ea; }
+.export-preview svg { max-width: 100%; max-height: 100%; width: auto; height: 100%; background: #fff; box-shadow: 0 1px 8px rgba(0,0,0,.22); }
+.export-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; }
+.export-actions p { flex: 1; margin: 0; font-size: 13px; color: #5a6473; }
+@media (max-width: 768px), (pointer: coarse) {
+    .value-course { padding: 10px 14px; }
+    .value-course dl { grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+    .value-course dl > div { grid-template-columns: 58px minmax(0, 1fr); }
+    .value-course dl > div:has(br), .value-course dl > div:nth-last-child(-n+1) { grid-column: 1 / -1; grid-template-columns: 82px minmax(0, 1fr); }
+}

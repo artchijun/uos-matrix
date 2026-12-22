@@ -99,13 +99,10 @@ Each tab has independent edit mode controls:
 - Save: `saveCurrentVersion()` overwrites the open version; `saveVersion()` opens the dialog for a new one. Both go through `writeVersion()`.
 - `getVersionOrder()` is newest first
 
-### Export System
-- **Excel Export**: Uses SheetJS library
-  - Preserves cell formatting and merged cells
-  - Includes all tabs as separate sheets
-- **PDF Export**: Uses jsPDF with autotable plugin
-  - Handles Korean text rendering
-  - Maintains table structure
+### Export System (`image-export.js`)
+- The visible table is cloned off screen, fitted to fill one A3 page, then measured: every painted box, line and text run becomes an entry in one display list.
+- Preview and PDF (browser print dialog) use that list as SVG, so text and lines stay vector and searchable. The PNG draws the same list on a canvas. Do not render the outputs separately: they would drift apart.
+- No export library is loaded.
 
 ### Firebase Integration Points
 - Connection monitoring via `.info/connected` ref
