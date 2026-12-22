@@ -269,20 +269,22 @@ function selectValue(key) {
 }
 
 /* ---------- 화면 만들기 ---------- */
-function renderCommonValuesNetworkGraph() {
-    const container = document.getElementById('commonValuesNetworkGraph');
-    if (!container || !document.getElementById('commonValues')?.classList.contains('active')) return;
-
+function destroyValueMap() {
     if (valueGraph) valueGraph.network.destroy();
     valueGraph = null;
     window.network = null;
     graphState.hoverNode = graphState.hoverValue = null;
+}
+
+// 보기 고르기는 16-value-views.js의 renderCommonValuesNetworkGraph()가 맡는다
+function renderValueMap() {
+    const container = document.getElementById('valueMapBox');
+    destroyValueMap();
 
     const model = buildGraphModel();
-    container.style.display = 'block';
     container.classList.toggle('is-empty', model.list.length === 0);
     if (model.list.length === 0) {
-        container.innerHTML = '<strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>' + (isTouchLayout() ? '컴퓨터에서 과목을 공통가치 칸에 배정하면 관계 그래프가 나타납니다.' : '「표 수정 켜기」를 누르고 아래 표에서 과목을 공통가치 칸으로 끌어다 놓으면 관계 그래프가 나타납니다.');
+        container.innerHTML = '<strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>' + (isTouchLayout() ? '컴퓨터에서 과목을 공통가치 칸에 배정하면 관계 그래프가 나타납니다.' : '위의 「눌러서 배정」에서 고르거나, 「표 수정 켜기」를 누르고 아래 표에서 과목을 공통가치 칸으로 끌어다 놓으면 관계 그래프가 나타납니다.');
         return;
     }
     if (!model.list.some(i => i.id === graphState.node)) graphState.node = null;

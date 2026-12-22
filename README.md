@@ -49,6 +49,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/13-undo.js` | 되돌리기·다시 하기 |
 | `js/14-compare.js` | 두 버전 비교 |
 | `js/15-criteria-coverage.js` | 수행평가 기준 18개별 충족 분석 |
+| `js/16-value-views.js` | 공통가치 보기 네 가지: 영역 지도, 학년별 흐름, 분야별 흐름, 눌러서 배정 |
 | `image-export.js` | PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |
 

@@ -1574,7 +1574,7 @@ function exportTableAsPDF(tableSelector, titleSelector, filenamePrefix) {
                 '.table-container{max-height:none!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important}' +
                 'div[data-map-ov]{overflow:visible!important;height:auto!important;max-height:none!important}' +
                 '.matrix-table,.curriculum-table,.common-values-table,.matrix-extra-table{width:100%!important;min-width:0!important}' +
-                '.vis-network{display:none!important}' +
+                '#commonValuesNetworkGraph{display:none!important}' +
                 'th,td{background-clip:padding-box!important;position:static!important}' +
                 'thead th{z-index:auto!important}' +
                 fontCss +
@@ -1677,7 +1677,7 @@ function exportTableAsPDF(tableSelector, titleSelector, filenamePrefix) {
                 fstyle = fstyle || null;
                 const extra = document.createElement('style');
                 extra.textContent =
-                    '#pdfImgHost .map-ctrls,#pdfImgHost .vm-toggle,#pdfImgHost .vis-network{display:none!important}' +
+                    '#pdfImgHost .map-ctrls,#pdfImgHost .vm-toggle,#pdfImgHost #commonValuesNetworkGraph{display:none!important}' +
                     '#pdfImgHost .table-container{max-height:none!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important}' +
                     '#pdfImgHost th,#pdfImgHost td{background-clip:padding-box!important;position:static!important}' +
                     '#pdfImgHost .matrix-table,#pdfImgHost .curriculum-table,#pdfImgHost .common-values-table,#pdfImgHost .matrix-extra-table{width:100%!important;min-width:0!important}';

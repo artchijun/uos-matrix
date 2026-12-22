@@ -46,6 +46,7 @@ function setEditor(on) {
     document.body.classList.toggle('is-editor', on);
     const button = document.getElementById('editLockButton');
     if (button) button.textContent = on ? '🔓 편집 끝' : '🔒 편집 시작';
+    renderCommonValuesNetworkGraph(); // '눌러서 배정' 단추를 켜거나 끈다
 }
 
 function requireEditor() {
