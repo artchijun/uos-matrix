@@ -577,7 +577,7 @@ function handleCommonValuesDrop(e) {
         parsedData = JSON.parse(data);
     } catch {
         // JSON 파싱 실패시 기존 방식으로 처리 (일반 교과목)
-        const course = courses.find(c => c.courseName === data);
+        const course = courses.find(c => c.id === data);
         if (!course) return;
         parsedData = { type: 'course', course: course };
     }
@@ -1062,9 +1062,9 @@ function showDeleteZone() {
                 parsedData = JSON.parse(data);
             } catch {
                 // JSON 파싱 실패시 기존 방식으로 처리 (일반 교과목)
-                const course = courses.find(c => c.courseName === data);
+                const course = courses.find(c => c.id === data);
                 if (course) {
-                    parsedData = { type: 'course', course: course, name: data };
+                    parsedData = { type: 'course', course: course, name: course.courseName };
                 }
             }
             

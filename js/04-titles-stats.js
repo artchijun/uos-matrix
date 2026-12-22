@@ -243,7 +243,7 @@ function updateTableContent() {
         const originalIndex = courses.findIndex(c => c === course);
         
         // 매트릭스 데이터 가져오기
-        const matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+        const matrixValues = matrixData[course.id] || new Array(18).fill(0);
         const performanceCriteria = getPerformanceCriteria(matrixValues);
         
         const row = tbody.insertRow();
@@ -314,8 +314,8 @@ function sortCourses(column, direction) {
                 break;
             case 'performanceCriteria':
                 // 수행평가기준은 매트릭스 데이터 기반으로 정렬
-                const aMatrix = matrixData[a.courseName] || new Array(18).fill(0);
-                const bMatrix = matrixData[b.courseName] || new Array(18).fill(0);
+                const aMatrix = matrixData[a.id] || new Array(18).fill(0);
+                const bMatrix = matrixData[b.id] || new Array(18).fill(0);
                 const aCount = aMatrix.filter(v => v > 0).length;
                 const bCount = bMatrix.filter(v => v > 0).length;
                 aValue = aCount;
@@ -546,7 +546,6 @@ function setTitleEditable(titleId, editable, handleInputFn, tempStorageObj, temp
         titleElement.style.borderRadius = '4px';
         titleElement.style.backgroundColor = '#f8f9fa';
         titleElement.style.cursor = 'text';
-        titleElement.focus();
         
         // 원본 제목 저장
         if (!titleElement.getAttribute('data-original-title')) {
@@ -727,7 +726,7 @@ function updateAnalysisStats() {
     
     // 학년별 교과목 분포 표 업데이트
     const updateYearDistributionTable = () => {
-        const tbody = document.querySelector('#analysis .table-container table tbody');
+        const tbody = document.querySelector('#yearDistribution tbody');
         if (!tbody) return;
         
         const rows = tbody.querySelectorAll('tr');
@@ -757,6 +756,8 @@ function updateAnalysisStats() {
     };
     
     updateYearDistributionTable();
+    
+    renderCriteriaCoverage();
     
     // 차트들 업데이트
     drawChart();

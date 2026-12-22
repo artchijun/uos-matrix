@@ -2,12 +2,13 @@
 // 선택된 버전의 데이터를 메모리에 복원
 function restoreSelectedVersionData() {
     if (typeof versions !== 'undefined' && currentVersion && versions[currentVersion]) {
-        const v = versions[currentVersion];
+        const v = JSON.parse(JSON.stringify(versions[currentVersion])); // 화면에서 고쳐도 저장된 버전은 그대로 둔다
         
         // 1. 교과목 관리 탭 데이터 복원
         if (v.coursesTab) {
             courses = v.coursesTab.courses || [];
             initialCourses = v.coursesTab.initialCourses || JSON.parse(JSON.stringify(courses));
+            deletedCoursesData = v.coursesTab.deletedCoursesData || {};
         } else {
             // 기존 구조 호환성 (레거시 지원)
             courses = v.courses || [];
@@ -53,6 +54,11 @@ function restoreSelectedVersionData() {
                 matrixExtraTableData = {};
             }
         }
+        
+        ensureCourseIds(courses);
+        ensureCourseIds(initialCourses);
+        matrixData = keyMatrixById(matrixData, courses, initialCourses);
+        initialMatrixData = keyMatrixById(initialMatrixData, initialCourses, courses);
         
         // 3. 이수모형 탭 데이터 복원
         if (v.curriculumTab) {
@@ -259,29 +265,10 @@ function initializeUI() {
         initialMatrixData = JSON.parse(JSON.stringify(matrixData));
     }
     
-    // localStorage에서 deletedCoursesData 로드
-    const savedDeletedCoursesData = localStorage.getItem('deletedCoursesData');
-    if (savedDeletedCoursesData) {
-        try {
-            deletedCoursesData = JSON.parse(savedDeletedCoursesData);
-            
-            // 각 삭제된 과목의 matrixValues가 없으면 초기화
-            for (const id in deletedCoursesData) {
-                const course = deletedCoursesData[id];
-                if (!course.matrixValues) {
-                    // matrixData에서 과목명으로 찾아보기
-                    if (matrixData[course.courseName]) {
-                        course.matrixValues = [...matrixData[course.courseName]];
-                    } else {
-                        course.matrixValues = new Array(18).fill(0);
-                    }
-                }
-            }
-        } catch (e) {
-            console.error('Failed to parse deletedCoursesData:', e);
-            deletedCoursesData = {};
-        }
-    }
+    // 삭제된 과목에 매트릭스 값이 없으면 채운다
+    Object.values(deletedCoursesData).forEach(course => {
+        if (!course.matrixValues) course.matrixValues = [...(matrixData[course.id] || new Array(18).fill(0))];
+    });
 
     loadDesignSettings();
 

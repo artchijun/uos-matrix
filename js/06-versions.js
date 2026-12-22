@@ -228,7 +228,16 @@ async function saveCurrentVersion() {
 }
 
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
-async function writeVersion(versionName, versionDescription, confirmOverwrite) {
+async function writeVersion(...args) {
+    pauseUndo();
+    try {
+        return await writeVersionData(...args);
+    } finally {
+        rebaseUndo();
+    }
+}
+
+async function writeVersionData(versionName, versionDescription, confirmOverwrite) {
     
     // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
     let serverVersionList;
@@ -271,9 +280,9 @@ async function writeVersion(versionName, versionDescription, confirmOverwrite) {
             matrixData = { ...matrixData, ...actualMatrixData };
             
             // --- 필터링 추가: courses에 없는 과목은 제외 ---
-            const validCourseNames = new Set(courses.map(c => c.courseName));
+            const validIds = new Set(courses.map(c => c.id));
             Object.keys(matrixData).forEach(name => {
-                if (!validCourseNames.has(name)) {
+                if (!validIds.has(name)) {
                     delete matrixData[name];
                 }
             });
@@ -282,10 +291,10 @@ async function writeVersion(versionName, versionDescription, confirmOverwrite) {
         } else {
             // tempMatrixData가 비어있어도 현재 matrixData는 그대로 유지
             // courses에 있는 과목만 필터링
-            const validCourseNames = new Set(courses.map(c => c.courseName));
+            const validIds = new Set(courses.map(c => c.id));
             const filteredMatrixData = {};
             Object.keys(matrixData).forEach(name => {
-                if (validCourseNames.has(name)) {
+                if (validIds.has(name)) {
                     filteredMatrixData[name] = matrixData[name];
                 }
             });
@@ -524,6 +533,9 @@ function restoreVersion(versionName) {
             }
         }
         
+        matrixData = keyMatrixById(matrixData, courses, initialCourses);
+        initialMatrixData = keyMatrixById(initialMatrixData, initialCourses, courses);
+        
         // 3. 이수모형 탭 데이터 복원 (깊은 복사 적용)
         if (versionData.curriculumTab) {
             curriculumCellTexts = versionData.curriculumTab.curriculumCellTexts ? 
@@ -639,26 +651,7 @@ function restoreVersion(versionName) {
         updateAllVersionLabels();
         updateCurrentVersionDisplay();
         
-        // 복원된 데이터 요약 정보 생성
-        let courseCount = Array.isArray(courses) ? courses.length : 0;
-        let matrixDataCount = typeof matrixData === 'object' ? Object.keys(matrixData).length : 0;
-        let curriculumCellCount = typeof curriculumCellTexts === 'object' ? Object.keys(curriculumCellTexts).length : 0;
-        let commonValuesCount = typeof commonValuesCellTexts === 'object' ? Object.keys(commonValuesCellTexts).length : 0;
-        let matrixExtraCount = typeof matrixExtraTableData === 'object' ? Object.keys(matrixExtraTableData).length : 0;
-        
-        // 복원 결과를 더 명확하게 표시
-        const restoreMessage = `
-            '${versionName}' 버전이 복원되었습니다.
-            
-            복원된 데이터:
-            - 교과목: ${courseCount}개
-            - 매트릭스 데이터: ${matrixDataCount}개
-            - 이수모형 셀: ${curriculumCellCount}개
-            - 공통가치 셀: ${commonValuesCount}개
-            - 매트릭스 추가 셀: ${matrixExtraCount}개
-        `;
-        
-        showToast(restoreMessage);
+        showToast(`'${versionName}' 버전을 열었습니다.`);
         
         // 현재 활성화된 탭 유지 (탭 전환 제거)
         // 현재 탭에 시각적 피드백만 추가
@@ -681,6 +674,7 @@ function restoreVersion(versionName) {
         }
         
         markDataSaved();
+        resetUndo();
     } catch (e) {
         console.error('버전 복원 오류:', e);
         alert(`버전 복원 중 오류가 발생했습니다.\n\n오류 내용: ${e.message}\n\n자세한 내용은 개발자 콘솔을 확인하세요.`);
@@ -709,7 +703,7 @@ async function deleteVersion(versionName) {
     
     // 보고 있던 버전을 지웠으면 목록 맨 위 버전을 연다
     if (currentVersion === versionName) {
-        currentVersion = getVersionOrder()[0] || '기본';
+        currentVersion = getVisibleVersionOrder()[0] || getVersionOrder()[0] || '기본';
         if (versions[currentVersion]) {
             markDataSaved();
             restoreVersion(currentVersion);

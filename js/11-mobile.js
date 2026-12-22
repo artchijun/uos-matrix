@@ -50,6 +50,7 @@
             if (k.classList.contains('map-ctrls')) return;
             if (k.classList.contains('map-stage')) return;
             if (k.classList.contains('matrix-header-bar')) return;
+            if (k.id === 'commonValuesNetworkGraph') return;
             stage.appendChild(k);
         });
         vp.appendChild(stage);
@@ -102,15 +103,40 @@
         var s = state.get(vp), st = getStage(vp); if (!s || !st) return;
         clampState(vp);
         st.style.transform = 'translate(' + s.tx + 'px,' + s.ty + 'px) scale(' + s.scale + ')';
+        freezeHeadings(st, s);
     }
-    function fit(vp) {
+    // 표를 옮겨도 제목 줄과 과목명 칸이 화면 가장자리에 남도록 반대로 밀어 준다
+    function mainTable(st) { return st.querySelector('.matrix-table, .curriculum-table, .common-values-table'); }
+    function freezeHeadings(st, s) {
+        var table = mainTable(st); if (!table || !table.tHead) return;
+        var top = 0, el = table;
+        while (el && el !== st) { top += el.offsetTop; el = el.offsetParent; }
+        var y = Math.max(0, Math.min((-s.ty - st.offsetTop) / s.scale - top, table.offsetHeight - table.tHead.offsetHeight));
+        var nameHead = table.id === 'matrixTable' ? table.tHead.rows[1].cells[3] : null;
+        var x = nameHead ? Math.max(0, -s.tx / s.scale - nameHead.offsetLeft) : 0;
+        [].slice.call(table.tHead.querySelectorAll('th')).forEach(function (th) {
+            th.style.transform = 'translate(' + (th === nameHead ? x : 0) + 'px,' + y + 'px)';
+            th.classList.toggle('frozen', y > 0 || (th === nameHead && x > 0));
+            th.classList.toggle('frozen-name', th === nameHead);
+        });
+        if (nameHead) [].slice.call(table.tBodies[0].rows).forEach(function (row) {
+            var cell = row.cells[3]; if (!cell) return;
+            cell.style.transform = x ? 'translateX(' + x + 'px)' : '';
+            cell.classList.toggle('frozen', x > 0);
+        });
+    }
+    function unfreeze(st) {
+        [].slice.call(st.querySelectorAll('.frozen, thead th')).forEach(function (c) { c.style.transform = ''; c.classList.remove('frozen'); });
+    }
+    function fit(vp, whole) {
         var s = state.get(vp); if (!s) return;
         var st = getStage(vp);
         var avail = vp.clientHeight - (st ? st.offsetTop : 0); // 제목줄 아래 가용 높이
         var fitW = vp.clientWidth / contentW(vp);
         var fitH = avail / firstTableH(vp);  // 첫 표(본표)가 가용 높이를 채우고, 아래 표는 팬으로
         s.min = Math.max(0.05, Math.min(1, fitW));
-        s.scale = Math.max(s.min, Math.min(1.5, fitH));
+        // 처음에는 글자를 읽을 수 있는 크기로, ⤢를 누르면 표 전체 폭이 보이게
+        s.scale = whole ? s.min : Math.max(s.min, 0.8, Math.min(1.5, fitH));
         s.tx = 0; s.ty = 0; applyT(vp);
     }
     function setScale(vp, ns, cx, cy) {
@@ -136,7 +162,19 @@
             if (!vp.dataset.mapOn || !s.pts.has(e.pointerId)) return;
             var prev = s.pts.get(e.pointerId); s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
             var rect = vp.getBoundingClientRect();
-            if (s.pts.size === 1) { s.tx += e.clientX - prev.x; s.ty += e.clientY - prev.y; applyT(vp); }
+            if (s.pts.size === 1) {
+                var dy = e.clientY - prev.y;
+                // 위로 밀 때 표 아래쪽이 화면 밖이면 페이지부터 올린다
+                if (dy < 0) {
+                    var below = Math.min(-dy, Math.max(0, rect.bottom - window.innerHeight));
+                    if (below > 0) { window.scrollBy(0, below); dy += below; }
+                }
+                s.tx += e.clientX - prev.x; s.ty += dy;
+                var want = s.ty;
+                applyT(vp);
+                // 표가 끝에 닿으면 남은 만큼 페이지를 움직인다
+                if (Math.abs(want - s.ty) > 0.5) window.scrollBy(0, s.ty - want);
+            }
             else if (s.pts.size >= 2) {
                 var a = Array.from(s.pts.values());
                 var dist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
@@ -160,14 +198,14 @@
         var c = document.createElement('div');
         c.className = 'map-ctrls';
         c.innerHTML =
-            '<button type="button" data-a="fit" aria-label="전체 맞추기">⤢</button>' +
+            '<button type="button" data-a="fit" aria-label="전체 보기와 읽기 크기 바꾸기">⤢</button>' +
             '<button type="button" data-a="in" aria-label="확대">+</button>' +
             '<button type="button" data-a="out" aria-label="축소">−</button>';
         c.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
         c.addEventListener('click', function (e) {
             var b = e.target.closest('button'); if (!b) return;
             var a = b.getAttribute('data-a'), s = state.get(vp);
-            if (a === 'fit') fit(vp);
+            if (a === 'fit') fit(vp, s.scale > s.min * 1.01);
             else if (a === 'in') setScale(vp, s.scale * 1.3);
             else setScale(vp, s.scale / 1.3);
         });
@@ -177,7 +215,7 @@
     function enable(vp) {
         var s = state.get(vp);
         vp.dataset.mapOn = '1';
-        vp.style.height = 'calc(100vh - ' + tabsH() + 'px)';
+        vp.style.height = 'calc(100dvh - ' + (tabsH() + 12) + 'px)';
         vp.style.maxHeight = 'none';
         vp.style.setProperty('overflow', 'hidden', 'important');
         vp.style.position = 'relative';
@@ -185,6 +223,9 @@
         vp.style.cursor = 'grab';
         vp.style.userSelect = 'none';
         vp.style.webkitUserSelect = 'none';
+        // 그래프는 표와 함께 줄어들지 않게 표 위에 따로 둔다
+        var graph = vp.querySelector(':scope > #commonValuesNetworkGraph');
+        if (graph) vp.parentNode.insertBefore(graph, vp);
         ensureStage(vp);
         ensureControls(vp);
         var w = contentW(vp);
@@ -194,7 +235,10 @@
         delete vp.dataset.mapOn;
         vp.style.removeProperty('overflow');
         ['height', 'maxHeight', 'position', 'touchAction', 'cursor', 'userSelect', 'webkitUserSelect'].forEach(function (p) { vp.style[p] = ''; });
+        var st = getStage(vp); if (st) unfreeze(st);
         unwrapStage(vp);
+        var graph = vp.previousElementSibling;
+        if (graph && graph.id === 'commonValuesNetworkGraph') vp.insertBefore(graph, vp.firstChild);
         var c = vp.querySelector(':scope > .map-ctrls'); if (c) c.remove();
         var s = state.get(vp); if (s) s.lastW = -1;
     }
@@ -418,4 +462,60 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 500); });
     else setTimeout(init, 500);
     window.addEventListener('load', function () { setTimeout(syncAll, 1000); });
+})();
+
+/* =========================================================
+   v2.6 모바일: 접는 필터, 교과목 정렬, 고른 탭 보이기
+   ========================================================= */
+(function mobileFilters() {
+    var isMobile = function () { return window.matchMedia('(max-width: 768px), (pointer: coarse)').matches; };
+    function activeCount(box) {
+        return [].slice.call(box.querySelectorAll('input[type=checkbox]')).filter(function (c) {
+            return c.checked !== c.defaultChecked;
+        }).length;
+    }
+    function addToggle(box) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mobile-filter-toggle';
+        function label() {
+            var n = activeCount(box), open = box.classList.contains('open');
+            button.textContent = '필터' + (n ? ' ' + n : '') + (open ? ' ▴' : ' ▾');
+            button.setAttribute('aria-expanded', open);
+            button.classList.toggle('has-filter', n > 0);
+        }
+        button.onclick = function () { box.classList.toggle('open'); label(); };
+        box.addEventListener('change', function () { setTimeout(label, 0); });
+        box.addEventListener('click', function () { setTimeout(label, 0); });
+        box.insertBefore(button, box.firstChild);
+        label();
+    }
+    function addSort(box) {
+        var select = document.createElement('select');
+        select.className = 'mobile-sort';
+        select.setAttribute('aria-label', '정렬');
+        select.innerHTML = '<option value="">기본 순서</option><option value="yearSemester">학년-학기순</option><option value="courseName">과목명순</option><option value="category">구분순</option><option value="credits">학점순</option>';
+        var apply = function () { if (select.value) { sortCourses(select.value, 'asc'); renderCourses(); } };
+        select.onchange = function (e) { e.stopPropagation(); filterCourses(); apply(); };
+        // 필터를 바꾸면 순서가 처음으로 돌아가므로 다시 정렬한다
+        ['input', 'change'].forEach(function (type) { box.addEventListener(type, function (e) { if (e.target !== select && isMobile()) setTimeout(apply, 0); }); });
+        box.insertBefore(select, box.firstChild.nextSibling);
+    }
+    window.addEventListener('load', function () {
+        var courseFilters = document.querySelector('#courses .filters');
+        var matrixFilters = document.querySelector('#matrix .matrix-filters');
+        if (courseFilters) {
+            addToggle(courseFilters);
+            addSort(courseFilters);
+            document.getElementById('searchInput').closest('.filter-group').classList.add('search-group');
+        }
+        if (matrixFilters) addToggle(matrixFilters);
+        var orig = window.showTab;
+        window.showTab = function () {
+            var r = orig.apply(this, arguments);
+            var tab = document.querySelector('.tab.active');
+            if (isMobile() && tab) tab.parentElement.scrollTo({ left: tab.offsetLeft - (tab.parentElement.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
+            return r;
+        };
+    });
 })();

@@ -235,8 +235,7 @@ function calculateAndDisplayCredits() {
                         if (block.classList.contains('ghost') || block.classList.contains('deleted')) {
                             return;
                         }
-                        const courseName = block.dataset.courseName;
-                        const course = activeCourses.find(c => c.courseName === courseName);
+                        const course = activeCourses.find(c => c.id === block.dataset.courseId);
                         if (course) {
                             rowTotal += parseInt(course.credits) || 0;
                         }
@@ -660,7 +659,7 @@ function positionCourseTooltip(event, tooltip) {
 
 // 교과목 툴팁 HTML 생성 (diff 기반 상태표시 포함)
 function getCourseTooltipHTML(course) {
-    const matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+    const matrixValues = matrixData[course.id] || new Array(18).fill(0);
     const performanceCriteria = getPerformanceCriteria(matrixValues);
     
     // 변경 상태 확인
@@ -774,12 +773,12 @@ function handleCourseBlockDragStart(e) {
     // 드래그 시작 시 기존 placeholder 정리
     clearAllPlaceholders();
     
-    const courseName = e.target.dataset.courseName;
-    e.dataTransfer.setData('text/plain', courseName);
+    const courseId = e.target.dataset.courseId;
+    e.dataTransfer.setData('text/plain', courseId);
     e.target.classList.add('dragging');
     
     // 드래그 중인 교과목 데이터를 전역 변수에 저장
-    const course = courses.find(c => c.courseName === courseName);
+    const course = courses.find(c => c.id === courseId);
     if (course) {
         currentDraggedData = { type: 'course', course: course };
     }
@@ -859,10 +858,10 @@ function editCourseBlock(course) {
 // 모달에서 교과목 삭제
 function deleteCourseFromModal() {
     if (!requireEditor()) return;
-    const courseName = document.querySelector('input[name="courseName"]').value;
-    const courseIndex = courses.findIndex(c => c.courseName === courseName);
+    const courseIndex = editingIndex;
+    const courseName = courses[courseIndex]?.courseName;
     
-    if (courseIndex !== -1) {
+    if (courseName) {
         if (confirm(`"${courseName}" 교과목을 삭제하시겠습니까?`)) {
             // 공통가치대응 표의 셀 데이터 보존
             const currentCommonValuesData = collectCommonValuesTableData();
@@ -936,8 +935,8 @@ function handleCurriculumDrop(e) {
         return;
     }
     
-    const courseName = e.dataTransfer.getData('text/plain');
-    const course = courses.find(c => c.courseName === courseName);
+    const courseId = e.dataTransfer.getData('text/plain');
+    const course = courses.find(c => c.id === courseId);
     
     if (!course) return;
     
@@ -1055,8 +1054,8 @@ function handleTechDragOver(e) {
     e.dataTransfer.dropEffect = 'move';
     
     // 기술과목인지 확인
-    const courseName = e.dataTransfer.getData('text/plain');
-    const course = courses.find(c => c.courseName === courseName);
+    const courseId = e.dataTransfer.getData('text/plain');
+    const course = courses.find(c => c.id === courseId);
     
     if (course && course.category === '기술') {
         e.target.style.backgroundColor = '#e3f2fd';
@@ -1067,8 +1066,8 @@ function handleTechDragOver(e) {
 function handleTechDragEnter(e) {
     e.preventDefault();
     
-    const courseName = e.dataTransfer.getData('text/plain');
-    const course = courses.find(c => c.courseName === courseName);
+    const courseId = e.dataTransfer.getData('text/plain');
+    const course = courses.find(c => c.id === courseId);
     
     if (course && course.category === '기술') {
         e.target.style.backgroundColor = '#e3f2fd';
@@ -1092,8 +1091,8 @@ function handleTechDrop(e) {
         return;
     }
     
-    const courseName = e.dataTransfer.getData('text/plain');
-    const course = courses.find(c => c.courseName === courseName);
+    const courseId = e.dataTransfer.getData('text/plain');
+    const course = courses.find(c => c.id === courseId);
     
     if (!course || course.category !== '기술') {
         e.target.style.backgroundColor = '';

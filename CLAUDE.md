@@ -22,13 +22,18 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/12-value-graph.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/15-criteria-coverage.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
 - **Saving**: `saveVersionData()` writes the version, `versionList` and `currentVersion` in one atomic `updateFirebase()` call. Write helpers throw on failure; only show a success message after they resolve.
 - **Unsaved edits**: `markDataSaved()` / `hasUnsavedChanges()` in `edit-lock.js`. Call `markDataSaved()` after any code that loads or saves a whole version.
 - **Edit lock**: viewing is public, editing needs a password checked by `database.rules.json` (never in client code). Any new function that changes data must start with `if (!requireEditor()) return;`.
+
+- **Matrix keys**: `matrixData` and `initialMatrixData` are keyed by course `id`, never by name (two courses may share a name). Old versions in the database are keyed by name; `keyMatrixById()` converts them on load, and they are stored by id the next time they are saved.
+- **Undo** (`js/13-undo.js`): snapshot based. After each click/drop/input it compares `takeDataSnapshot()`; anything that function covers is undoable without extra code. New editable state must be added to `takeDataSnapshot()`, `captureEditState()` and `restoreEditState()`.
+- **Archived versions**: `metadata.archived` hides a version from ◀▶ and the main list; the data stays.
+- **Mobile** (`js/11-mobile.js`): view only. Wide tables sit in a pan/zoom stage with headings that follow; courses, coverage and comparison become card lists in CSS.
 
 Key global state variables:
 - `courses[]` - Main course data array

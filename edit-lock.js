@@ -16,7 +16,7 @@ function effectiveMatrix() {
 function takeDataSnapshot() {
     const version = versions[currentVersion] || {};
     return JSON.stringify([
-        courses, initialCourses, tempCourses, effectiveMatrix(), initialMatrixData,
+        courses, initialCourses, deletedCoursesData, tempCourses, effectiveMatrix(), initialMatrixData,
         curriculumCellTexts, tempCurriculumCellTexts, commonValuesCellTexts, tempCommonValuesCellTexts,
         commonValuesCopiedBlocks, extracurricularTexts, extracurricularBlocks, extracurricularMergedTexts,
         matrixExtraTableData, tempMatrixExtraTableData,
@@ -42,6 +42,7 @@ window.addEventListener('beforeunload', function (event) {
 function setEditor(on) {
     if (on && !isEditor) markDataSaved(); // 화면을 그리며 정리된 값은 수정으로 치지 않는다
     isEditor = on;
+    resetUndo();
     document.body.classList.toggle('is-editor', on);
     const button = document.getElementById('editLockButton');
     if (button) button.textContent = on ? '🔓 편집 끝' : '🔒 편집 시작';

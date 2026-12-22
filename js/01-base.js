@@ -223,6 +223,29 @@ const performanceCriteria = [
     'PO17', 'PO18'  // 실무 (16-17)
 ];
 
+const CRITERIA_NAMES = [
+    '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
+    '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
+    '건물시스템 통합설계', '건축과 도시설계', '연구기반 종합설계', '구조원리',
+    '구조시스템', '환경조절 시스템', '건축설비 시스템', '시공 및 건설관리',
+    '프로젝트수행과 건축사무소운영', '건축사법과 건축법 및 관계법령'
+];
+
+/* 매트릭스 값은 과목 id로 찾는다. 예전 버전은 과목명으로 저장되어 있어 읽을 때 id로 바꾼다.
+   같은 이름의 과목이 둘이면 값을 각각 나눠 갖는다. 앞에 준 과목 목록이 먼저다. */
+function keyMatrixById(matrix, ...courseLists) {
+    const byId = {};
+    courseLists.forEach(list => (list || []).forEach(course => {
+        const values = matrix?.[course.id] || matrix?.[course.courseName];
+        if (!byId[course.id] && Array.isArray(values)) byId[course.id] = [...values];
+    }));
+    return byId;
+}
+
+function escapeHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 // --- 전역 변수 추가 ---
 let curriculumCellTexts = {};
 
@@ -349,8 +372,8 @@ function getCurrentDiffSummary() {
             if (!deletedCoursesData[id]) {
                 courseData = JSON.parse(JSON.stringify(initialMap[id]));
                 // 매트릭스 데이터 확인 및 초기화
-                if (matrixData[courseData.courseName]) {
-                    courseData.matrixValues = [...matrixData[courseData.courseName]];
+                if (matrixData[courseData.id]) {
+                    courseData.matrixValues = [...matrixData[courseData.id]];
                 } else {
                     courseData.matrixValues = new Array(18).fill(0);
                 }
@@ -383,9 +406,8 @@ function getCurrentDiffSummary() {
     // 매트릭스 변경사항 추가
     // 현재 courses에 있는 모든 과목의 매트릭스 데이터를 초기 데이터와 비교
     courses.forEach(course => {
-        const courseName = course.courseName;
-        const currentMatrix = matrixData[courseName] || new Array(18).fill(0);
-        const initialMatrix = initialMatrixData[courseName] || new Array(18).fill(0);
+        const currentMatrix = matrixData[course.id] || new Array(18).fill(0);
+        const initialMatrix = initialMatrixData[course.id] || new Array(18).fill(0);
         
         const matrixChanges = [];
         for (let i = 0; i < 18; i++) {
@@ -491,10 +513,10 @@ function renderChangeHistoryPanel() {
     // tempMatrixChangeHistory의 임시 매트릭스 수정 항목들을 diffSummary 형식으로 변환하여 추가
     if (tempMatrixChangeHistory && tempMatrixChangeHistory.length > 0) {
         // 과목별로 그룹화
-        const groupedByCourseName = {};
+        const groupedByCourse = {};
         tempMatrixChangeHistory.forEach(item => {
-            if (!groupedByCourseName[item.courseName]) {
-                groupedByCourseName[item.courseName] = {
+            if (!groupedByCourse[item.courseId]) {
+                groupedByCourse[item.courseId] = {
                     courseName: item.courseName,
                     courseId: item.courseId,
                     changes: [],
@@ -502,16 +524,16 @@ function renderChangeHistoryPanel() {
                 };
             }
             // 해당 과목의 변경사항 추가
-            groupedByCourseName[item.courseName].changes.push(...item.changes);
+            groupedByCourse[item.courseId].changes.push(...item.changes);
             // 가장 최근 타임스탬프 사용
-            if (item.timestamp > groupedByCourseName[item.courseName].timestamp) {
-                groupedByCourseName[item.courseName].timestamp = item.timestamp;
+            if (item.timestamp > groupedByCourse[item.courseId].timestamp) {
+                groupedByCourse[item.courseId].timestamp = item.timestamp;
             }
         });
         
         // 그룹화된 항목들을 diffSummary에 추가
-        Object.values(groupedByCourseName).forEach(groupedItem => {
-            const course = courses.find(c => c.courseName === groupedItem.courseName);
+        Object.values(groupedByCourse).forEach(groupedItem => {
+            const course = courses.find(c => c.id === groupedItem.courseId);
             if (course) {
                 // 변경사항을 colIndex 기준으로 정렬 (PO 순서대로)
                 groupedItem.changes.sort((a, b) => {
@@ -653,12 +675,12 @@ function handleChangeHistoryApply(entry) {
     } else if (entry.type === '매트릭스 수정 (임시)') {
         // 매트릭스 수정 (임시): 현재 매트릭스 데이터를 초기 데이터로 확정
         if (entry.course && entry.course.courseName) {
-            if (!initialMatrixData[entry.course.courseName]) {
-                initialMatrixData[entry.course.courseName] = new Array(18).fill(0);
+            if (!initialMatrixData[entry.course.id]) {
+                initialMatrixData[entry.course.id] = new Array(18).fill(0);
             }
             // 현재 matrixData의 값을 initialMatrixData로 복사
-            if (matrixData[entry.course.courseName]) {
-                initialMatrixData[entry.course.courseName] = [...matrixData[entry.course.courseName]];
+            if (matrixData[entry.course.id]) {
+                initialMatrixData[entry.course.id] = [...matrixData[entry.course.id]];
             }
         }
         // 임시 변경이력에서 해당 항목 제거
@@ -705,7 +727,12 @@ function handleChangeHistoryDelete(entry) {
     } else if (entry.type === '삭제') {
         // 삭제: 초기 상태의 교과목을 복원
         const orig = initialCourses.find(c => c.id === entry.course.id);
-        if (orig) courses.push(JSON.parse(JSON.stringify(orig)));
+        if (orig) {
+            courses.push(JSON.parse(JSON.stringify(orig)));
+            // 저장하면서 매트릭스에서 빠진 값도 함께 되살린다
+            const values = deletedCoursesData[orig.id]?.matrixValues;
+            if (values) matrixData[orig.id] = [...values];
+        }
     } else if (entry.type === '매트릭스 수정 (임시)') {
         // 매트릭스 수정 (임시): 해당 변경사항을 초기 값으로 되돌림
         if (entry.course && entry.course.courseName && entry.changes && entry.changes[0]) {
@@ -714,14 +741,14 @@ function handleChangeHistoryDelete(entry) {
             const oldValue = change.oldValue;
             
             // matrixData를 원래 값으로 되돌림
-            if (!matrixData[entry.course.courseName]) {
-                matrixData[entry.course.courseName] = new Array(18).fill(0);
+            if (!matrixData[entry.course.id]) {
+                matrixData[entry.course.id] = new Array(18).fill(0);
             }
-            matrixData[entry.course.courseName][colIndex] = oldValue;
+            matrixData[entry.course.id][colIndex] = oldValue;
             
             // tempMatrixData도 되돌림
-            if (tempMatrixData[entry.course.courseName]) {
-                tempMatrixData[entry.course.courseName][colIndex] = oldValue;
+            if (tempMatrixData[entry.course.id]) {
+                tempMatrixData[entry.course.id][colIndex] = oldValue;
             }
         }
         
@@ -893,7 +920,7 @@ function selectLatestVersion() {
     
     versionNames.forEach(versionName => {
         const version = versions[versionName];
-        if (version && version.metadata && version.metadata.timestamp) {
+        if (version && version.metadata && version.metadata.timestamp && !version.metadata.archived) {
             if (version.metadata.timestamp > latestTimestamp) {
                 latestTimestamp = version.metadata.timestamp;
                 latestVersion = versionName;

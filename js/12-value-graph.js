@@ -35,8 +35,10 @@ const CATEGORY_BORDER = {
     '교양': '#6c757d', '건축적사고': '#1976d2', '설계': '#c62828', '기술': '#f57c00', '실무': '#388e3c', '기타': '#7b1fa2'
 };
 
-const NODE_BOX = { width: 132, height: 36, gapX: 14, gapY: 14 };
-const REGION_GAP = { x: 100, y: 96 };
+// 휴대폰에서는 상자를 좁고 높게, 칸마다 한 줄로 세워 글자를 읽을 수 있게 한다
+const isTouchLayout = () => window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+const getNodeBox = () => isTouchLayout() ? { width: 112, height: 50, gapX: 8, gapY: 8 } : { width: 132, height: 36, gapX: 14, gapY: 14 };
+const getRegionGap = () => isTouchLayout() ? { x: 44, y: 84 } : { x: 100, y: 96 };
 
 let valueGraph = null;               // 지금 그려진 그래프 { network, nodes, edges, model }
 let movedNodePositions = {};         // 사용자가 끌어 옮긴 자리 { id: { x, y, region } }
@@ -82,6 +84,7 @@ function buildGraphModel() {
 
 /* ---------- 2. 배치 ---------- */
 function layoutGraph(list) {
+    const NODE_BOX = getNodeBox(), REGION_GAP = getRegionGap(), touch = isTouchLayout();
     const clusters = {};
     list.forEach(item => (clusters[item.region] = clusters[item.region] || []).push(item));
 
@@ -91,13 +94,14 @@ function layoutGraph(list) {
         members.sort((a, b) => subjectOrder.indexOf(a.subject) - subjectOrder.indexOf(b.subject)
             || a.semester.localeCompare(b.semester) || a.label.localeCompare(b.label, 'ko'));
         // 가치3 칸은 아래 한 줄을 혼자 쓰므로 옆으로 넓게 편다
-        const columns = region === '3' ? Math.min(5, Math.ceil(members.length / 2)) : members.length <= 3 ? 1 : members.length <= 8 ? 2 : 3;
+        const columns = touch ? (region === '3' ? Math.min(3, members.length) : 1) : region === '3' ? Math.min(5, Math.ceil(members.length / 2)) : members.length <= 3 ? 1 : members.length <= 8 ? 2 : 3;
         members.columns = columns;
         members.w = columns * NODE_BOX.width + (columns - 1) * NODE_BOX.gapX;
         const rows = Math.ceil(members.length / columns);
         members.h = rows * NODE_BOX.height + (rows - 1) * NODE_BOX.gapY;
         const [row, col] = REGION_CELL[region];
-        colWidth[col] = Math.max(colWidth[col], members.w);
+        // 휴대폰에서는 맨 아래 칸이 옆 칸 밑까지 펼쳐지므로 열 폭을 넓히지 않는다
+        if (!(touch && region === '3')) colWidth[col] = Math.max(colWidth[col], members.w);
         rowHeight[row] = Math.max(rowHeight[row], members.h);
     });
 
@@ -254,7 +258,7 @@ function renderGraphInfo() {
         box.textContent = `${VALUE_STYLE[value].name} — ${members.length}과목, ${credits}학점 (이 가치에만 속한 과목 ${members.filter(i => i.values.size === 1).length})`;
     } else {
         const multi = list.filter(i => i.values.size > 1).length;
-        box.textContent = `배정된 과목 ${list.length}개, 두 가치 이상에 속한 과목 ${multi}개. 과목이나 영역에 마우스를 올려 보세요.`;
+        box.textContent = `배정된 과목 ${list.length}개, 두 가치 이상에 속한 과목 ${multi}개. 과목이나 영역${isTouchLayout() ? '을 눌러' : '에 마우스를 올려'} 보세요.`;
     }
 }
 
@@ -278,7 +282,7 @@ function renderCommonValuesNetworkGraph() {
     container.style.display = 'block';
     container.classList.toggle('is-empty', model.list.length === 0);
     if (model.list.length === 0) {
-        container.innerHTML = '<strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>「표 수정 켜기」를 누르고 아래 표에서 과목을 공통가치 칸으로 끌어다 놓으면 관계 그래프가 나타납니다.';
+        container.innerHTML = '<strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>' + (isTouchLayout() ? '컴퓨터에서 과목을 공통가치 칸에 배정하면 관계 그래프가 나타납니다.' : '「표 수정 켜기」를 누르고 아래 표에서 과목을 공통가치 칸으로 끌어다 놓으면 관계 그래프가 나타납니다.');
         return;
     }
     if (!model.list.some(i => i.id === graphState.node)) graphState.node = null;
@@ -296,13 +300,14 @@ function renderCommonValuesNetworkGraph() {
         </div>
         <div class="value-graph-canvas"></div>`;
 
+    const NODE_BOX = getNodeBox();
     const positions = layoutGraph(model.list);
     const nodes = new vis.DataSet(model.list.map(item => {
         const color = getNodeColor(item);
         return {
             id: item.id, label: item.label, ...positions[item.id], shape: 'box',
             color: { ...color, highlight: color, hover: color },
-            font: { size: 14, color: '#2f3742', face: "'Noto Sans KR', 'Malgun Gothic', sans-serif" },
+            font: { size: isTouchLayout() ? 15.5 : 14, color: '#2f3742', face: "'Noto Sans KR', 'Malgun Gothic', sans-serif" },
             widthConstraint: { minimum: NODE_BOX.width - 16, maximum: NODE_BOX.width - 16 },
             heightConstraint: { minimum: NODE_BOX.height - 12 },
             margin: { top: 5, right: 8, bottom: 5, left: 8 }, shapeProperties: { borderRadius: 9 }
@@ -312,7 +317,7 @@ function renderCommonValuesNetworkGraph() {
     const edges = new vis.DataSet(model.links.map(l => ({ id: l.id, from: l.from, to: l.to, hidden: true, dashes: l.type === 'subject' ? [6, 5] : false })));
 
     const canvasBox = container.querySelector('.value-graph-canvas');
-    const touch = window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+    const touch = isTouchLayout();
     const network = new vis.Network(canvasBox, { nodes, edges }, {
         physics: false,
         layout: { improvedLayout: false },
@@ -327,10 +332,10 @@ function renderCommonValuesNetworkGraph() {
     // 이름표까지 들어오도록 전체를 화면에 맞춘다
     const fitGraph = () => {
         const boxes = model.list.map(i => network.getBoundingBox(i.id));
-        const left = Math.min(...boxes.map(b => b.left)) - 50, right = Math.max(...boxes.map(b => b.right)) + 50;
+        const left = Math.min(...boxes.map(b => b.left)) - (touch ? 40 : 50), right = Math.max(...boxes.map(b => b.right)) + (touch ? 40 : 50);
         const top = Math.min(...boxes.map(b => b.top)) - 64, bottom = Math.max(...boxes.map(b => b.bottom)) + 74;
         const width = canvasBox.clientWidth || 1000;
-        if (!touch) canvasBox.style.height = `${Math.round(Math.min(760, Math.max(360, (bottom - top) * Math.min(1, width / (right - left)))))}px`;
+        canvasBox.style.height = `${Math.round(Math.min(touch ? 2000 : 760, Math.max(touch ? 240 : 360, (bottom - top) * Math.min(1, width / (right - left)))))}px`;
         network.setSize('100%', canvasBox.clientHeight + 'px');
         network.moveTo({
             position: { x: (left + right) / 2, y: (top + bottom) / 2 },
@@ -387,6 +392,14 @@ function renderCommonValuesNetworkGraph() {
 
     applyGraphState();
     fitGraph();
+
+    // 휴대폰을 돌리거나 그래프가 옮겨져 폭이 달라지면 다시 맞춘다
+    let lastWidth = canvasBox.clientWidth;
+    new ResizeObserver(() => {
+        if (valueGraph?.network !== network || !canvasBox.clientWidth || canvasBox.clientWidth === lastWidth) return;
+        lastWidth = canvasBox.clientWidth;
+        fitGraph();
+    }).observe(canvasBox);
 }
 
 // 표의 가치 제목: 가리키면 그래프에서 밝히고, 누르면 고정한다

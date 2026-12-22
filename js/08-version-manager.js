@@ -223,9 +223,16 @@ function getVersionOrder() {
     }
 }
 
+const isArchived = name => !!versions[name]?.metadata?.archived;
+
+// ◀ ▶로 넘길 때는 보관한 버전을 건너뛴다 (지금 열어 둔 버전은 남긴다)
+function getVisibleVersionOrder() {
+    return getVersionOrder().filter(name => !isArchived(name) || name === currentVersion);
+}
+
 // 버전 목록은 최신 버전이 앞에 있다. 이전(◀) = 더 오래된 쪽, 다음(▶) = 더 최근 쪽
 function moveVersion(step, edgeMessage) {
-    const versionNames = getVersionOrder();
+    const versionNames = getVisibleVersionOrder();
     const target = versionNames[versionNames.indexOf(currentVersion) + step];
     if (!target) {
         showToast(edgeMessage);
@@ -244,7 +251,7 @@ function nextVersion() {
 
 // 버전 네비게이션 버튼 상태 업데이트
 function updateVersionNavigationButtons() {
-    const versionNames = getVersionOrder();
+    const versionNames = getVisibleVersionOrder();
     const currentIndex = versionNames.indexOf(currentVersion);
 
     const prevBtn = document.querySelector('[onclick="previousVersion()"]');
@@ -259,144 +266,195 @@ function updateVersionNavigationButtons() {
     }
 }
 
+// 버전 한 줄
+function createVersionItem(name) {
+    const data = versions[name];
+    const metadata = data.metadata || {};
+    const isCurrent = name === currentVersion;
+    const archived = isArchived(name);
+    const saveDate = new Date(metadata.saveDate || metadata.timestamp || NaN);
+    const dateString = isNaN(saveDate) ? '' : saveDate.toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+    const count = (data.coursesTab?.courses || data.courses || []).length;
+
+    const item = document.createElement('div');
+    item.className = `version-item${isCurrent ? ' current-version' : ''}${archived ? ' archived' : ''}`;
+    item.dataset.versionName = name;
+    item.innerHTML = `
+        ${archived ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
+        <div class="version-item-info">
+            <div class="version-item-name">${escapeHtml(name)}${isCurrent ? ' <span class="badge bg-success">현재</span>' : ''}</div>
+            ${metadata.description ? `<div class="version-item-description">${escapeHtml(metadata.description)}</div>` : ''}
+            <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}</div>
+        </div>
+        <div class="version-item-actions">
+            ${isCurrent ? '' : '<button class="btn btn-sm btn-primary" data-action="open">열기</button><button class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
+            <button class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
+            ${isCurrent && !archived ? '' : `<button class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
+            <button class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
+        </div>`;
+    const actions = {
+        open: () => restoreVersion(name),
+        compare: () => openVersionCompare(name),
+        rename: () => openVersionRename(name),
+        archive: () => setVersionsArchived([name], !archived),
+        delete: () => deleteVersion(name)
+    };
+    item.querySelectorAll('[data-action]').forEach(button => { button.onclick = actions[button.dataset.action]; });
+    return item;
+}
+
+// 이름을 따로 짓지 않아 저장 시각이 그대로 이름이 된 버전
+function getUnnamedVersions() {
+    const names = getVersionOrder();
+    return names.filter(name => name !== currentVersion && name !== names[0] && !isArchived(name)
+        && /^\d{8}_\d{2}:\d{2}:\d{2}$/.test(name) && !versions[name].metadata?.description);
+}
+
 // 버전 목록 렌더링
 function renderVersionList() {
     const versionList = document.getElementById('versionList');
     if (!versionList) return;
-    
+    const keepOpen = versionList.querySelector('.version-archive')?.open;
     versionList.innerHTML = '';
     
-    // 버전 순서가 저장되어 있으면 사용, 없으면 날짜순으로 정렬
-    let versionEntries;
-    const savedOrder = window.versionOrder;
-    
-    if (savedOrder) {
-        const orderArray = Array.isArray(savedOrder) ? savedOrder : JSON.parse(savedOrder);
-        
-        // 저장된 순서에 없는 새 버전들을 먼저 수집 (최신순)
-        const newVersions = [];
-        Object.entries(versions).forEach(([name, data]) => {
-            if (!orderArray.includes(name)) {
-                const metadata = data.metadata || {};
-                const timestamp = metadata.timestamp || new Date(metadata.saveDate || 0).getTime();
-                newVersions.push({ name, data, timestamp });
-            }
-        });
-        
-        // 새 버전들을 날짜순으로 정렬 (최신이 위로)
-        newVersions.sort((a, b) => b.timestamp - a.timestamp);
-        
-        // 기존 저장된 순서의 버전들
-        const existingVersions = orderArray
-            .filter(name => versions[name]) // 존재하는 버전만 필터링
-            .map(name => {
-                const data = versions[name];
-                const metadata = data.metadata || {};
-                const timestamp = metadata.timestamp || new Date(metadata.saveDate || 0).getTime();
-                return { name, data, timestamp };
-            });
-        
-        // 새 버전들을 맨 위에, 그 다음 기존 순서대로
-        versionEntries = [...newVersions, ...existingVersions];
-    } else {
-        // 기본: 날짜순으로 정렬 (최신순)
-        versionEntries = Object.entries(versions).map(([name, data]) => {
-            const metadata = data.metadata || {};
-            const timestamp = metadata.timestamp || new Date(metadata.saveDate || 0).getTime();
-            return { name, data, timestamp };
-        }).sort((a, b) => b.timestamp - a.timestamp);
-    }
-    
-    if (versionEntries.length === 0) {
+    const names = getVersionOrder();
+    if (!names.length) {
         versionList.innerHTML = '<p style="text-align: center; color: #6c757d; padding: 20px;">저장된 버전이 없습니다.</p>';
         return;
     }
     
-    // 현재 버전 정보 표시
-    const currentVersionInfo = document.createElement('div');
-    currentVersionInfo.className = 'current-version-info';
-    currentVersionInfo.innerHTML = `
-        <div class="alert alert-info">
-            <strong>현재 버전:</strong> ${currentVersion}
-        </div>
-    `;
-    versionList.appendChild(currentVersionInfo);
+    const tools = document.createElement('div');
+    tools.className = 'version-tools';
+    tools.innerHTML = '<button class="btn btn-sm" data-tool="compare">두 버전 비교</button>';
+    tools.querySelector('[data-tool=compare]').onclick = () => openVersionCompare();
+    const unnamed = getUnnamedVersions();
+    if (unnamed.length) {
+        const button = document.createElement('button');
+        button.className = 'btn btn-sm editor-only';
+        button.textContent = `이름 없는 버전 ${unnamed.length}개 보관`;
+        button.title = '저장 시각이 그대로 이름인 버전을 보관함으로 옮깁니다. 지우지 않으며 언제든 꺼낼 수 있습니다.';
+        button.onclick = () => {
+            if (confirm(`저장 시각이 그대로 이름인 버전 ${unnamed.length}개를 보관함으로 옮깁니다.\n지우는 것이 아니며, 목록 아래 보관함에서 꺼낼 수 있습니다.\n\n${unnamed.join('\n')}`)) setVersionsArchived(unnamed, true);
+        };
+        tools.appendChild(button);
+    }
+    versionList.appendChild(tools);
     
-    versionEntries.forEach(({ name, data }) => {
-        const metadata = data.metadata || {};
-        const saveDate = new Date(metadata.saveDate || metadata.timestamp);
-        
-        // 날짜/시간 포맷팅
-        const dateString = saveDate.toLocaleString('ko-KR', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-        });
-        
-        // 데이터 요약 정보 생성
-        let courseCount = 0;
-        let matrixDataCount = 0;
-        let curriculumCellCount = 0;
-        let commonValuesCount = 0;
-        
-        if (data.coursesTab && Array.isArray(data.coursesTab.courses)) {
-            courseCount = data.coursesTab.courses.length;
-        }
-        
-        if (data.matrixTab && data.matrixTab.matrixData) {
-            matrixDataCount = Object.keys(data.matrixTab.matrixData).length;
-        }
-        
-        if (data.curriculumTab && data.curriculumTab.curriculumCellTexts) {
-            curriculumCellCount = Object.keys(data.curriculumTab.curriculumCellTexts).length;
-        }
-        
-        if (data.commonValuesTab && data.commonValuesTab.commonValuesCellTexts) {
-            commonValuesCount = Object.keys(data.commonValuesTab.commonValuesCellTexts).length;
-        }
-        
-        const versionItem = document.createElement('div');
-        versionItem.className = 'version-item';
-        versionItem.draggable = true;
-        versionItem.dataset.versionName = name;
-        if (name === currentVersion) {
-            versionItem.classList.add('current-version');
-        }
-        
-        versionItem.innerHTML = `
-            <div class="version-drag-handle" style="cursor: move; position: absolute; left: 0; top: 0; bottom: 0; width: 20px; display: flex; align-items: center; justify-content: center; color: #999;">
-                <span style="font-size: 18px;">⋮⋮</span>
-            </div>
-            <div class="version-item-info" style="margin-left: 25px;">
-                <div class="version-item-name">
-                    ${name} <span style="color: #999; font-size: 0.75em; margin-left: 8px;">(${dateString})</span> ${name === currentVersion ? '<span class="badge bg-success">현재</span>' : ''}
-                </div>
-                ${metadata.description ? `<div class="version-item-description">${metadata.description}</div>` : ''}
-                <div class="version-item-summary">
-                    <small>
-                        교과목 ${courseCount}개 | 
-                        매트릭스 데이터 ${matrixDataCount}개 | 
-                        이수모형 셀 ${curriculumCellCount}개 | 
-                        공통가치 셀 ${commonValuesCount}개
-                    </small>
-                </div>
-            </div>
-            <div class="version-item-actions">
-                <button class="btn btn-sm btn-primary" onclick="restoreVersion('${name}')" 
-                    ${name === currentVersion ? 'disabled' : ''}>복원</button>
-                <button class="btn btn-sm btn-secondary" onclick="deleteVersion('${name}')"
-                    ${name === '기본' ? 'disabled' : ''}>삭제</button>
-            </div>
-        `;
-        
-        versionList.appendChild(versionItem);
-    });
+    names.filter(name => !isArchived(name)).forEach(name => versionList.appendChild(createVersionItem(name)));
+    
+    const archivedNames = names.filter(isArchived);
+    if (archivedNames.length) {
+        const box = document.createElement('details');
+        box.className = 'version-archive';
+        box.open = !!keepOpen || archivedNames.includes(currentVersion);
+        box.innerHTML = `<summary>보관함 (${archivedNames.length}개)</summary>`;
+        archivedNames.forEach(name => box.appendChild(createVersionItem(name)));
+        versionList.appendChild(box);
+    }
     
     // 드래그 앤 드롭 이벤트 핸들러 추가
     setupVersionDragAndDrop();
+}
+
+// 버전 보관하기·꺼내기. 데이터는 그대로 두고 표시만 바꾼다
+async function setVersionsArchived(names, archived) {
+    if (!requireEditor()) return;
+    try {
+        await updateFirebase(Object.fromEntries(names.map(name => [`versions/${name}/metadata/archived`, archived || null])));
+    } catch (error) {
+        alert(`바꾸지 못했습니다.\n${error.message}`);
+        return;
+    }
+    names.forEach(name => {
+        if (!versions[name].metadata) versions[name].metadata = {};
+        if (archived) versions[name].metadata.archived = true;
+        else delete versions[name].metadata.archived;
+    });
+    renderVersionList();
+    updateVersionNavigationButtons();
+    showToast(names.length > 1 ? `버전 ${names.length}개를 보관했습니다.` : `'${names[0]}' 버전을 ${archived ? '보관했습니다' : '꺼냈습니다'}.`);
+}
+
+// 버전 이름과 설명 바꾸기
+async function renameVersion(oldName, newName, description) {
+    if (!requireEditor()) return false;
+    const renamed = newName !== oldName;
+    const nameError = renamed && getVersionNameError(newName);
+    if (nameError) throw new Error(nameError);
+    if (!isOnline) throw new Error('인터넷 연결이 끊겨 있습니다.');
+    
+    const changes = {};
+    if (renamed) {
+        // 서버에 있는 내용을 옮긴다 (다른 곳에서 저장한 내용을 덮어쓰지 않게)
+        const [data, taken, versionList, order, serverCurrent] = await Promise.all([
+            loadDataFromFirebase(`versions/${oldName}`), loadDataFromFirebase(`versions/${newName}/metadata`),
+            loadServerVersionList(), loadDataFromFirebase('versionOrder'), loadDataFromFirebase('currentVersion')
+        ]);
+        if (!data) throw new Error('서버에서 이 버전을 찾지 못했습니다. 새로고침 뒤 다시 해주세요.');
+        if (taken || versionList.includes(newName) || versions[newName]) throw new Error('같은 이름의 버전이 이미 있습니다.');
+        const swap = name => name === oldName ? newName : name;
+        changes[`versions/${newName}`] = { ...data, metadata: { ...data.metadata, description } };
+        changes[`versions/${oldName}`] = null;
+        changes.versionList = versionList.map(swap);
+        if (Array.isArray(order)) changes.versionOrder = order.map(swap);
+        if (serverCurrent === oldName) changes.currentVersion = newName;
+    } else {
+        changes[`versions/${oldName}/metadata/description`] = description;
+    }
+    await updateFirebase(changes);
+    
+    const version = versions[oldName];
+    version.metadata = { ...version.metadata, description };
+    if (renamed) {
+        delete versions[oldName];
+        versions[newName] = version;
+        if (Array.isArray(window.versionOrder)) window.versionOrder = window.versionOrder.map(name => name === oldName ? newName : name);
+        if (currentVersion === oldName) currentVersion = newName;
+    }
+    updateCurrentVersionDisplay();
+    renderVersionList();
+    updateVersionNavigationButtons();
+    return true;
+}
+
+function openVersionRename(name) {
+    if (!requireEditor()) return;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'versionRenameDialog';
+    dialog.innerHTML = `
+        <form>
+            <h2>버전 이름과 설명</h2>
+            <label>이름<input type="text" name="name" required maxlength="80"></label>
+            <label>설명 (선택)<textarea name="description" rows="3" placeholder="예: 2025-2학기 교과과정위원회 검토안"></textarea></label>
+            <div class="edit-lock-error" role="alert"></div>
+            <div class="edit-lock-actions">
+                <button type="button" class="btn btn-secondary">취소</button>
+                <button type="submit" class="btn btn-primary">바꾸기</button>
+            </div>
+        </form>`;
+    const form = dialog.querySelector('form');
+    form.elements.name.value = name;
+    form.elements.description.value = versions[name].metadata?.description || '';
+    dialog.querySelector('[type=button]').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => dialog.remove());
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const submit = form.querySelector('[type=submit]');
+        submit.disabled = true;
+        try {
+            if (await renameVersion(name, form.elements.name.value.trim(), form.elements.description.value.trim())) {
+                dialog.close();
+                showToast('버전 이름과 설명을 바꿨습니다.');
+            }
+        } catch (error) {
+            dialog.querySelector('.edit-lock-error').textContent = error.message;
+        } finally {
+            submit.disabled = false;
+        }
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    form.elements.name.select();
 }
 
 // 버전 드래그 앤 드롭 설정
@@ -406,9 +464,10 @@ function setupVersionDragAndDrop() {
     
     let draggedItem = null;
     
-    const versionItems = versionList.querySelectorAll('.version-item');
+    const versionItems = versionList.querySelectorAll('.version-item:not(.archived)');
     
     versionItems.forEach(item => {
+        item.draggable = isEditor;
         item.addEventListener('dragstart', function(e) {
             draggedItem = this;
             this.style.opacity = '0.5';
@@ -427,8 +486,9 @@ function setupVersionDragAndDrop() {
             e.dataTransfer.dropEffect = 'move';
             
             const afterElement = getDragAfterElement(versionList, e.clientY);
+            if (!draggedItem) return;
             if (afterElement == null) {
-                versionList.appendChild(draggedItem);
+                versionList.insertBefore(draggedItem, versionList.querySelector('.version-archive'));
             } else {
                 versionList.insertBefore(draggedItem, afterElement);
             }
@@ -449,7 +509,7 @@ function setupVersionDragAndDrop() {
 
 // 드래그 위치 계산 헬퍼 함수
 function getDragAfterElement(container, y) {
-    const draggableElements = [...container.querySelectorAll('.version-item:not(.dragging)')];
+    const draggableElements = [...container.querySelectorAll('.version-item:not(.archived)')];
     
     return draggableElements.reduce((closest, child) => {
         const box = child.getBoundingClientRect();

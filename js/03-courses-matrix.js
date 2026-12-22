@@ -133,8 +133,8 @@ function handleMatrixCellClickSimple(cell) {
                 course = deletedEntry.course;
                 // deletedCoursesData에 추가
                 deletedCoursesData[courseId] = course;
-                if (!course.matrixValues && matrixData[course.courseName]) {
-                    course.matrixValues = [...matrixData[course.courseName]];
+                if (!course.matrixValues && matrixData[course.id]) {
+                    course.matrixValues = [...matrixData[course.id]];
                 } else if (!course.matrixValues) {
                     course.matrixValues = new Array(18).fill(0);
                 }
@@ -145,27 +145,10 @@ function handleMatrixCellClickSimple(cell) {
             return;
         }
     } else {
-        course = courses.find(c => c.id === courseId || c.courseName === courseName);
-        
-        // 과목을 찾지 못한 경우 추가 시도
-        if (!course && courseName) {
-            // 과목명으로만 다시 시도
-            course = courses.find(c => c.courseName === courseName);
-        }
+        course = courses.find(c => c.id === courseId);
     }
     
-    if (!course) {
-        // 과목을 찾지 못한 경우 기본 과목 객체 생성
-        if (courseName) {
-            course = { 
-                courseName: courseName, 
-                id: courseId || courseName,
-                matrixValues: new Array(18).fill(0)
-            };
-        } else {
-            return;
-        }
-    }
+    if (!course) return;
     
     // 순환 편집: 빈 값 → ● → ◐ → 빈 값
     let currentValue = 0;
@@ -247,8 +230,8 @@ function handleMatrixCellClickSimple(cell) {
     
     // 초기 값 확인 (수정 흔적 표시용)
     let initialValue = 0;
-    if (initialMatrixData[courseName] && initialMatrixData[courseName][colIndex] !== undefined) {
-        initialValue = initialMatrixData[courseName][colIndex];
+    if (initialMatrixData[course.id] && initialMatrixData[course.id][colIndex] !== undefined) {
+        initialValue = initialMatrixData[course.id][colIndex];
     }
     
     // 순환 토글: 빈 값(0) → ●(1) → ◐(0.5) → 빈 값(0)
@@ -268,7 +251,7 @@ function handleMatrixCellClickSimple(cell) {
         newDisplayContent = colorStyle ? 
             `<span class="matrix-mark ${additionalClass}" ${colorStyle}>●</span>` : 
             `<span class="matrix-mark ${markClass} ${additionalClass}">●</span>`;
-        popupMessage = `${course.courseName} - ${performanceCriteria[colIndex]}: ● (주요)`;
+        popupMessage = `${course.courseName} · ${colIndex + 1}. ${CRITERIA_NAMES[colIndex]}: ● (주요)`;
     } else if (currentValue === 1) {
         newMatrixValue = 0.5;  // ◐
         
@@ -280,7 +263,7 @@ function handleMatrixCellClickSimple(cell) {
         newDisplayContent = colorStyle ? 
             `<span class="matrix-mark ${additionalClass}" ${colorStyle}>◐</span>` : 
             `<span class="matrix-mark ${markClass} ${additionalClass}">◐</span>`;
-        popupMessage = `${course.courseName} - ${performanceCriteria[colIndex]}: ◐ (보조)`;
+        popupMessage = `${course.courseName} · ${colIndex + 1}. ${CRITERIA_NAMES[colIndex]}: ◐ (보조)`;
     } else if (currentValue === 0.5) {
         newMatrixValue = 0;  // 빈 값
         
@@ -288,10 +271,10 @@ function handleMatrixCellClickSimple(cell) {
         if (initialValue > 0) {
             const removedSymbol = (initialValue === 1 || initialValue === 2) ? '●' : '◐';
             newDisplayContent = `<span class="matrix-mark matrix-mark-removed" style="color: #999999;">${removedSymbol}</span>`;
-            popupMessage = `${course.courseName} - ${performanceCriteria[colIndex]}: 삭제됨 (원래: ${removedSymbol})`;
+            popupMessage = `${course.courseName} · ${colIndex + 1}. ${CRITERIA_NAMES[colIndex]}: 삭제됨 (원래: ${removedSymbol})`;
         } else {
             newDisplayContent = '';
-            popupMessage = `${course.courseName} - ${performanceCriteria[colIndex]}: 비어있음`;
+            popupMessage = `${course.courseName} · ${colIndex + 1}. ${CRITERIA_NAMES[colIndex]}: 비어있음`;
         }
     } else {
         newMatrixValue = 0;  // 빈 값
@@ -300,10 +283,10 @@ function handleMatrixCellClickSimple(cell) {
         if (initialValue > 0) {
             const removedSymbol = (initialValue === 1 || initialValue === 2) ? '●' : '◐';
             newDisplayContent = `<span class="matrix-mark matrix-mark-removed" style="color: #999999;">${removedSymbol}</span>`;
-            popupMessage = `${course.courseName} - ${performanceCriteria[colIndex]}: 삭제됨 (원래: ${removedSymbol})`;
+            popupMessage = `${course.courseName} · ${colIndex + 1}. ${CRITERIA_NAMES[colIndex]}: 삭제됨 (원래: ${removedSymbol})`;
         } else {
             newDisplayContent = '';
-            popupMessage = `${course.courseName} - ${performanceCriteria[colIndex]}: 비어있음`;
+            popupMessage = `${course.courseName} · ${colIndex + 1}. ${CRITERIA_NAMES[colIndex]}: 비어있음`;
         }
     }
     
@@ -323,18 +306,18 @@ function handleMatrixCellClickSimple(cell) {
         } else {
             // 일반 과목의 경우 기존 로직 사용
             // 임시 저장소에 먼저 저장
-            if (!tempMatrixData[courseName]) {
+            if (!tempMatrixData[course.id]) {
                 // 기존 데이터가 있으면 복사, 없으면 새로 생성
-                tempMatrixData[courseName] = matrixData[courseName] ? 
-                    [...matrixData[courseName]] : new Array(18).fill(0);
+                tempMatrixData[course.id] = matrixData[course.id] ? 
+                    [...matrixData[course.id]] : new Array(18).fill(0);
             }
-            tempMatrixData[courseName][colIndex] = newMatrixValue;
+            tempMatrixData[course.id][colIndex] = newMatrixValue;
             
             // 실제 데이터에도 반영
-            if (!matrixData[courseName]) {
-                matrixData[courseName] = new Array(18).fill(0);
+            if (!matrixData[course.id]) {
+                matrixData[course.id] = new Array(18).fill(0);
             }
-            matrixData[courseName][colIndex] = newMatrixValue;
+            matrixData[course.id][colIndex] = newMatrixValue;
         }
     }
     
@@ -359,8 +342,8 @@ function handleMatrixCellClickSimple(cell) {
     
     if (currentValue !== newMatrixValue) {
         // 초기값과 비교하여 실제 변경사항인지 확인
-        const initialValue = initialMatrixData[course.courseName] ? 
-            initialMatrixData[course.courseName][colIndex] : 0;
+        const initialValue = initialMatrixData[course.id] ? 
+            initialMatrixData[course.id][colIndex] : 0;
         
         // 초기값과 다른 경우에만 임시 변경이력에 추가
         if (newMatrixValue !== initialValue) {
@@ -526,14 +509,12 @@ function handleMatrixCellClick(cell) {
     }
     
     // 과목명 찾기 (rowSpan 고려하여 실제 위치 계산)
-    let courseName = '';
     let course = null;
     
     // 현재 행에서 과목명 셀 찾기
     const nameCell = row.querySelector('td:nth-child(4)');
     if (nameCell) {
-        courseName = nameCell.textContent;
-        course = courses.find(c => c.courseName === courseName);
+        course = courses.find(c => c.id === row.dataset.courseId);
     }
     
     
@@ -589,18 +570,18 @@ function handleMatrixCellClick(cell) {
     
     // 임시 매트릭스 데이터 업데이트
     if (matrixColIndex >= 0 && matrixColIndex < 18) {
-        if (!tempMatrixData[courseName]) {
+        if (!tempMatrixData[course.id]) {
             // 기존 데이터가 있으면 복사, 없으면 새로 생성
-            tempMatrixData[courseName] = matrixData[courseName] ? 
-                [...matrixData[courseName]] : new Array(18).fill(0);
+            tempMatrixData[course.id] = matrixData[course.id] ? 
+                [...matrixData[course.id]] : new Array(18).fill(0);
         }
-        tempMatrixData[courseName][matrixColIndex] = newMatrixValue;
+        tempMatrixData[course.id][matrixColIndex] = newMatrixValue;
         
         // 실제 데이터에도 반영 (임시 데이터는 버전 저장 시 사용)
-        if (!matrixData[courseName]) {
-            matrixData[courseName] = new Array(18).fill(0);
+        if (!matrixData[course.id]) {
+            matrixData[course.id] = new Array(18).fill(0);
         }
-        matrixData[courseName][matrixColIndex] = newMatrixValue;
+        matrixData[course.id][matrixColIndex] = newMatrixValue;
     }
     
     // 셀 내용 업데이트
@@ -619,8 +600,8 @@ function handleMatrixCellClick(cell) {
     
     if (currentValue !== newMatrixValue) {
         // 초기값과 비교하여 실제 변경사항인지 확인
-        const initialValue = initialMatrixData[course.courseName] ? 
-            initialMatrixData[course.courseName][matrixColIndex] : 0;
+        const initialValue = initialMatrixData[course.id] ? 
+            initialMatrixData[course.id][matrixColIndex] : 0;
         
         // 초기값과 다른 경우에만 임시 변경이력에 추가
         if (newMatrixValue !== initialValue) {
@@ -706,14 +687,12 @@ function setMatrixCellValue(cell, value) {
     }
     
     // 과목명 찾기 (rowSpan 고려하여 실제 위치 계산)
-    let courseName = '';
     let course = null;
     
     // 현재 행에서 과목명 셀 찾기
     const nameCell = row.querySelector('td:nth-child(4)');
     if (nameCell) {
-        courseName = nameCell.textContent;
-        course = courses.find(c => c.courseName === courseName);
+        course = courses.find(c => c.id === row.dataset.courseId);
     }
     
     if (!course) return;
@@ -743,18 +722,18 @@ function setMatrixCellValue(cell, value) {
     // 매트릭스 데이터 업데이트
     if (matrixColIndex >= 0 && matrixColIndex < 18) {
         // 임시 저장소에 먼저 저장
-        if (!tempMatrixData[courseName]) {
+        if (!tempMatrixData[course.id]) {
             // 기존 데이터가 있으면 복사, 없으면 새로 생성
-            tempMatrixData[courseName] = matrixData[courseName] ? 
-                [...matrixData[courseName]] : new Array(18).fill(0);
+            tempMatrixData[course.id] = matrixData[course.id] ? 
+                [...matrixData[course.id]] : new Array(18).fill(0);
         }
-        tempMatrixData[courseName][matrixColIndex] = value;
+        tempMatrixData[course.id][matrixColIndex] = value;
         
         // 실제 데이터에도 반영 (임시 데이터는 버전 저장 시 사용)
-        if (!matrixData[courseName]) {
-            matrixData[courseName] = new Array(18).fill(0);
+        if (!matrixData[course.id]) {
+            matrixData[course.id] = new Array(18).fill(0);
         }
-        matrixData[courseName][matrixColIndex] = value;
+        matrixData[course.id][matrixColIndex] = value;
     }
     
     cell.innerHTML = displayContent;
@@ -802,39 +781,26 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
     }
     
     // 원본 배열에서 해당 교과목 찾기
-    const originalIndex = courses.findIndex(c => 
-        c.courseName === course.courseName && 
-        c.courseNumber === course.courseNumber
-    );
+    const originalIndex = courses.findIndex(c => c.id === course.id);
     
     if (originalIndex === -1) {
         cell.innerHTML = originalContent;
         return;
     }
     
-    // 임시 저장소에 교과목 데이터 복사 (없으면)
-    if (tempCourses.length === 0) {
-        tempCourses = JSON.parse(JSON.stringify(courses));
-    }
-    
     // 셀 위치에 따라 업데이트할 필드 결정
     switch(cellIndex) {
         case 0: // 학년-학기
-            tempCourses[originalIndex].yearSemester = newValue;
+            courses[originalIndex].yearSemester = newValue;
             break;
         case 1: // 교과목번호
-            tempCourses[originalIndex].courseNumber = newValue;
+            courses[originalIndex].courseNumber = newValue;
             break;
         case 2: // 과목명
-            tempCourses[originalIndex].courseName = newValue;
-            // 매트릭스 데이터도 임시 업데이트
-            if (tempMatrixData[originalContent]) {
-                tempMatrixData[newValue] = tempMatrixData[originalContent];
-                delete tempMatrixData[originalContent];
-            }
+            courses[originalIndex].courseName = newValue;
             break;
         case 3: // 담당교수
-            tempCourses[originalIndex].professor = newValue;
+            courses[originalIndex].professor = newValue;
             break;
         case 4: // 학점
             const credits = parseInt(newValue);
@@ -843,7 +809,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
                 alert('학점은 1 이상의 숫자여야 합니다.');
                 return;
             }
-            tempCourses[originalIndex].credits = credits;
+            courses[originalIndex].credits = credits;
             break;
         case 5: // 구분 (카테고리)
             if (!['건축적사고', '설계', '기술', '실무', '기타'].includes(newValue)) {
@@ -851,7 +817,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
                 alert('구분은 건축적사고, 설계, 기술, 실무, 기타 중 하나여야 합니다.');
                 return;
             }
-            tempCourses[originalIndex].category = newValue;
+            courses[originalIndex].category = newValue;
             break;
         case 6: // 필수여부
             if (!['필수', '선택'].includes(newValue)) {
@@ -859,7 +825,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
                 alert('필수여부는 필수 또는 선택이어야 합니다.');
                 return;
             }
-            tempCourses[originalIndex].isRequired = newValue;
+            courses[originalIndex].isRequired = newValue;
             break;
         case 7: // 수행평가기준 (편집 불가)
             cell.innerHTML = originalContent;
@@ -886,8 +852,7 @@ function cancelCellEdit(cell) {
 // 매트릭스 셀 편집 처리 (순환 편집)
 function handleMatrixCellEdit(cell, newValue, originalContent) {
     const row = cell.closest('tr');
-    const courseName = row.querySelector('td:nth-child(4)').textContent;
-    const course = courses.find(c => c.courseName === courseName);
+    const course = courses.find(c => c.id === row.dataset.courseId);
     
     if (!course) {
         cell.innerHTML = originalContent;
@@ -928,18 +893,18 @@ function handleMatrixCellEdit(cell, newValue, originalContent) {
     // 매트릭스 데이터 업데이트 (임시 저장소와 실제 데이터 모두 업데이트)
     if (colIndex >= 0 && colIndex < 18) {
         // 임시 저장소에 먼저 저장
-        if (!tempMatrixData[courseName]) {
+        if (!tempMatrixData[course.id]) {
             // 기존 데이터가 있으면 복사, 없으면 새로 생성
-            tempMatrixData[courseName] = matrixData[courseName] ? 
-                [...matrixData[courseName]] : new Array(18).fill(0);
+            tempMatrixData[course.id] = matrixData[course.id] ? 
+                [...matrixData[course.id]] : new Array(18).fill(0);
         }
-        tempMatrixData[courseName][colIndex] = newMatrixValue;
+        tempMatrixData[course.id][colIndex] = newMatrixValue;
         
         // 실제 데이터에도 반영
-        if (!matrixData[courseName]) {
-            matrixData[courseName] = new Array(18).fill(0);
+        if (!matrixData[course.id]) {
+            matrixData[course.id] = new Array(18).fill(0);
         }
-        matrixData[courseName][colIndex] = newMatrixValue;
+        matrixData[course.id][colIndex] = newMatrixValue;
     }
     
     cell.innerHTML = newDisplayContent;
@@ -1245,7 +1210,7 @@ function renderCourses() {
         const isDeleted = deletedCourses.some(d => d.id === course.id); // 삭제된 과목인지 확인
         
         // 매트릭스 데이터 가져오기
-        const matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+        const matrixValues = matrixData[course.id] || new Array(18).fill(0);
         const performanceCriteria = getPerformanceCriteria(matrixValues);
         
         const row = tbody.insertRow();
@@ -1508,7 +1473,7 @@ function editCourse(index) {
     // 모달 제목 항상 '교과목 수정'
     document.querySelector('#courseModal .modal-header h2').textContent = '교과목 수정';
     // 수행평가기준 리스트 표시
-    const matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+    const matrixValues = matrixData[course.id] || new Array(18).fill(0);
     const criteriaNames = [
         '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
         '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
@@ -1547,8 +1512,8 @@ function deleteCourse(index) {
         deletedCoursesData[course.id] = JSON.parse(JSON.stringify(course));
         
         // 매트릭스 데이터도 함께 저장
-        if (matrixData[course.courseName]) {
-            deletedCoursesData[course.id].matrixValues = [...matrixData[course.courseName]];
+        if (matrixData[course.id]) {
+            deletedCoursesData[course.id].matrixValues = [...matrixData[course.id]];
         } else {
             // 매트릭스 데이터가 없으면 빈 배열로 초기화
             deletedCoursesData[course.id].matrixValues = new Array(18).fill(0);
@@ -1799,11 +1764,11 @@ function renderMatrix() {
                 // 삭제된 과목의 매트릭스 값이 없으면 초기화
                 if (!deletedCoursesData[course.id].matrixValues) {
                     // 기존 matrixData에서 가져오거나 새로 생성
-                    deletedCoursesData[course.id].matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+                    deletedCoursesData[course.id].matrixValues = matrixData[course.id] || new Array(18).fill(0);
                 }
                 matrixValues = deletedCoursesData[course.id].matrixValues;
             } else {
-                matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+                matrixValues = matrixData[course.id] || new Array(18).fill(0);
             }
             matrixValues.forEach((value, colIndex) => {
                 const cell = row.insertCell();
@@ -1820,8 +1785,8 @@ function renderMatrix() {
                 
                 // 초기값 확인 (삭제된 점 흔적 표시용)
                 let initialValue = 0;
-                if (initialMatrixData[course.courseName] && initialMatrixData[course.courseName][colIndex] !== undefined) {
-                    initialValue = initialMatrixData[course.courseName][colIndex];
+                if (initialMatrixData[course.id] && initialMatrixData[course.id][colIndex] !== undefined) {
+                    initialValue = initialMatrixData[course.id][colIndex];
                 }
                 
                 // 디버그: 변경된 셀 로그 (첫 번째만)
@@ -2217,12 +2182,12 @@ function handleCourseSubmit(e) {
         description: form.description.value
     };
     
-    // 매트릭스 값은 과목명으로 저장되므로 같은 이름이면 값을 함께 쓰게 된다
+    // 이름이 같은 과목도 둘 수 있지만(예: 학기별 인턴쉽) 실수일 수 있어 한 번 묻는다
     const editingId = editingIndex === -999 ? editingDeletedCourseId : courses[editingIndex]?.id;
     course.courseName = course.courseName.trim();
     const twin = courses.find(c => c.courseName === course.courseName && c.id !== editingId);
     const nameChanged = !editingId || courses[editingIndex]?.courseName !== course.courseName;
-    if (twin && nameChanged && !confirm(`'${course.courseName}' 과목이 이미 있습니다(${twin.yearSemester}).\n이름이 같으면 매트릭스 값을 함께 쓰게 됩니다. 그래도 저장하시겠습니까?`)) return;
+    if (twin && nameChanged && !confirm(`'${course.courseName}' 과목이 이미 있습니다(${twin.yearSemester}).\n같은 이름으로 따로 저장하시겠습니까?`)) return;
     
     // 삭제된 과목 편집 처리
     if (editingIndex === -999 && editingDeletedCourseId) {
@@ -2239,22 +2204,7 @@ function handleCourseSubmit(e) {
         }
         
         // 삭제된 과목 데이터 업데이트
-        deletedCoursesData[editingDeletedCourseId] = course;
-        
-        // 매트릭스 데이터도 함께 업데이트
-        if (oldCourse.courseName !== course.courseName) {
-            // 과목명이 변경된 경우
-            if (matrixData[oldCourse.courseName]) {
-                matrixData[course.courseName] = matrixData[oldCourse.courseName];
-                // 이전 과목명의 데이터도 보존
-            }
-            // deletedCoursesData에도 매트릭스 데이터 업데이트
-            if (deletedCoursesData[editingDeletedCourseId].matrixValues) {
-                // 기존 매트릭스 값 유지
-            } else if (matrixData[course.courseName]) {
-                deletedCoursesData[editingDeletedCourseId].matrixValues = [...matrixData[course.courseName]];
-            }
-        }
+        deletedCoursesData[editingDeletedCourseId] = { ...oldCourse, ...course };
         
         // 임시 저장소에도 저장 (버전 저장 시 반영되도록)
         localStorage.setItem('deletedCoursesData', JSON.stringify(deletedCoursesData));
@@ -2289,7 +2239,7 @@ function handleCourseSubmit(e) {
     if (editingIndex === -1) {
         courses.push(course);
         // 새 교과목에 대한 매트릭스 데이터 초기화
-        matrixData[course.courseName] = new Array(18).fill(0);
+        matrixData[course.id] = new Array(18).fill(0);
         // 추가 이력 기록
         addChangeHistory('추가', course.courseName, Object.keys(course).map(k => ({field: k, before: '', after: course[k]})));
         showToast('교과목이 추가되었습니다. 저장해야 반영됩니다.');
@@ -2306,17 +2256,9 @@ function handleCourseSubmit(e) {
         if (changes.length > 0) {
             addChangeHistory('수정', oldCourse.courseName, changes);
         }
-        courses[editingIndex] = course;
-        // 과목명이 변경된 경우 매트릭스 데이터도 업데이트
-        if (oldCourseName !== course.courseName) {
-            if (matrixData[oldCourseName]) {
-                matrixData[course.courseName] = matrixData[oldCourseName];
-                // 이전 과목명의 데이터도 보존 (삭제하지 않음)
-                // delete matrixData[oldCourseName];
-            } else {
-                matrixData[course.courseName] = new Array(18).fill(0);
-            }
-        }
+        // 창에 없는 속성(기술분야 등)은 그대로 둔다
+        courses[editingIndex] = { ...oldCourse, ...course };
+        if (course.category !== '기술') delete courses[editingIndex].techField;
         showToast('교과목이 수정되었습니다. 저장해야 반영됩니다.');
         editingIndex = -1;
     }
@@ -2463,6 +2405,10 @@ document.addEventListener('keydown', function(event) {
     saveCurrentVersion();
 });
 
+function isDialogOpen() {
+    return [...document.querySelectorAll('.modal')].some(m => m.style.display === 'block') || !!document.querySelector('dialog[open]');
+}
+
 // Esc로 필터 목록과 전체 화면 닫기
 document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape' || event.isComposing) return;
@@ -2471,9 +2417,8 @@ document.addEventListener('keydown', function(event) {
         open.forEach(el => el.classList.remove('show'));
         return;
     }
-    const inDialog = [...document.querySelectorAll('.modal')].some(m => m.style.display === 'block') || document.querySelector('dialog[open]');
     const editing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
-    if (inDialog || editing) return;
+    if (isDialogOpen() || editing) return;
     if (document.getElementById('matrix').classList.contains('fullscreen-active')) toggleFullscreen();
     if (document.getElementById('curriculum').classList.contains('fullscreen-active')) toggleCurriculumFullscreen();
     if (document.getElementById('commonValues').classList.contains('fullscreen-active')) toggleCommonValuesFullscreen();
@@ -2482,6 +2427,7 @@ document.addEventListener('keydown', function(event) {
 // Esc로 버전 창 닫기 (과목 입력 창은 입력 내용이 사라지므로 제외)
 document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape' || event.isComposing) return;
+    if (document.querySelector('dialog[open]')) return; // 위에 뜬 창이 먼저 닫힌다
     if (document.getElementById('versionSaveModal').style.display === 'block') closeVersionSaveModal();
     else if (document.getElementById('versionManagerModal').style.display === 'block') closeVersionManager();
 });
@@ -2537,8 +2483,8 @@ window.onload = function() {
                 
                 // matrixValues 확인 및 초기화
                 if (!deletedCoursesData[course.id].matrixValues) {
-                    if (matrixData[course.courseName]) {
-                        deletedCoursesData[course.id].matrixValues = [...matrixData[course.courseName]];
+                    if (matrixData[course.id]) {
+                        deletedCoursesData[course.id].matrixValues = [...matrixData[course.id]];
                     } else {
                         deletedCoursesData[course.id].matrixValues = new Array(18).fill(0);
                     }
@@ -2673,7 +2619,7 @@ function editCourseFromMatrix(course, isDeleted = false) {
     form.professor.value = course.professor || '';
     form.description.value = course.description || '';
     // 수행평가기준 리스트 표시 (editCourse와 동일하게)
-    const matrixValues = matrixData[course.courseName] || new Array(18).fill(0);
+    const matrixValues = matrixData[course.id] || new Array(18).fill(0);
     const criteriaNames = [
         '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
         '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
