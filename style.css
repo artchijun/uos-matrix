@@ -968,11 +968,11 @@ th.resizable:hover .column-resizer {
     margin: 50px auto;
     padding: 30px;
     border-radius: 10px;
-    animation: slideIn 0.3s ease;
+    animation: modalIn 0.2s ease;
 }
 
-@keyframes slideIn {
-    from { transform: translateY(-50px); opacity: 0; }
+@keyframes modalIn {
+    from { transform: translateY(-16px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
 
@@ -6104,7 +6104,6 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
 .undo-buttons .btn { min-width: 34px; font-size: 17px !important; line-height: 1; padding: 0 8px !important; }
 .undo-buttons .btn:disabled { opacity: 0.35; cursor: default; }
 
-.modal-content { transition: none !important; } /* 창이 왼쪽에서 날아오지 않게 */
 #versionManagerContent { height: min(660px, 86vh) !important; }
 #versionManagerContent #versionList { height: calc(100% - 110px) !important; }
 .course-form-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 24px; }
