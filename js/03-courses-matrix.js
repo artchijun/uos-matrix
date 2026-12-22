@@ -1138,15 +1138,6 @@ function showTab(tabName, event) {
         updateCommonValuesFontSize(); // 폰트 크기 동기화
         updateColorLegendCommonValues(); // 색상 범례 업데이트
         
-        // 🌟 물리 효과 패널 표시 및 효과 재개
-        const physicsPanel = document.getElementById('physicsControlPanel');
-        if (physicsPanel) {
-            physicsPanel.style.display = 'block';
-        }
-        if (window.physicsEffects) {
-            window.physicsEffects.resumeEffects();
-        }
-        
         // 보기 모드 버튼 초기 상태 설정
         const button = document.getElementById('viewModeToggleCommonValues');
         const text = document.getElementById('viewModeTextCommonValues');
@@ -1158,17 +1149,6 @@ function showTab(tabName, event) {
                 text.textContent = '변경 표시 켜기';
                 button.style.background = '#28a745';
             }
-        }
-    } else {
-        // 다른 탭에서는 물리 효과 패널 숨김
-        const physicsPanel = document.getElementById('physicsControlPanel');
-        if (physicsPanel) {
-            physicsPanel.style.display = 'none';
-        }
-        
-        // 물리 효과 일시 정지
-        if (window.physicsEffects) {
-            window.physicsEffects.pauseEffects();
         }
     }
     
@@ -1386,7 +1366,7 @@ function filterCourses() {
         selectedSubjectTypes.push(cb.value);
     });
     
-    const searchInput = document.getElementById('searchInput').value.toLowerCase();
+    const searchInput = document.getElementById('searchInput').value.trim().toLowerCase();
     
     // 변경 상태 필터
     const showAdded = document.getElementById('showAdded').checked;
@@ -1414,7 +1394,7 @@ function filterCourses() {
         const matchesSubjectType = selectedSubjectTypes.length === 0 || selectedSubjectTypes.includes(course.subjectType);
         const matchesSearch = !searchInput || 
             course.courseName.toLowerCase().includes(searchInput) ||
-            course.professor.toLowerCase().includes(searchInput) ||
+            (course.professor || '').toLowerCase().includes(searchInput) ||
             course.courseNumber.toLowerCase().includes(searchInput);
         
         // 변경 상태 필터링
@@ -1442,7 +1422,7 @@ function filterCourses() {
             const matchesSubjectType = selectedSubjectTypes.length === 0 || selectedSubjectTypes.includes(course.subjectType);
             const matchesSearch = !searchInput || 
                 course.courseName.toLowerCase().includes(searchInput) ||
-                course.professor.toLowerCase().includes(searchInput) ||
+                (course.professor || '').toLowerCase().includes(searchInput) ||
                 course.courseNumber.toLowerCase().includes(searchInput);
             
             return matchesYear && matchesSemester && matchesCategory && matchesSubjectType && matchesSearch;
@@ -1591,7 +1571,7 @@ function deleteCourse(index) {
         renderCommonValuesTable(); // 공통가치대응 탭도 즉시 갱신
         }
         updateStats();
-        alert('교과목이 삭제되었습니다.');
+        showToast('교과목이 삭제되었습니다. 저장해야 반영됩니다.');
         renderChangeHistoryPanel();
         
         // 화살표 즉시 업데이트
@@ -1604,59 +1584,7 @@ function deleteCourse(index) {
 
 // 통계 업데이트
 function updateStats() {
-    // 삭제된 교과목과 고스트 블록을 제외한 활성 교과목만 필터링
-    const activeCourses = courses.filter(course => {
-        // 삭제된 교과목 제외
-        const isDeleted = course.isDeleted === true;
-        // 고스트 블록 제외 (원래 위치에서 이동된 교과목의 흔적)
-        const isGhost = course.isGhost === true;
-        return !isDeleted && !isGhost;
-    });
-    
-    const categoryStats = {
-        '교양': activeCourses.filter(c => c.category === '교양').length,
-        '건축적사고': activeCourses.filter(c => c.category === '건축적사고').length,
-        '설계': activeCourses.filter(c => c.category === '설계').length,
-        '기술': activeCourses.filter(c => c.category === '기술').length,
-        '실무': activeCourses.filter(c => c.category === '실무').length,
-        '기타': activeCourses.filter(c => c.category === '기타').length
-    };
-    
-    // 분석 및 통계 탭의 통계 업데이트
-    const totalCreditsEl = document.getElementById('totalCredits');
-    const requiredCoursesEl = document.getElementById('requiredCourses');
-    const electiveCoursesEl = document.getElementById('electiveCourses');
-    const designCoursesEl = document.getElementById('designCourses');
-    const designRatioEl = document.getElementById('designRatio');
-    
-    if (totalCreditsEl) {
-        const totalCredits = activeCourses.reduce((sum, course) => sum + course.credits, 0);
-        totalCreditsEl.textContent = totalCredits;
-    }
-    
-    if (requiredCoursesEl) {
-        const requiredCount = activeCourses.filter(c => c.isRequired === '필수').length;
-        requiredCoursesEl.textContent = requiredCount;
-    }
-    
-    if (electiveCoursesEl) {
-        const electiveCount = activeCourses.filter(c => c.isRequired === '선택').length;
-        electiveCoursesEl.textContent = electiveCount;
-    }
-    
-    if (designCoursesEl) {
-        const designCount = activeCourses.filter(c => c.category === '설계').length;
-        designCoursesEl.textContent = designCount;
-    }
-    
-    if (designRatioEl) {
-        const designCount = activeCourses.filter(c => c.category === '설계').length;
-        const ratio = activeCourses.length > 0 ? Math.round((designCount / activeCourses.length) * 100) : 0;
-        designRatioEl.textContent = ratio + '%';
-    }
-    
-    drawChart();
-    drawSubjectTypeChart();
+    updateAnalysisStats();
 }
 // 매트릭스 테이블 렌더링 (카테고리별 그룹화 반영, 학년-학기 순 정렬)
 function renderMatrix() {
@@ -2077,9 +2005,8 @@ function drawChart() {
     const container = canvas.parentElement;
     if (!container) return;
     
-    // 컨테이너가 보이지 않는 경우 지연 실행
+    // 보이지 않으면 그리지 않는다 (분석 탭을 열 때 다시 그린다)
     if (container.offsetWidth === 0) {
-        setTimeout(() => drawChart(), 100);
         return;
     }
     
@@ -2158,9 +2085,8 @@ function drawSubjectTypeChart() {
     const container = canvas.parentElement;
     if (!container) return;
     
-    // 컨테이너가 보이지 않는 경우 지연 실행
+    // 보이지 않으면 그리지 않는다 (분석 탭을 열 때 다시 그린다)
     if (container.offsetWidth === 0) {
-        setTimeout(() => drawSubjectTypeChart(), 100);
         return;
     }
     
@@ -2291,6 +2217,13 @@ function handleCourseSubmit(e) {
         description: form.description.value
     };
     
+    // 매트릭스 값은 과목명으로 저장되므로 같은 이름이면 값을 함께 쓰게 된다
+    const editingId = editingIndex === -999 ? editingDeletedCourseId : courses[editingIndex]?.id;
+    course.courseName = course.courseName.trim();
+    const twin = courses.find(c => c.courseName === course.courseName && c.id !== editingId);
+    const nameChanged = !editingId || courses[editingIndex]?.courseName !== course.courseName;
+    if (twin && nameChanged && !confirm(`'${course.courseName}' 과목이 이미 있습니다(${twin.yearSemester}).\n이름이 같으면 매트릭스 값을 함께 쓰게 됩니다. 그래도 저장하시겠습니까?`)) return;
+    
     // 삭제된 과목 편집 처리
     if (editingIndex === -999 && editingDeletedCourseId) {
         // 삭제된 과목의 데이터 업데이트
@@ -2359,7 +2292,7 @@ function handleCourseSubmit(e) {
         matrixData[course.courseName] = new Array(18).fill(0);
         // 추가 이력 기록
         addChangeHistory('추가', course.courseName, Object.keys(course).map(k => ({field: k, before: '', after: course[k]})));
-        alert('교과목이 추가되었습니다.');
+        showToast('교과목이 추가되었습니다. 저장해야 반영됩니다.');
     } else if (editingIndex >= 0) {
         const oldCourse = courses[editingIndex];
         const oldCourseName = oldCourse.courseName;
@@ -2384,7 +2317,7 @@ function handleCourseSubmit(e) {
                 matrixData[course.courseName] = new Array(18).fill(0);
             }
         }
-        alert('교과목이 수정되었습니다.');
+        showToast('교과목이 수정되었습니다. 저장해야 반영됩니다.');
         editingIndex = -1;
     }
     resetFilters();
@@ -2530,6 +2463,22 @@ document.addEventListener('keydown', function(event) {
     saveCurrentVersion();
 });
 
+// Esc로 필터 목록과 전체 화면 닫기
+document.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    const open = document.querySelectorAll('.filter-dropdown-content.show');
+    if (open.length) {
+        open.forEach(el => el.classList.remove('show'));
+        return;
+    }
+    const inDialog = [...document.querySelectorAll('.modal')].some(m => m.style.display === 'block') || document.querySelector('dialog[open]');
+    const editing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+    if (inDialog || editing) return;
+    if (document.getElementById('matrix').classList.contains('fullscreen-active')) toggleFullscreen();
+    if (document.getElementById('curriculum').classList.contains('fullscreen-active')) toggleCurriculumFullscreen();
+    if (document.getElementById('commonValues').classList.contains('fullscreen-active')) toggleCommonValuesFullscreen();
+});
+
 // Esc로 버전 창 닫기 (과목 입력 창은 입력 내용이 사라지므로 제외)
 document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape' || event.isComposing) return;
@@ -2553,11 +2502,6 @@ window.onload = function() {
     
     // init() 함수를 먼저 호출하여 데이터 로드
     init();
-    
-    // 🛡️ 전역 vis-network 오류 방지 시스템 활성화
-    if (typeof window.setupGlobalVisNetworkErrorPrevention === 'function') {
-        window.setupGlobalVisNetworkErrorPrevention();
-    }
     
     // 디버깅용 함수 - 삭제된 과목 데이터 확인
     window.checkDeletedCourses = function() {

@@ -1,5 +1,3 @@
-// app.js
-
 // Firebase 설정
 const firebaseConfig = {
     apiKey: "AIzaSyAK6GWqYbhv19jTgzVxzXNRdVODFtLMKCA",
@@ -9,213 +7,6 @@ const firebaseConfig = {
     storageBucket: "uosmatrix.firebasestorage.app",
     messagingSenderId: "208876542369",
     appId: "1:208876542369:web:a50a4d20468bfb4c8b13e0"
-};
-
-
-// 🔧 vis-network 폰트 호환성을 위한 전역 안전 함수
-window.sanitizeVisNetworkFont = function(fontObj) {
-    // 기본 vis-network 호환 폰트 속성
-    const defaultFont = {
-        color: '#343a40',
-        size: 14,
-        face: 'arial',
-        background: 'none',
-        strokeWidth: 0,
-        strokeColor: '#ffffff'
-    };
-    
-    if (!fontObj || typeof fontObj !== 'object') {
-        return { ...defaultFont };
-    }
-    
-    // vis-network이 요구하는 모든 속성을 명시적으로 설정
-    return {
-        color: (fontObj.color && typeof fontObj.color === 'string') ? fontObj.color : defaultFont.color,
-        size: (fontObj.size && typeof fontObj.size === 'number' && fontObj.size > 0) ? fontObj.size : defaultFont.size,
-        face: (fontObj.face && typeof fontObj.face === 'string') ? fontObj.face : defaultFont.face,
-        background: (fontObj.background && typeof fontObj.background === 'string') ? fontObj.background : defaultFont.background,
-        strokeWidth: (fontObj.strokeWidth && typeof fontObj.strokeWidth === 'number') ? fontObj.strokeWidth : defaultFont.strokeWidth,
-        strokeColor: (fontObj.strokeColor && typeof fontObj.strokeColor === 'string') ? fontObj.strokeColor : defaultFont.strokeColor
-    };
-};
-
-// 🛡️ vis-network DataSet 인터셉션 시스템 - 모든 노드 데이터를 자동으로 검증/수정
-window.createSafeVisNetworkDataSet = function(initialData = []) {
-    // 원본 DataSet 생성
-    const dataSet = new vis.DataSet();
-    
-    // 노드 데이터 sanitization 함수
-    const sanitizeNodeData = (nodeData) => {
-        if (!nodeData || typeof nodeData !== 'object') return nodeData;
-        
-        const sanitizedData = { ...nodeData };
-        
-        // font 속성이 있으면 sanitize
-        if (sanitizedData.font) {
-            sanitizedData.font = window.sanitizeVisNetworkFont(sanitizedData.font);
-        }
-        
-        return sanitizedData;
-    };
-    
-    // 원본 메서드들 저장
-    const originalAdd = dataSet.add.bind(dataSet);
-    const originalUpdate = dataSet.update.bind(dataSet);
-    const originalUpdateOnly = dataSet.updateOnly.bind(dataSet);
-    
-    // add 메서드 오버라이드
-    dataSet.add = function(data, senderId) {
-        let sanitizedData = data;
-        
-        if (Array.isArray(data)) {
-            sanitizedData = data.map(sanitizeNodeData);
-        } else if (data && typeof data === 'object') {
-            sanitizedData = sanitizeNodeData(data);
-        }
-        
-        return originalAdd(sanitizedData, senderId);
-    };
-    
-    // update 메서드 오버라이드
-    dataSet.update = function(data, senderId) {
-        let sanitizedData = data;
-        
-        if (Array.isArray(data)) {
-            sanitizedData = data.map(sanitizeNodeData);
-        } else if (data && typeof data === 'object') {
-            sanitizedData = sanitizeNodeData(data);
-        }
-        
-        return originalUpdate(sanitizedData, senderId);
-    };
-    
-    // updateOnly 메서드 오버라이드
-    dataSet.updateOnly = function(data, senderId) {
-        let sanitizedData = data;
-        
-        if (Array.isArray(data)) {
-            sanitizedData = data.map(sanitizeNodeData);
-        } else if (data && typeof data === 'object') {
-            sanitizedData = sanitizeNodeData(data);
-        }
-        
-        return originalUpdateOnly(sanitizedData, senderId);
-    };
-    
-    // 초기 데이터가 있으면 추가
-    if (initialData && initialData.length > 0) {
-        dataSet.add(initialData);
-    }
-    
-    return dataSet;
-};
-
-// 🔧 네트워크 생성 후 폰트 속성 일괄 검증 및 수정
-// 🛡️ 네트워크 데이터 무결성 검증 및 복구 함수
-window.validateNetworkDataIntegrity = function(network, autoRepair = true) {
-    if (!network || !network.body || !network.body.data) {
-        return false;
-    }
-    
-    try {
-        const nodes = network.body.data.nodes;
-        const edges = network.body.data.edges;
-        
-        if (!nodes || !edges) {
-            return false;
-        }
-        
-        // 노드 무결성 검사
-        const nodeIds = new Set();
-        const invalidNodes = [];
-        
-        for (let nodeId of nodes.getIds()) {
-            const node = nodes.get(nodeId);
-            if (!node || node.id === undefined) {
-                invalidNodes.push(nodeId);
-            } else {
-                nodeIds.add(node.id);
-            }
-        }
-        
-        // 손상된 노드 제거
-        if (autoRepair && invalidNodes.length > 0) {
-            nodes.remove(invalidNodes);
-        }
-        
-        // 엣지 무결성 검사 및 복구
-        const invalidEdges = [];
-        
-        for (let edgeId of edges.getIds()) {
-            const edge = edges.get(edgeId);
-            if (!edge || edge.from === undefined || edge.to === undefined) {
-                invalidEdges.push(edgeId);
-                continue;
-            }
-            
-            // 엣지가 참조하는 노드 존재 여부 확인
-            if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to)) {
-                invalidEdges.push(edgeId);
-            }
-        }
-        
-        // 손상된 엣지 제거
-        if (autoRepair && invalidEdges.length > 0) {
-            edges.remove(invalidEdges);
-        }
-        
-        const hasInvalidData = invalidNodes.length > 0 || invalidEdges.length > 0;
-        
-        if (hasInvalidData && !autoRepair) {
-            return false;
-        }
-        
-        // 무결성 검사 완료
-        return true;
-        
-    } catch (error) {
-        return false;
-    }
-};
-
-window.validateAndFixNetworkFonts = function(network) {
-    if (!network || !network.body || !network.body.data || !network.body.data.nodes) {
-        return;
-    }
-    
-    try {
-        const allNodes = network.body.data.nodes.get();
-        const nodesToUpdate = [];
-        
-        allNodes.forEach(node => {
-            if (node.font) {
-                const sanitizedFont = window.sanitizeVisNetworkFont(node.font);
-                // 원래 폰트와 다르면 업데이트 필요
-                if (JSON.stringify(node.font) !== JSON.stringify(sanitizedFont)) {
-                    nodesToUpdate.push({
-                        id: node.id,
-                        font: sanitizedFont
-                    });
-                }
-            }
-        });
-        
-        // 일괄 업데이트
-        if (nodesToUpdate.length > 0) {
-            network.body.data.nodes.update(nodesToUpdate);
-        }
-    } catch (error) {
-    }
-};
-
-// vis-network 오류 복구 시스템 제거 - vis-network 자체 처리에 맡김
-window.setupNetworkErrorRecovery = function(network) {
-    // 제거됨 - vis-network 자체 오류 처리 사용
-};
-
-// 전역 vis-network 오류 방지 시스템 제거 - vis-network 자체 처리에 맡김
-window.setupGlobalVisNetworkErrorPrevention = function() {
-    // 제거됨 - vis-network 자체 오류 처리 사용
 };
 
 
@@ -237,68 +28,39 @@ function initializeFirebase() {
             db = firebase.database();
             firebaseInitialized = true;
             
-            // 연결 상태 모니터링
-            const connectedRef = db.ref('.info/connected');
-            connectedRef.on('value', function(snap) {
-                if (snap.val() === true) {
-                    isOnline = true;
-                    showConnectionStatus('온라인', 'success');
+            // 연결 상태 모니터링. 처음 연결되기 전의 '끊김' 신호는 알리지 않는다
+            let wasOnline = false;
+            db.ref('.info/connected').on('value', function(snap) {
+                isOnline = snap.val() === true;
+                if (isOnline) {
+                    showConnectionStatus('');
+                    wasOnline = true;
                     // 접속만으로는 아무것도 쓰지 않는다. (메모리의 옛 데이터가 남의 수정을 덮어쓰는 문제 방지)
-                } else {
-                    isOnline = false;
-                    showConnectionStatus('오프라인', 'warning');
+                } else if (wasOnline) {
+                    showConnectionStatus('인터넷 연결이 끊겼습니다. 다시 연결될 때까지 저장할 수 없습니다.');
                 }
             });
         } else {
             firebaseInitialized = false;
-            showConnectionStatus('Firebase SDK 로드 실패', 'error');
+            showConnectionStatus('데이터베이스에 연결하지 못했습니다. 새로고침해 주세요.');
         }
     } catch (error) {
         firebaseInitialized = false;
-        showConnectionStatus('Firebase 초기화 실패', 'error');
+        showConnectionStatus('데이터베이스에 연결하지 못했습니다. 새로고침해 주세요.');
     }
 }
 
-// 연결 상태 표시
-function showConnectionStatus(status, type) {
-    const statusElement = document.getElementById('connectionStatus');
-    if (!statusElement) {
-        const statusDiv = document.createElement('div');
-        statusDiv.id = 'connectionStatus';
-        statusDiv.style.position = 'fixed';
-        statusDiv.style.top = '10px';
-        statusDiv.style.right = '10px';
-        statusDiv.style.padding = '8px 16px';
-        statusDiv.style.borderRadius = '4px';
-        statusDiv.style.zIndex = '10000';
-        statusDiv.style.fontSize = '12px';
-        statusDiv.style.fontWeight = 'bold';
-        document.body.appendChild(statusDiv);
+// 연결 문제 알림. 빈 글을 주면 숨긴다
+function showConnectionStatus(message) {
+    let bar = document.getElementById('connectionStatus');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'connectionStatus';
+        bar.setAttribute('role', 'status');
+        document.body.appendChild(bar);
     }
-    
-    const element = document.getElementById('connectionStatus');
-    element.textContent = `🌐 ${status}`;
-    
-    if (type === 'success') {
-        element.style.backgroundColor = '#d4edda';
-        element.style.color = '#155724';
-        element.style.border = '1px solid #c3e6cb';
-    } else if (type === 'warning') {
-        element.style.backgroundColor = '#fff3cd';
-        element.style.color = '#856404';
-        element.style.border = '1px solid #ffeaa7';
-    } else if (type === 'error') {
-        element.style.backgroundColor = '#f8d7da';
-        element.style.color = '#721c24';
-        element.style.border = '1px solid #f5c6cb';
-    }
-    
-    // 3초 후 자동으로 숨기기 (성공 상태는 제외)
-    if (type !== 'success') {
-        setTimeout(() => {
-            if (element) element.style.display = 'none';
-        }, 3000);
-    }
+    bar.textContent = message;
+    bar.hidden = !message;
 }
 
 // Firebase 쓰기 공통 처리: 성공했을 때만 정상 반환하고, 실패하면 이유를 담아 예외를 던진다.
@@ -368,12 +130,8 @@ async function loadAllDataFromFirebase() {
             
             // 각 버전 데이터를 개별적으로 로드
             versions = {};
-            for (const versionName of versionList) {
-                const versionData = await loadDataFromFirebase(`versions/${versionName}`);
-                if (versionData) {
-                    versions[versionName] = versionData;
-                }
-            }
+            const loaded = await Promise.all(versionList.map(name => loadDataFromFirebase(`versions/${name}`)));
+            versionList.forEach((name, i) => { if (loaded[i]) versions[name] = loaded[i]; });
             
             // 로컬 스토리지 사용 안 함
         } else {
@@ -405,7 +163,6 @@ async function loadAllDataFromFirebase() {
         
         // 제목들은 버전 데이터에서 관리됨 - localStorage 사용하지 않음
         
-        showToast('클라우드에서 데이터를 불러왔습니다.');
         return true;
         
     } catch (error) {
@@ -928,7 +685,7 @@ function handleChangeHistoryApply(entry) {
 // diff 항목 삭제(되돌리기) 처리
 function handleChangeHistoryDelete(entry) {
     if (!requireEditor()) return;
-    if (!entry) return;
+    if (!entry || !confirm(`'${entry.course?.courseName || '이 항목'}'의 변경을 되돌리시겠습니까?`)) return;
     
     // 공통가치대응 표의 셀 데이터 보존
     const currentCommonValuesData = collectCommonValuesTableData();

@@ -42,9 +42,10 @@ python -m http.server 8000   # http://localhost:8000
 | `js/06-versions.js` | 버전 저장·복원·삭제 |
 | `js/07-curriculum-arrows.js` | 이수모형 이동 화살표 |
 | `js/08-version-manager.js` | 버전 관리 창 |
-| `js/09-common-values.js` | 공통가치대응 표와 그래프 |
+| `js/09-common-values.js` | 공통가치대응 표 |
 | `js/10-tables-filters.js` | 하부 표, 필터, 색상 범례 |
 | `js/11-mobile.js` | 모바일 화면 |
+| `js/12-value-graph.js` | 공통가치 그래프 (원리는 파일 첫머리에 적어 둠) |
 | `image-export.js` | PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |
 

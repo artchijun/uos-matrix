@@ -298,8 +298,6 @@ function initializeUI() {
     updateCurriculumFontSize(); // 이수모형 폰트 크기 초기화 추가
     renderMatrixExtraTable(); // matrix-extra-table 렌더링 추가
     
-    // 공통가치대응 Value 컬럼 이벤트 시스템 초기화
-    initializeValueColumnEvents();
     
     // 🔧 공통가치대응 데이터 구조 초기화 (기존 데이터 보존)
     const subjectTypes = ['설계', '디지털', '역사', '이론', '도시', '사회', '기술', '실무', '비교과'];

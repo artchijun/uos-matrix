@@ -73,7 +73,7 @@ async function showFullVersionManager() {
             versionItem.style.cssText = 'border: 1px solid #ddd; padding: 10px; margin: 10px 0; border-radius: 5px;';
             
             versionItem.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                     <div>
                         <strong>${versionName}</strong>
                         <span style="margin-left: 10px;">

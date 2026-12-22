@@ -485,13 +485,13 @@ function showToast(msg, type = 'info') {
         toast = document.createElement('div');
         toast.id = 'globalToast';
         toast.style.position = 'fixed';
-        toast.style.top = '50%';
+        toast.style.bottom = '28px';
         toast.style.left = '50%';
-        toast.style.transform = 'translate(-50%, -50%)';
+        toast.style.transform = 'translateX(-50%)';
         toast.style.color = '#fff';
-        toast.style.padding = '18px 36px';
+        toast.style.padding = '12px 22px';
         toast.style.borderRadius = '10px';
-        toast.style.fontSize = '16px';
+        toast.style.fontSize = '14px';
         toast.style.zIndex = 9999;
         toast.style.boxShadow = '0 4px 16px rgba(0,0,0,0.15)';
         toast.style.display = 'none';
@@ -764,7 +764,12 @@ function updateAnalysisStats() {
 }
 // 주요 렌더링 후 updateAnalysisStats 호출
 const origRenderCourses = renderCourses;
-renderCourses = function() { origRenderCourses.apply(this, arguments); updateAnalysisStats(); };
+renderCourses = function() {
+    origRenderCourses.apply(this, arguments);
+    updateAnalysisStats();
+    const tbody = document.querySelector('#coursesTable tbody');
+    if (tbody && !tbody.rows.length) tbody.innerHTML = '<tr><td colspan="10" class="empty-row">조건에 맞는 과목이 없습니다.</td></tr>';
+};
 const origRenderMatrix = renderMatrix;
 renderMatrix = function() { origRenderMatrix.apply(this, arguments); updateAnalysisStats(); };
 // 페이지 최초 로딩 시에도 호출

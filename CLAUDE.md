@@ -22,7 +22,7 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/11-mobile.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/12-value-graph.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -66,7 +66,7 @@ The application uses a tab-based interface with distinct responsibilities:
    - Performance criteria coverage analysis
 
 5. **공통가치대응 (Common Values)** - `showTab('commonValues')`
-   - Network graph visualization (vis-network)
+   - Network graph (`js/12-value-graph.js`): fixed layout, no physics. A course sits in the cell for its exact set of values, so it is never inside a value region it does not belong to. Keep that property when changing the layout.
    - Course categorization by common values
    - Drag-and-drop block management
 

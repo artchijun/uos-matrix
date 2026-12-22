@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>UOSARCH 교과목 관리 시스템</title>
-    <link rel="stylesheet" href="style.css?v=2.4.0">
-    <link href="https://unpkg.com/vis-network/styles/vis-network.min.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="style.css?v=2.5.0">
+    <link href="https://unpkg.com/vis-network@10.3.4/styles/vis-network.min.css" rel="stylesheet" type="text/css" />
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -21,7 +21,7 @@
     <!-- HTML2Canvas for image export (loaded dynamically by image-export.js) -->
     
     <!-- vis-network for graph visualization -->
-    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script src="https://unpkg.com/vis-network@10.3.4/standalone/umd/vis-network.min.js"></script>
     <style>
         @keyframes restoreHighlight {
             0% { background-color: #2196f3; color: white; }
@@ -127,19 +127,16 @@
                 
                 <div class="version-controls">
                     <div class="version-info-line">
-                        <span class="version-info">버전 :</span>
-                        <div class="version-nav-buttons">
-                            <button class="btn btn-sm version-nav-btn-small" onclick="previousVersion()" title="이전 버전" style="padding: 1px 3px; font-size: 8px; min-width: 16px; height: 14px; border-radius: 2px;">◀</button>
-                            <button class="btn btn-sm version-nav-btn-small" onclick="nextVersion()" title="다음 버전" style="padding: 1px 3px; font-size: 8px; min-width: 16px; height: 14px; border-radius: 2px;">▶</button>
-                        </div>
-                        <span class="current-version-display"><span id="currentVersion">기본</span></span>
+                        <button class="version-nav-btn-small" onclick="previousVersion()" title="더 오래된 버전" aria-label="더 오래된 버전">◀</button>
+                        <button class="current-version-display" onclick="showVersionManager(event)" title="버전 목록 열기 (Ctrl+클릭: 전체 버전 관리)"><span id="currentVersion">기본</span></button>
+                        <button class="version-nav-btn-small" onclick="nextVersion()" title="더 최근 버전" aria-label="더 최근 버전">▶</button>
                     </div>
                     <div class="version-buttons-line">
-                        <button class="btn btn-sm btn-edit-lock" id="editLockButton" onclick="toggleEditLock()">🔒 편집 시작</button>
-                        <button class="btn btn-sm" onclick="saveCurrentVersion()" title="지금 보고 있는 버전에 덮어씁니다 (Ctrl+S)">저장</button>
+                        <button class="btn btn-sm" onclick="showVersionManager(event)" title="Ctrl+클릭: 전체 버전 관리">버전 관리</button>
+                        <button class="btn btn-sm" onclick="toggleChangeHistoryPanel()">변경 이력</button>
                         <button class="btn btn-sm" onclick="saveVersion()" title="이름을 새로 붙여 따로 남깁니다">새 버전으로 저장</button>
-            <button class="btn btn-sm" onclick="showVersionManager(event)" title="Ctrl+클릭: 전체 버전 관리">버전 관리</button>
-                <button class="btn btn-sm" onclick="toggleChangeHistoryPanel()">변경 이력</button>
+                        <button class="btn btn-sm btn-save" onclick="saveCurrentVersion()" title="지금 보고 있는 버전에 덮어씁니다 (Ctrl+S)">저장</button>
+                        <button class="btn btn-sm btn-edit-lock" id="editLockButton" onclick="toggleEditLock()">🔒 편집 시작</button>
                     </div>
                 </div>
             </div>
@@ -369,7 +366,7 @@
                 </div>
                 <div class="filter-group">
                     <label>검색</label>
-                    <input type="text" id="searchInput" placeholder="과목명 검색" onkeyup="filterCourses()">
+                    <input type="text" id="searchInput" placeholder="과목명·번호·교수" oninput="filterCourses()">
                 </div>
                 <div class="filter-group change-status-filter">
                     <label>변경 상태</label>
@@ -715,13 +712,13 @@
             <div class="charts-container">
                 <div class="chart-wrapper">
                     <div class="table-container">
-                        <h3 style="padding: 20px; background: #f8f9fa; margin: 0; border-bottom: 1px solid #dee2e6;">수행평가 항목별 충족도</h3>
+                        <h3 style="padding: 20px; background: #f8f9fa; margin: 0; border-bottom: 1px solid #dee2e6;">구분별 과목 분포</h3>
                         <canvas id="chartCanvas" style="width: 100%; height: 400px; padding: 20px;"></canvas>
                     </div>
                 </div>
                 <div class="chart-wrapper">
                     <div class="table-container">
-                        <h3 style="padding: 20px; background: #f8f9fa; margin: 0; border-bottom: 1px solid #dee2e6;">과목별분류별 분포</h3>
+                        <h3 style="padding: 20px; background: #f8f9fa; margin: 0; border-bottom: 1px solid #dee2e6;">과목분류별 과목 분포</h3>
                         <canvas id="subjectTypeChartCanvas" style="width: 100%; height: 400px; padding: 20px;"></canvas>
                     </div>
                 </div>
@@ -873,7 +870,7 @@
             
             <div class="table-container">
                 <!-- 네트워크 그래프 영역 추가 -->
-                <div id="commonValuesNetworkGraph" style="width:100%;height:500px;min-height:800px;margin-bottom:18px;display:none;"></div>
+                <div id="commonValuesNetworkGraph" style="display:none;"></div>
                 <!-- 표 제목+버전 수평 정렬 -->
                 <div class="matrix-header-bar" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; gap: 10px;">
                     <h3 id="commonValuesTitle" style="margin-left: 8px; padding: 0; background: #fff; margin: 8; border-bottom: 0px solid #222; color: #222; min-height: 32px; display: inline-block;" contenteditable="false">공통가치 대응 매트릭스</h3>
@@ -1196,19 +1193,20 @@
         </div>
     </div>
     <!-- 이미지 내보내기 모듈 -->
-    <script src="image-export.js?v=2.4.0"></script>
-    <script src="edit-lock.js?v=2.4.0"></script>
-    <script src="js/01-base.js?v=2.4.0"></script>
-    <script src="js/02-startup.js?v=2.4.0"></script>
-    <script src="js/03-courses-matrix.js?v=2.4.0"></script>
-    <script src="js/04-titles-stats.js?v=2.4.0"></script>
-    <script src="js/05-curriculum.js?v=2.4.0"></script>
-    <script src="js/06-versions.js?v=2.4.0"></script>
-    <script src="js/07-curriculum-arrows.js?v=2.4.0"></script>
-    <script src="js/08-version-manager.js?v=2.4.0"></script>
-    <script src="js/09-common-values.js?v=2.4.0"></script>
-    <script src="js/10-tables-filters.js?v=2.4.0"></script>
-    <script src="js/11-mobile.js?v=2.4.0"></script>
+    <script src="image-export.js?v=2.5.0"></script>
+    <script src="edit-lock.js?v=2.5.0"></script>
+    <script src="js/01-base.js?v=2.5.0"></script>
+    <script src="js/02-startup.js?v=2.5.0"></script>
+    <script src="js/03-courses-matrix.js?v=2.5.0"></script>
+    <script src="js/04-titles-stats.js?v=2.5.0"></script>
+    <script src="js/05-curriculum.js?v=2.5.0"></script>
+    <script src="js/06-versions.js?v=2.5.0"></script>
+    <script src="js/07-curriculum-arrows.js?v=2.5.0"></script>
+    <script src="js/08-version-manager.js?v=2.5.0"></script>
+    <script src="js/09-common-values.js?v=2.5.0"></script>
+    <script src="js/10-tables-filters.js?v=2.5.0"></script>
+    <script src="js/11-mobile.js?v=2.5.0"></script>
+    <script src="js/12-value-graph.js?v=2.5.0"></script>
     <!-- 변경이력 floating 버튼 삭제 -->
     <div id="changeHistoryPanel" style="display:none;position:fixed;top:120px;right:40px;width:360px;min-width:360px;max-width:360px;min-height:120px;height:380px;max-height:80vh;z-index:1002;background:linear-gradient(120deg,#f8fafc 80%,#e3f0ff 100%);box-shadow:0 4px 24px rgba(0,0,0,0.18);border-radius:14px;overflow:hidden;">
         <div id="changeHistoryPanelHeader" style="cursor:move;padding:8px 14px 8px 14px;background:#1976d2;color:#fff;font-weight:bold;border-radius:14px 14px 0 0;user-select:none;display:flex;align-items:center;justify-content:space-between;">
