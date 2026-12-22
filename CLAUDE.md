@@ -71,7 +71,7 @@ The application uses a tab-based interface with distinct responsibilities:
    - Performance criteria coverage analysis
 
 5. **공통가치대응 (Common Values)** - `showTab('commonValues')`
-   - Region map (`js/12-value-graph.js`): three rectangles on a CSS grid, no graph library. A course sits in the cell for its exact set of values, so it is never inside a value region it does not belong to. Keep that property when changing the layout. `js/16-value-views.js` owns `renderCommonValuesNetworkGraph()` and switches between this map and three other views; the selected course is shared through `graphState.node`.
+   - Bubble graph (`js/12-value-graph.js`): SVG, no graph library. Draggable course boxes, one blob per value, links for same term (solid) and same field (dashed). Four invisible lines split the plane and `keepInZone()` keeps each course on the side its values allow, so it is never inside a value region it does not belong to, also while dragging. Keep that property when changing the layout. The animation loop must stop when everything is at rest. `js/16-value-views.js` owns `renderCommonValuesNetworkGraph()` and switches between this graph and three other views; the selected course is shared through `graphState.node`.
    - Course categorization by common values
    - Drag-and-drop block management
 
@@ -100,7 +100,7 @@ Each tab has independent edit mode controls:
 - `getVersionOrder()` is newest first
 
 ### Export System (`image-export.js`)
-- The visible table is cloned off screen, fitted to fill one A3 page, then measured: every painted box, line and text run becomes an entry in one display list.
+- The visible table is cloned off screen, fitted to fill one landscape A3 page (always landscape), then measured: every painted box, line and text run becomes an entry in one display list.
 - Preview and PDF (browser print dialog) use that list as SVG, so text and lines stay vector and searchable. The PNG draws the same list on a canvas. Do not render the outputs separately: they would drift apart.
 - No export library is loaded.
 

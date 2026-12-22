@@ -45,12 +45,12 @@ python -m http.server 8000   # http://localhost:8000
 | `js/09-common-values.js` | 공통가치대응 표 |
 | `js/10-tables-filters.js` | 하부 표, 필터, 색상 범례 |
 | `js/11-mobile.js` | 모바일 화면 |
-| `js/12-value-graph.js` | 공통가치 영역 지도 (원리는 파일 첫머리에 적어 둠) |
+| `js/12-value-graph.js` | 공통가치 버블 그래프 (원리는 파일 첫머리에 적어 둠) |
 | `js/13-undo.js` | 되돌리기·다시 하기 |
 | `js/14-compare.js` | 두 버전 비교 |
 | `js/15-criteria-coverage.js` | 수행평가 기준 18개별 충족 분석 |
-| `js/16-value-views.js` | 공통가치 보기 네 가지: 영역 지도, 학년별 흐름, 분야별 흐름, 눌러서 배정 |
-| `image-export.js` | PDF·이미지 내보내기 |
+| `js/16-value-views.js` | 공통가치 보기 네 가지: 버블 그래프, 학년별 흐름, 분야별 흐름, 눌러서 배정 |
+| `image-export.js` | A3 가로 PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |
 
 버전을 올릴 때는 `index.html`의 `?v=` 값과 `package.json`의 `version`을 함께 바꿉니다.

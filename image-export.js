@@ -17,14 +17,14 @@ function getExportFilename(name, extension) {
     return `${stamp} ${name}`.replace(/[\\/:*?"<>|]/g, '-') + (extension ? `.${extension}` : '');
 }
 
-function getExportPage(orientation) {
-    const { long, short, margin } = EXPORT_PAPER;
-    const [w, h] = orientation === 'portrait' ? [short, long] : [long, short];
+// 용지는 늘 A3 가로
+function getExportPage() {
+    const { long: w, short: h, margin } = EXPORT_PAPER;
     return { w, h, margin, ratio: (w - margin * 2) / (h - margin * 2) };
 }
 
 /* ---------- 1. A3에 맞춰 놓기 ---------- */
-function buildExportStage(source, { orientation, fontSize }) {
+function buildExportStage(source, { fontSize }) {
     const host = document.createElement('div');
     host.id = 'exportHost';
     const root = source.cloneNode(true);
@@ -52,7 +52,7 @@ function buildExportStage(source, { orientation, fontSize }) {
     let size = measure();
     if (size.w > screenWidth + 1) { setWidth(size.w); size = measure(); }
 
-    const page = getExportPage(orientation);
+    const page = getExportPage();
 
     // 세로로 길면 표를 넓힌다. 넓히면 줄바꿈이 줄어 높이도 낮아지므로 여러 번 맞춘다
     if (size.w / size.h < page.ratio) {
@@ -76,7 +76,7 @@ function buildExportStage(source, { orientation, fontSize }) {
         rows.forEach((r, j) => { r.style.setProperty('height', `${heights[j] * (1 + spare / total)}px`, 'important'); });
         size = measure();
     }
-    return { host, root, page, orientation, size };
+    return { host, root, page, size };
 }
 
 /* ---------- 2. 그려진 자리 재기 ---------- */
@@ -288,7 +288,7 @@ function shapesToCanvas({ shapes, size, page }) {
 function drawExport(source, options) {
     const stage = buildExportStage(source, options);
     try {
-        return { shapes: readShapes(stage.root), size: stage.size, page: stage.page, orientation: stage.orientation };
+        return { shapes: readShapes(stage.root), size: stage.size, page: stage.page };
     } finally {
         stage.host.remove();
     }
@@ -331,17 +331,13 @@ function printExport(drawing, name) {
 }
 
 /* ---------- 내보내기 창 ---------- */
-function openExportDialog(source, name, orientation) {
+function openExportDialog(source, name) {
     document.getElementById('exportDialog')?.remove();
     const dialog = document.createElement('dialog');
     dialog.id = 'exportDialog';
     dialog.innerHTML = `
         <div class="export-head">
-            <h2>A3 내보내기</h2>
-            <div class="export-shape" role="group" aria-label="용지 방향">
-                <button type="button" data-orientation="landscape">가로</button>
-                <button type="button" data-orientation="portrait">세로</button>
-            </div>
+            <h2>A3 가로 내보내기</h2>
             <div class="export-size">글자
                 <button type="button" data-font="-1" aria-label="글자 작게">−</button>
                 <output>화면 그대로</output>
@@ -357,10 +353,9 @@ function openExportDialog(source, name, orientation) {
         </div>`;
     document.body.appendChild(dialog);
     const preview = dialog.querySelector('.export-preview');
-    const options = { orientation, fontSize: null };
+    const options = { fontSize: null };
     let drawing = null;
     const update = () => {
-        dialog.querySelectorAll('[data-orientation]').forEach(b => b.setAttribute('aria-pressed', b.dataset.orientation === options.orientation));
         dialog.querySelector('output').textContent = options.fontSize ? `${options.fontSize}px` : '화면 그대로';
         try {
             drawing = drawExport(source, options);
@@ -372,7 +367,6 @@ function openExportDialog(source, name, orientation) {
         }
         dialog.querySelectorAll('[data-save]').forEach(b => { b.disabled = !drawing; });
     };
-    dialog.querySelectorAll('[data-orientation]').forEach(b => { b.onclick = () => { options.orientation = b.dataset.orientation; update(); }; });
     dialog.querySelectorAll('[data-font]').forEach(b => {
         b.onclick = () => { options.fontSize = Math.max(8, Math.min(28, (options.fontSize || 14) + Number(b.dataset.font))); update(); };
     });
@@ -390,15 +384,13 @@ function openExportDialog(source, name, orientation) {
 }
 
 // 제목과 표, 아래 딸린 표까지 함께 감싼 요소를 내보낸다
-function exportTable(tableSelector, titleSelector, name, orientation) {
+function exportTable(tableSelector, titleSelector, name) {
     const table = document.querySelector(tableSelector);
     let box = document.querySelector(titleSelector);
     while (box && !box.contains(table)) box = box.parentElement;
-    openExportDialog(box || table.parentElement, `${name} ${currentVersion}`, orientation);
+    openExportDialog(box || table.parentElement, `${name} ${currentVersion}`);
 }
 
-// 용지 방향은 화면 모양이 덜 바뀌는 쪽을 처음 값으로 둔다
-
-function exportMatrixAsPDF() { exportTable('#matrixTable', '#matrixTitle', '수행평가 매트릭스', 'portrait'); }
-function exportCurriculumAsPDF() { exportTable('.curriculum-table', '#curriculumTitle', '이수모형', 'landscape'); }
-function exportCommonValuesAsPDF() { exportTable('.common-values-table', '#commonValuesTitle', '공통가치대응', 'landscape'); }
+function exportMatrixAsPDF() { exportTable('#matrixTable', '#matrixTitle', '수행평가 매트릭스'); }
+function exportCurriculumAsPDF() { exportTable('.curriculum-table', '#curriculumTitle', '이수모형'); }
+function exportCommonValuesAsPDF() { exportTable('.common-values-table', '#commonValuesTitle', '공통가치대응'); }

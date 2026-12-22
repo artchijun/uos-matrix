@@ -1,6 +1,6 @@
 /* 공통가치 보기 네 가지
 
-   map     영역 지도   소속이 겹치는 모습 (12-value-graph.js의 drawValueMap)
+   map     버블 그래프  소속이 겹치는 모습과 과목 사이의 연결 (12-value-graph.js)
    years   학년별 흐름  어느 가치가 어느 학기에 비어 있는지
    fields  분야별 흐름  어느 분야가 어느 가치를 받치는지
    assign  눌러서 배정  과목마다 가치를 눌러 켜고 끈다 (편집 중일 때만)
@@ -8,7 +8,7 @@
    고른 과목은 graphState.node에 두어 네 보기가 함께 쓴다.
    valueView.detail이 켜져 있으면 과목마다 학점·필수여부·담당 기준까지 보인다. */
 
-const VALUE_VIEWS = [['map', '영역 지도'], ['years', '학년별 흐름'], ['fields', '분야별 흐름'], ['assign', '눌러서 배정']];
+const VALUE_VIEWS = [['map', '버블 그래프'], ['years', '학년별 흐름'], ['fields', '분야별 흐름'], ['assign', '눌러서 배정']];
 const VALUE_TERMS = [1, 2, 3, 4, 5].flatMap(y => [`${y}-1`, `${y}-2`]);
 const valueView = { mode: 'map', pick: null, field: '설계', detail: true };
 try {
@@ -83,11 +83,6 @@ function renderCommonValuesNetworkGraph() {
         };
         const box = document.getElementById('valueViewBox');
         box.addEventListener('click', handleValueViewClick);
-        box.addEventListener('change', event => {
-            if (!event.target.dataset.option) return;
-            graphState[event.target.dataset.option] = event.target.checked;
-            drawValueView();
-        });
         // 창 폭이 바뀌면 칸 너비에 맞춰 다시 그린다
         let width = 0;
         new ResizeObserver(() => {
@@ -111,11 +106,12 @@ function drawValueView() {
     const items = getValueCourses();
     if (!items.some(i => i.course.id === graphState.node)) graphState.node = null;
     document.querySelectorAll('.value-view-bar [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === valueView.mode));
-    document.querySelector('.value-detail-toggle').hidden = valueView.mode === 'assign';
+    document.querySelector('.value-detail-toggle').hidden = valueView.mode === 'assign' || valueView.mode === 'map';
     // 단추를 누른 뒤에도 키보드 자리를 잃지 않게
     const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
     const draw = { map: drawValueMap, years: drawValueYears, fields: drawValueFields, assign: drawValueAssign }[valueView.mode];
     box.innerHTML = draw(items, box.clientWidth || 1000);
+    if (valueView.mode === 'map') mountValueGraph(box, items);
     if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
     if (valueView.mode === 'years') linkSelectedCourse(box);
     applyGraphState();
@@ -352,7 +348,7 @@ function handleValueViewClick(event) {
 }
 
 document.addEventListener('keydown', event => {
-    const ribbon = event.target.closest?.('#valueViewBox g[role=button]');
+    const ribbon = event.target.closest?.('#valueViewBox svg [role=button]');
     if (!ribbon || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     ribbon.dispatchEvent(new MouseEvent('click', { bubbles: true }));
