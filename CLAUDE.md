@@ -71,7 +71,7 @@ The application uses a tab-based interface with distinct responsibilities:
    - Performance criteria coverage analysis
 
 5. **공통가치대응 (Common Values)** - `showTab('commonValues')`
-   - Network graph (`js/12-value-graph.js`): fixed layout, no physics. A course sits in the cell for its exact set of values, so it is never inside a value region it does not belong to. Keep that property when changing the layout. `js/16-value-views.js` owns `renderCommonValuesNetworkGraph()` and switches between this map and three other views; the selected course is shared through `graphState.node`.
+   - Region map (`js/12-value-graph.js`): three rectangles on a CSS grid, no graph library. A course sits in the cell for its exact set of values, so it is never inside a value region it does not belong to. Keep that property when changing the layout. `js/16-value-views.js` owns `renderCommonValuesNetworkGraph()` and switches between this map and three other views; the selected course is shared through `graphState.node`.
    - Course categorization by common values
    - Drag-and-drop block management
 

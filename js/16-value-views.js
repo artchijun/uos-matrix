@@ -1,28 +1,61 @@
 /* 공통가치 보기 네 가지
 
-   map     영역 지도   소속이 겹치는 모습 (12-value-graph.js가 그린다)
+   map     영역 지도   소속이 겹치는 모습 (12-value-graph.js의 drawValueMap)
    years   학년별 흐름  어느 가치가 어느 학기에 비어 있는지
    fields  분야별 흐름  어느 분야가 어느 가치를 받치는지
    assign  눌러서 배정  과목마다 가치를 눌러 켜고 끈다 (편집 중일 때만)
 
-   고른 과목은 graphState.node에 두어 네 보기가 함께 쓴다. */
+   고른 과목은 graphState.node에 두어 네 보기가 함께 쓴다.
+   valueView.detail이 켜져 있으면 과목마다 학점·필수여부·담당 기준까지 보인다. */
 
 const VALUE_VIEWS = [['map', '영역 지도'], ['years', '학년별 흐름'], ['fields', '분야별 흐름'], ['assign', '눌러서 배정']];
 const VALUE_TERMS = [1, 2, 3, 4, 5].flatMap(y => [`${y}-1`, `${y}-2`]);
-const VALUE_NONE = 'none';
-const VALUE_SHORT = { value1: '환경', value2: '기술', value3: '창의' };
-const valueView = { mode: 'map', pick: null, field: '설계' };
-try { valueView.mode = localStorage.getItem('valueView') || 'map'; } catch (e) { /* 저장소를 못 쓰면 처음 보기로 */ }
+const valueView = { mode: 'map', pick: null, field: '설계', detail: true };
+try {
+    valueView.mode = localStorage.getItem('valueView') || 'map';
+    valueView.detail = localStorage.getItem('valueDetail') !== 'off';
+} catch (e) { /* 저장소를 못 쓰면 처음 보기로 */ }
 if (!VALUE_VIEWS.some(([id]) => id === valueView.mode)) valueView.mode = 'map';
 
 // 교양을 뺀 과목과 소속 가치
 function getValueCourses() {
-    return courses.filter(c => c.category !== '교양').map(course => ({
+    const items = courses.filter(c => c.category !== '교양').map(course => ({
         course,
         field: course.subjectType || '미분류',
         term: String(course.yearSemester || '').replace('계절', '2').replace(/^(\d)-1\/2$/, '$1-1'),
         values: VALUE_KEYS.filter(key => Object.values(commonValuesCopiedBlocks || {}).some(cells => cells?.[key]?.includes(course.id)))
     }));
+    // 비교과 활동은 과목 목록에 없고 이름만 배정에 남아 있다
+    const activities = new Map();
+    const add = (name, key) => {
+        if (!name) return;
+        if (!activities.has(name)) activities.set(name, { course: { id: `extracurricular-${name}`, courseName: name, yearSemester: '', category: '기타' }, field: '비교과', term: '', values: [] });
+        const { values } = activities.get(name);
+        if (!values.includes(key)) values.push(key);
+    };
+    VALUE_KEYS.forEach(key => {
+        Object.values(commonValuesCopiedBlocks || {}).forEach(cells => (cells?.[key] || []).forEach(id => {
+            if (String(id).startsWith('extracurricular-')) add(id.replace('extracurricular-', '').trim(), key);
+        }));
+        [...(extracurricularTexts?.[key] || []), ...(extracurricularBlocks?.[key] || [])].forEach(name => add(name, key));
+    });
+    return [...items, ...activities.values()];
+}
+
+const isActivity = item => item.course.id.startsWith('extracurricular-');
+const fieldRank = field => { const i = Object.keys(SUBJECT_BORDER).indexOf(field); return i < 0 ? 99 : i; };
+
+// 과목이 담당하는 수행평가 기준
+function getItemCriteria(item) {
+    return (matrixData[item.course.id] || []).map((value, index) => ({ index, mark: criteriaMark(value) })).filter(c => c.mark);
+}
+
+// 과목명 아래 한 줄: 학기 · 학점 · 필수 · 기준
+function describeItem(item, { term = true } = {}) {
+    if (isActivity(item)) return '비교과';
+    const criteria = getItemCriteria(item);
+    return [term && item.course.yearSemester, `${item.course.credits}학점`, item.course.isRequired,
+        criteria.length ? `기준 ${criteria.map(c => `${c.index + 1}${c.mark === '◐' ? '◐' : ''}`).join(' ')}` : '기준 없음'].filter(Boolean).join(' · ');
 }
 
 const valueName = key => key === VALUE_NONE ? '배정 안 됨' : VALUE_STYLE[key].name;
@@ -34,82 +67,102 @@ function renderCommonValuesNetworkGraph() {
     const container = document.getElementById('commonValuesNetworkGraph');
     if (!container || !document.getElementById('commonValues')?.classList.contains('active')) return;
     container.style.display = 'block';
-    if (!document.getElementById('valueMapBox')) {
+    if (!document.getElementById('valueViewBox')) {
         container.innerHTML = `
-            <div class="value-view-bar" role="group" aria-label="보기">${VALUE_VIEWS.map(([id, label]) => `<button type="button" data-view="${id}">${label}</button>`).join('')}</div>
-            <div id="valueMapBox"></div>
+            <div class="value-view-bar"><div role="group" aria-label="보기">${VALUE_VIEWS.map(([id, label]) => `<button type="button" data-view="${id}">${label}</button>`).join('')}</div>
+                <label class="value-detail-toggle"><input type="checkbox"> 과목마다 자세히</label></div>
             <div id="valueViewBox"></div>`;
         container.querySelectorAll('[data-view]').forEach(button => { button.onclick = () => showValueView(button.dataset.view); });
+        const toggle = container.querySelector('.value-detail-toggle input');
+        toggle.checked = valueView.detail;
+        toggle.onchange = () => {
+            valueView.detail = toggle.checked;
+            valueView.pick = null;
+            try { localStorage.setItem('valueDetail', toggle.checked ? 'on' : 'off'); } catch (e) { /* 다음에 처음 상태로 열릴 뿐이다 */ }
+            drawValueView();
+        };
         const box = document.getElementById('valueViewBox');
         box.addEventListener('click', handleValueViewClick);
+        box.addEventListener('change', event => {
+            if (!event.target.dataset.option) return;
+            graphState[event.target.dataset.option] = event.target.checked;
+            drawValueView();
+        });
         // 창 폭이 바뀌면 칸 너비에 맞춰 다시 그린다
         let width = 0;
         new ResizeObserver(() => {
-            if (valueView.mode === 'map' || !box.clientWidth || Math.abs(box.clientWidth - width) < 2) return;
+            if (!box.clientWidth || Math.abs(box.clientWidth - width) < 2) return;
             width = box.clientWidth;
             drawValueView();
         }).observe(box);
     }
-    container.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', button.dataset.view === valueView.mode));
-    const isMap = valueView.mode === 'map';
-    document.getElementById('valueMapBox').hidden = !isMap;
-    document.getElementById('valueViewBox').hidden = isMap;
-    if (isMap) renderValueMap();
-    else {
-        destroyValueMap();
-        drawValueView();
-    }
+    drawValueView();
 }
 
 function showValueView(mode) {
     valueView.mode = mode;
     valueView.pick = null;
     try { localStorage.setItem('valueView', mode); } catch (e) { /* 다음에 처음 보기로 열릴 뿐이다 */ }
-    renderCommonValuesNetworkGraph();
+    drawValueView();
 }
 
 function drawValueView() {
     const box = document.getElementById('valueViewBox');
     const items = getValueCourses();
     if (!items.some(i => i.course.id === graphState.node)) graphState.node = null;
+    document.querySelectorAll('.value-view-bar [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === valueView.mode));
+    document.querySelector('.value-detail-toggle').hidden = valueView.mode === 'assign';
     // 단추를 누른 뒤에도 키보드 자리를 잃지 않게
     const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    box.innerHTML = ({ years: drawValueYears, fields: drawValueFields, assign: drawValueAssign })[valueView.mode](items, box.clientWidth || 1000);
+    const draw = { map: drawValueMap, years: drawValueYears, fields: drawValueFields, assign: drawValueAssign }[valueView.mode];
+    box.innerHTML = draw(items, box.clientWidth || 1000);
     if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
     if (valueView.mode === 'years') linkSelectedCourse(box);
+    applyGraphState();
 }
 
 function getPickedItems(items) {
     if (!valueView.pick) return [];
     const [type, name, key] = valueView.pick.split('|');
-    return items.filter(i => (type === 'term' ? i.term : i.field) === name && hasValue(i, key));
+    return items.filter(i => (type === 'value' || (type === 'term' ? i.term : i.field) === name) && hasValue(i, key));
 }
 
-const courseChip = (item, key) => `<button type="button" class="value-chip${item.course.isRequired === '필수' ? ' required' : ''}" data-course="${escapeHtml(item.course.id)}" data-focus="c|${escapeHtml(item.course.id)}|${key}" aria-pressed="${graphState.node === item.course.id}" style="--value:${valueColor(key)}" title="${escapeHtml(`${item.course.yearSemester} · ${item.course.credits}학점 · ${item.course.isRequired} · ${item.values.map(valueName).join(', ') || '배정 안 됨'}`)}">${escapeHtml(item.course.courseName)}</button>`;
+const courseChip = (item, key, options) => `<button type="button" class="value-chip${item.course.isRequired === '필수' ? ' required' : ''}" data-course="${escapeHtml(item.course.id)}" data-focus="c|${escapeHtml(item.course.id)}|${key}" aria-pressed="${graphState.node === item.course.id}" style="--value:${valueColor(key)}">${escapeHtml(item.course.courseName)}${valueView.detail ? `<small>${escapeHtml(describeItem(item, options))}</small>` : ''}</button>`;
+
+// 고른 과목의 모든 항목
+function courseDetail(item) {
+    const { course } = item;
+    const criteria = getItemCriteria(item);
+    const rows = isActivity(item) ? [['구분', '비교과 활동']] : [
+        ['학기', course.yearSemester], ['학점', `${course.credits}학점`], ['필수여부', course.isRequired],
+        ['구분', course.category], ['과목분류', item.field], ['과목번호', course.courseNumber], ['담당교수', course.professor],
+        ['수행평가 기준', criteria.length ? criteria.map(c => `${c.mark} ${c.index + 1}. ${CRITERIA_NAMES[c.index]}`) : '없음'],
+        ['설명', course.description]
+    ];
+    return `<div class="value-course"><button type="button" class="value-close" data-course="${escapeHtml(course.id)}" aria-label="닫기">&times;</button><h4>${escapeHtml(course.courseName)}</h4>
+        <p class="value-badges">${item.values.length ? item.values.map(k => `<span style="--value:${valueColor(k)}">${valueName(k)}</span>`).join('') : '<span style="--value:#7b8592">배정 안 됨</span>'}</p>
+        <dl>${rows.filter(([, v]) => v).map(([label, v]) => `<div><dt>${label}</dt><dd>${[].concat(v).map(escapeHtml).join('<br>')}</dd></div>`).join('')}</dl></div>`;
+}
 
 // 고른 과목이나 칸의 설명
 function valueDetail(items, hint) {
     const item = items.find(i => i.course.id === graphState.node);
     const picked = getPickedItems(items);
-    let text = hint;
-    if (item) text = `${item.course.courseName}: ${item.values.map(valueName).join(', ') || '배정 안 됨'} (${item.course.yearSemester}, ${item.course.credits}학점, ${item.course.isRequired})`;
-    else if (valueView.pick) {
-        const [, name, key] = valueView.pick.split('|');
-        text = `${name}, ${valueName(key)}: ${picked.length}과목 ${sumCredits(picked)}학점`;
-    }
-    const key = valueView.pick?.split('|')[2];
-    return `<div class="value-detail"><p aria-live="polite">${escapeHtml(text)}</p>${picked.length ? `<div class="value-chips">${picked.map(i => courseChip(i, key)).join('')}</div>` : ''}</div>`;
+    const [, name, key] = (valueView.pick || '').split('|');
+    const text = valueView.pick ? `${name ? `${name}, ` : ''}${valueName(key)}: ${picked.length}과목 ${sumCredits(picked)}학점` : item ? '' : hint;
+    return `<div class="value-detail" aria-live="polite">${text ? `<p>${escapeHtml(text)}</p>` : ''}${picked.length ? `<div class="value-chips">${picked.map(i => courseChip(i, key)).join('')}</div>` : ''}${item ? courseDetail(item) : ''}</div>`;
 }
 
 /* ---------- 학년별 흐름 ---------- */
 function drawValueYears(items, width) {
+    if (valueView.detail && width < 900) return drawValueTermList(items);
     const wide = width >= 900; // 넓으면 칸에 과목명을, 좁으면 점을 놓고 누르면 아래에 과목명을 보인다
     const rows = [...VALUE_KEYS, VALUE_NONE].map(key => {
         const members = items.filter(i => hasValue(i, key));
         if (key === VALUE_NONE && !members.length) return '';
         const cells = VALUE_TERMS.map(term => {
             const list = members.filter(i => i.term === term);
-            if (wide) return `<div class="value-cell${list.length ? '' : ' empty'}">${list.map(i => courseChip(i, key)).join('')}</div>`;
+            if (wide) return `<div class="value-cell${list.length ? '' : ' empty'}">${list.map(i => courseChip(i, key, { term: i.course.yearSemester.includes('계절') })).join('')}</div>`;
             const pick = `term|${term}|${key}`;
             return `<button type="button" class="value-cell${list.length ? '' : ' empty'}" data-pick="${pick}" data-focus="${pick}" aria-pressed="${valueView.pick === pick}" aria-label="${term} ${valueName(key)} ${list.length}과목">${list.map(i => `<i class="${i.course.isRequired === '필수' ? 'required' : ''}${graphState.node === i.course.id ? ' selected' : ''}" data-dot="${escapeHtml(i.course.id)}" style="--value:${valueColor(key)}"></i>`).join('')}</button>`;
         }).join('');
@@ -122,6 +175,23 @@ function drawValueYears(items, width) {
         </div>
         ${valueDetail(items, `${wide ? '과목을 누르면 같은 과목이 함께 밝아집니다.' : '칸을 누르면 과목이 나옵니다.'} 채운 것은 필수, 빈 것은 선택이고 계절학기는 2학기에 넣었습니다.`)}
         ${other.length ? `<p class="value-note">학기를 정하지 못해 빠진 과목: ${other.map(i => escapeHtml(i.course.courseName)).join(', ')}</p>` : ''}`;
+}
+
+// 좁은 화면에서 자세히: 학기마다 과목을 한 줄씩, 소속 가치는 동그라미 셋으로
+function drawValueTermList(items) {
+    const terms = [...VALUE_TERMS, ...new Set(items.map(i => i.term).filter(t => !VALUE_TERMS.includes(t)))];
+    return `<div class="value-term-list">${terms.map(term => {
+        const list = items.filter(i => i.term === term).sort((a, b) => fieldRank(a.field) - fieldRank(b.field));
+        const counts = VALUE_KEYS.map(k => `<span style="--value:${valueColor(k)}" class="${list.some(i => i.values.includes(k)) ? '' : 'zero'}">${VALUE_STYLE[k].short} ${list.filter(i => i.values.includes(k)).length}</span>`).join('');
+        return `<section><header><b>${escapeHtml(term) || '학기 없음'}</b> ${list.length}과목 <span class="value-counts">${counts}</span></header>
+            ${list.map(i => {
+                const on = graphState.node === i.course.id;
+                return `<button type="button" class="value-line${on ? ' selected' : ''}" data-course="${escapeHtml(i.course.id)}" data-focus="t|${escapeHtml(i.course.id)}" aria-expanded="${on}">
+                    <span><b>${escapeHtml(i.course.courseName)}</b><small>${escapeHtml(i.field)} · ${escapeHtml(describeItem(i, { term: i.course.yearSemester.includes('계절') }))}</small></span>
+                    <span class="value-dots" aria-label="${i.values.map(valueName).join(', ') || '배정 안 됨'}">${VALUE_KEYS.map(k => `<i class="${i.values.includes(k) ? 'on' : ''}" style="--value:${valueColor(k)}"></i>`).join('')}</span>
+                </button>${on ? courseDetail(i) : ''}`;
+            }).join('')}</section>`;
+    }).join('')}</div>`;
 }
 
 // 여러 가치에 속한 과목을 선으로 잇는다
@@ -138,12 +208,58 @@ function linkSelectedCourse(box) {
 
 /* ---------- 분야별 흐름 ---------- */
 function getValueFields(items) {
-    const known = Object.keys(SUBJECT_BORDER);
-    const rank = f => known.indexOf(f) < 0 ? 99 : known.indexOf(f);
-    return [...new Set(items.map(i => i.field))].sort((a, b) => rank(a) - rank(b));
+    return [...new Set(items.map(i => i.field))].sort((a, b) => fieldRank(a) - fieldRank(b));
+}
+
+// 자세히: 분야마다 과목을 세우고 과목에서 가치로 선을 잇는다
+function drawValueCourseFlow(items, boxWidth) {
+    const narrow = boxWidth < 700;
+    const W = narrow ? boxWidth : Math.min(900, boxWidth - (boxWidth > 1050 ? 330 : 0));
+    const row = narrow ? 42 : 36, gap = 14, xField = narrow ? 0 : 94, xCourse = narrow ? 12 : 110, xValue = W - (narrow ? 62 : 150), courseW = narrow ? xValue - xCourse - 34 : Math.min(360, (xValue - xCourse) * 0.62);
+    const chosen = graphState.node, pickedKey = valueView.pick?.split('|')[2];
+    let y = 0;
+    const rows = [], heads = [];
+    getValueFields(items).forEach(field => {
+        const list = items.filter(i => i.field === field).sort((a, b) => a.term.localeCompare(b.term) || a.course.courseName.localeCompare(b.course.courseName, 'ko'));
+        if (narrow) y += 22;
+        heads.push({ field, y, h: list.length * row, n: list.length, credits: sumCredits(list) });
+        list.forEach(item => { rows.push({ item, y }); y += row; });
+        y += gap;
+    });
+    const H = Math.max(y - gap, 260);
+    const lit = r => chosen ? r.item.course.id === chosen : pickedKey ? hasValue(r.item, pickedKey) : null;
+    const nodes = {};
+    VALUE_KEYS.forEach((k, i) => { nodes[k] = { y: H * (i + 0.5) / 3, n: items.filter(it => it.values.includes(k)) }; nodes[k].h = Math.max(24, Math.min(H / 4, nodes[k].n.length * 9)); nodes[k].at = nodes[k].y - nodes[k].h / 2; });
+    const links = rows.flatMap(r => r.item.values.map(k => {
+        const node = nodes[k], step = node.h / Math.max(1, node.n.length), a = r.y + row / 2, b = node.at + step / 2, x = xCourse + courseW, m = (x + xValue) / 2;
+        node.at += step;
+        const on = lit(r) && (!pickedKey || pickedKey === k);
+        return `<path d="M${x} ${a}C${m} ${a} ${m} ${b} ${xValue} ${b}" fill="none" stroke="${valueColor(k)}" stroke-width="${on ? 3.5 : 2}" stroke-opacity="${on ? 1 : lit(r) === null ? 0.4 : 0.1}"/>`;
+    })).join('');
+    const fit = (text, px) => { const max = Math.floor(px); return text.length > max ? `${text.slice(0, max - 1)}…` : text; };
+    const body = rows.map(r => {
+        const { item } = r, id = escapeHtml(item.course.id), on = lit(r), color = SUBJECT_BORDER[item.field] || '#757575';
+        const dots = VALUE_KEYS.map((k, i) => `<circle cx="${xCourse + courseW - 42 + i * 14}" cy="${r.y + row / 2}" r="4.5" fill="${item.values.includes(k) ? valueColor(k) : 'none'}" stroke="${item.values.includes(k) ? valueColor(k) : '#c3cad3'}" stroke-width="1.5"/>`).join('');
+        return `<g role="button" tabindex="0" data-course="${id}" data-focus="g|${id}" aria-pressed="${chosen === item.course.id}" aria-label="${escapeHtml(`${item.course.courseName}, ${item.values.map(valueName).join(', ') || '배정 안 됨'}`)}" opacity="${on === false ? 0.35 : 1}">
+            <rect x="${xCourse}" y="${r.y + 2}" width="${courseW}" height="${row - 4}" rx="6" fill="${chosen === item.course.id ? '#e5eefb' : '#fff'}" stroke="${chosen === item.course.id ? '#2563b8' : '#dbe0e7'}"/>
+            <text class="value-name" x="${xCourse + 9}" y="${r.y + row / 2 - 2}">${escapeHtml(fit(item.course.courseName, (courseW - 60) / 11.5))}</text>
+            <text class="value-meta" x="${xCourse + 9}" y="${r.y + row / 2 + 12}">${escapeHtml(fit(describeItem(item), (courseW - 56) / 6.6))}</text>${dots}</g>
+            ${narrow ? '' : `<rect x="${xCourse - 6}" y="${r.y + 2}" width="3" height="${row - 4}" fill="${color}"/>`}`;
+    }).join('');
+    const labels = heads.map(h => narrow
+        ? `<text class="value-name" x="${xField}" y="${h.y - 7}">${escapeHtml(h.field)} <tspan class="value-meta">${h.n}과목 · ${h.credits}학점</tspan></text><rect x="${xField}" y="${h.y + 2}" width="4" height="${h.h - 4}" fill="${SUBJECT_BORDER[h.field] || '#757575'}"/>`
+        : `<text class="value-name" x="${xField}" y="${h.y + Math.min(h.h / 2, 60) - 2}" text-anchor="end">${escapeHtml(h.field)}</text><text class="value-meta" x="${xField}" y="${h.y + Math.min(h.h / 2, 60) + 13}" text-anchor="end">${h.n}과목 · ${h.credits}학점</text>`).join('');
+    const targets = VALUE_KEYS.map(k => {
+        const node = nodes[k], pick = `value||${k}`, lines = narrow ? [VALUE_STYLE[k].short] : valueName(k).split(' ').length > 2 ? [valueName(k)] : [valueName(k)];
+        return `<g role="button" tabindex="0" data-pick="${pick}" data-focus="${pick}" aria-pressed="${valueView.pick === pick}" aria-label="${valueName(k)} ${node.n.length}과목"><rect x="${xValue}" y="${node.y - node.h / 2}" width="${W - xValue}" height="${node.h}" fill="transparent"/><rect x="${xValue}" y="${node.y - node.h / 2}" width="8" height="${node.h}" fill="${valueColor(k)}"/>
+            ${lines.map(t => `<text class="value-name" x="${xValue + 14}" y="${node.y}">${t}</text>`).join('')}<text class="value-meta" x="${xValue + 14}" y="${node.y + 15}">${node.n.length}과목</text></g>`;
+    }).join('');
+    return `<div class="value-fields"><svg viewBox="0 -4 ${W} ${H + 8}" width="${W}" height="${H + 8}" role="group" aria-label="분야별 과목에서 공통가치로 이어지는 흐름">${links}${labels}${body}${targets}</svg>
+        ${valueDetail(items, '과목을 누르면 모든 항목이, 가치를 누르면 속한 과목이 나옵니다.')}</div>`;
 }
 
 function drawValueFields(items, boxWidth) {
+    if (valueView.detail) return drawValueCourseFlow(items, boxWidth);
     const W = Math.min(820, Math.max(300, boxWidth)), H = 460, narrow = W < 560;
     const x1 = narrow ? 62 : 110, x2 = W - (narrow ? 96 : 190), bar = 8;
     const fields = getValueFields(items), keys = [...VALUE_KEYS, VALUE_NONE];
@@ -181,7 +297,8 @@ function drawValueFields(items, boxWidth) {
 }
 
 /* ---------- 눌러서 배정 ---------- */
-function drawValueAssign(items, width) {
+function drawValueAssign(allItems, width) {
+    const items = allItems.filter(i => !isActivity(i)); // 비교과 활동은 표에서 끌어다 배정한다
     const narrow = width < 700;
     const fields = getValueFields(items);
     if (!fields.includes(valueView.field)) valueView.field = fields[0];
@@ -191,7 +308,7 @@ function drawValueAssign(items, width) {
         const list = items.filter(i => i.field === field).sort((a, b) => a.term.localeCompare(b.term) || a.course.courseName.localeCompare(b.course.courseName, 'ko'));
         const fixed = !canEdit || field === '미분류';
         return `<section class="value-assign-group">
-            <div class="value-assign-row head"><b>${escapeHtml(field)} <span>${done(list)}/${list.length}</span></b>${VALUE_KEYS.map(k => `<span title="${valueName(k)}" style="color:${valueColor(k)}">${VALUE_SHORT[k]}</span>`).join('')}</div>
+            <div class="value-assign-row head"><b>${escapeHtml(field)} <span>${done(list)}/${list.length}</span></b>${VALUE_KEYS.map(k => `<span title="${valueName(k)}" style="color:${valueColor(k)}">${VALUE_STYLE[k].short}</span>`).join('')}</div>
             ${field === '미분류' ? '<p class="value-note">과목분류를 정하면 배정할 수 있습니다.</p>' : ''}
             ${list.map(i => `<div class="value-assign-row${graphState.node === i.course.id ? ' selected' : ''}">
                 <button type="button" class="value-assign-name" data-course="${escapeHtml(i.course.id)}" data-focus="n|${escapeHtml(i.course.id)}" aria-pressed="${graphState.node === i.course.id}">${escapeHtml(i.course.courseName)}<small>${escapeHtml(i.course.yearSemester)} · ${i.course.credits}학점 · ${escapeHtml(i.course.isRequired)}</small></button>
@@ -220,10 +337,11 @@ function toggleCourseValue(courseId, key) {
 }
 
 function handleValueViewClick(event) {
-    const target = event.target.closest('[data-assign], [data-field], [data-course], [data-pick]');
+    const target = event.target.closest('[data-assign], [data-field], [data-course], [data-pick], [data-region-title]');
     if (!target) return;
-    const { assign, value, field, course, pick } = target.dataset;
+    const { assign, value, field, course, pick, regionTitle } = target.dataset;
     if (assign) return toggleCourseValue(assign, value);
+    if (regionTitle) return selectValue(regionTitle);
     if (field) valueView.field = field;
     else if (course) graphState.node = graphState.node === course ? null : course;
     else {
@@ -234,7 +352,7 @@ function handleValueViewClick(event) {
 }
 
 document.addEventListener('keydown', event => {
-    const ribbon = event.target.closest?.('#valueViewBox g[data-pick]');
+    const ribbon = event.target.closest?.('#valueViewBox g[role=button]');
     if (!ribbon || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     ribbon.dispatchEvent(new MouseEvent('click', { bubbles: true }));
