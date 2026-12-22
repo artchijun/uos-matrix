@@ -1,0 +1,51 @@
+# UOSARCH 교과목 관리 시스템
+
+서울시립대 건축학부의 교과목, 수행평가 매트릭스, 이수모형을 한곳에서 관리하는 웹앱입니다.
+
+앱: https://artchijun.github.io/uos-matrix/
+
+## 쓰는 법
+
+- **보기**: 누구나 로그인 없이 볼 수 있습니다. 휴대폰과 태블릿은 보기 전용입니다.
+- **편집**: 오른쪽 위 `편집 시작`에서 비밀번호를 넣고, 각 탭의 `표 수정 켜기`를 누릅니다.
+- **저장**: 지금 보고 있는 버전에 덮어쓰기 (Ctrl+S)
+- **새 버전으로 저장**: 이름을 붙여 따로 남기기. 이름에 `. # $ [ ] /`는 쓸 수 없습니다.
+- **◀ ▶**: 더 오래된 버전 / 더 최근 버전
+
+## 비밀번호 바꾸기
+
+[Firebase 콘솔](https://console.firebase.google.com/project/uosmatrix/database/uosmatrix-default-rtdb/rules)의 규칙 4번 줄에서 작은따옴표 안의 글자를 바꾸고 `게시`를 누릅니다. 앱은 고칠 필요가 없습니다.
+
+비밀번호를 이 저장소에 올리지 마세요. 저장소의 `database.rules.json`에는 자리 표시 글자만 둡니다.
+
+## 백업
+
+앱에서: `편집 시작` → `새 버전으로 저장` → `버전 파일 내보내기`
+
+## 개발
+
+```bash
+python -m http.server 8000   # http://localhost:8000
+```
+
+`main`에 올리면 공개 주소에 바로 반영됩니다. 로컬에서 열어도 실제 DB에 연결되니 저장할 때 주의하세요.
+
+| 파일 | 내용 |
+|---|---|
+| `index.html`, `style.css` | 화면 |
+| `edit-lock.js` | 편집 비밀번호, 저장 안 한 수정 확인 |
+| `js/01-base.js` | Firebase 읽기·쓰기, 전역 상태, 변경 이력 |
+| `js/02-startup.js` | 시작할 때 데이터 불러오기 |
+| `js/03-courses-matrix.js` | 교과목 표, 매트릭스, 탭 전환 |
+| `js/04-titles-stats.js` | 제목 편집, 정렬, 통계 |
+| `js/05-curriculum.js` | 이수모형 |
+| `js/06-versions.js` | 버전 저장·복원·삭제 |
+| `js/07-curriculum-arrows.js` | 이수모형 이동 화살표 |
+| `js/08-version-manager.js` | 버전 관리 창 |
+| `js/09-common-values.js` | 공통가치대응 표와 그래프 |
+| `js/10-tables-filters.js` | 하부 표, 필터, 색상 범례 |
+| `js/11-mobile.js` | 모바일 화면 |
+| `image-export.js` | PDF·이미지 내보내기 |
+| `database.rules.json` | DB 접근 규칙 |
+
+버전을 올릴 때는 `index.html`의 `?v=` 값과 `package.json`의 `version`을 함께 바꿉니다.

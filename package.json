@@ -1,8 +1,8 @@
 {
   "name": "uos-matrix",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "UOSARCH 교과목 관리 시스템 - Architecture curriculum management system",
-  "main": "app.js",
+  "main": "index.html",
   "scripts": {
     "start": "python -m http.server 8000",
     "dev": "npx http-server -p 8000"

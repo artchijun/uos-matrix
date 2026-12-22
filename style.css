@@ -5963,7 +5963,7 @@ body.dragging-course .common-values-table td[id^="commonValues-cell-"] {
    ========================================================= */
 body:not(.is-editor) :is(
     [onclick^="showModal("], [onclick^="editCourse("], [onclick^="deleteCourse("],
-    [onclick^="toggleEditMode"], [onclick^="saveVersion("], [onclick^="deleteVersion"],
+    [onclick^="toggleEditMode"], [onclick^="saveVersion("], [onclick^="saveCurrentVersion("], [onclick^="deleteVersion"],
     [onclick^="addToVersionList("], [onclick^="removeFromVersionList("],
     [onclick^="confirmAllChanges("], [onclick^="resetAllChanges("], [onclick^="importVersionsFromFile("],
     .change-history-delete-btn, .change-history-apply-btn
@@ -6003,3 +6003,4 @@ body:not(.is-editor) :is(
 }
 /* 보기 전용일 때는 비어 있는 '작업' 열을 감춘다 */
 body:not(.is-editor) #coursesTable tr > :last-child:not([colspan]) { display: none; }
+body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]) { display: none; }
