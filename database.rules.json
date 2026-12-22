@@ -1,0 +1,21 @@
+{
+  "rules": {
+    // 아래 한 줄의 '여기에-비밀번호' 만 바꾸면 됩니다. (이 파일이 아니라 Firebase 콘솔에서)
+    ".write": "auth != null && root.child('editors').child(auth.uid).val() === '여기에-비밀번호'",
+
+    // 보기는 누구나
+    "versions": { ".read": true },
+    "versionList": { ".read": true },
+    "versionOrder": { ".read": true },
+    "currentVersion": { ".read": true },
+    "settings": { ".read": true },
+
+    // 입력한 비밀번호를 적어 두는 곳. 본인 칸에 쓰기만 가능하고 아무도 읽을 수 없음
+    "editors": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      }
+    }
+  }
+}

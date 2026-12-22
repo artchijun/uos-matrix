@@ -243,8 +243,7 @@ function initializeFirebase() {
                 if (snap.val() === true) {
                     isOnline = true;
                     showConnectionStatus('온라인', 'success');
-                    // 온라인 상태가 되면 로컬 데이터를 Firebase와 동기화
-                    syncLocalDataToFirebase();
+                    // 접속만으로는 아무것도 쓰지 않는다. (메모리의 옛 데이터가 남의 수정을 덮어쓰는 문제 방지)
                 } else {
                     isOnline = false;
                     showConnectionStatus('오프라인', 'warning');
@@ -302,93 +301,57 @@ function showConnectionStatus(status, type) {
     }
 }
 
-// Firebase에 데이터 저장
-async function saveDataToFirebase(path, data) {
-    if (!firebaseInitialized || !isOnline) {
-        return false;
-    }
-    
-    try {
-        await db.ref(path).set(data);
-        return true;
-    } catch (error) {
-        return false;
-    }
-}
+// Firebase 쓰기 공통 처리: 성공했을 때만 정상 반환하고, 실패하면 이유를 담아 예외를 던진다.
+const FIREBASE_WRITE_TIMEOUT_MS = 15000;
 
-// Firebase에서 데이터 로드
-async function loadDataFromFirebase(path) {
-    if (!firebaseInitialized) {
-        return null;
-    }
-    
+async function runFirebaseWrite(write) {
+    if (!firebaseInitialized) throw new Error('데이터베이스에 연결되지 않았습니다.');
+    if (!isOnline) throw new Error('인터넷 연결이 끊겨 있습니다.');
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('서버 응답이 없습니다. 저장되었는지 확인할 수 없으니 새로고침 전에 다시 저장해주세요.')), FIREBASE_WRITE_TIMEOUT_MS);
+    });
     try {
-        const snapshot = await db.ref(path).once('value');
-        const data = snapshot.val();
-        return data;
+        await Promise.race([write(), timeout]);
     } catch (error) {
-        return null;
-    }
-}
-
-// 메모리 데이터를 Firebase와 동기화
-async function syncLocalDataToFirebase() {
-    if (!firebaseInitialized || !isOnline) {
-        return;
-    }
-    
-    // 동기화 오버레이 표시
-    const syncOverlay = document.getElementById('sync-loading-overlay');
-    if (syncOverlay) syncOverlay.style.display = 'flex';
-
-    
-    try {
-        // 메모리에 있는 버전 데이터 동기화
-        if (versions && Object.keys(versions).length > 0) {
-            // 각 버전을 개별적으로 저장
-            for (const [versionName, versionData] of Object.entries(versions)) {
-                await saveDataToFirebase(`versions/${versionName}`, versionData);
-            }
-            
-            // 버전 목록 저장
-            const versionList = Object.keys(versions);
-            await saveDataToFirebase('versionList', versionList);
+        const text = `${error && error.code || ''} ${error && error.message || ''}`;
+        if (/permission[_ ]denied/i.test(text)) {
+            throw new Error('편집 권한이 없습니다. 편집을 끝냈다가 비밀번호를 다시 입력해주세요.');
         }
-        
-        // 현재 버전 동기화
-        if (currentVersion) {
-            await saveDataToFirebase('currentVersion', currentVersion);
-        }
-        
-        // 설정 데이터 동기화 (메모리에서)
-        if (window.designSettings) {
-            await saveDataToFirebase('settings/design', window.designSettings);
-        }
-        
-        // 제목들 동기화 (DOM에서 직접)
-        const matrixTitle = document.getElementById('matrixTitleText')?.textContent;
-        if (matrixTitle) {
-            await saveDataToFirebase('settings/matrixTitle', matrixTitle);
-        }
-        
-        const curriculumTitle = document.getElementById('curriculumTitle')?.textContent;
-        if (curriculumTitle) {
-            await saveDataToFirebase('settings/curriculumTitle', curriculumTitle);
-        }
-        
-        const commonValuesTitle = document.getElementById('commonValuesTitle')?.textContent;
-        if (commonValuesTitle) {
-            await saveDataToFirebase('settings/commonValuesTitle', commonValuesTitle);
-        }
-        
-        showToast('데이터가 클라우드와 동기화되었습니다.');
-        
-    } catch (error) {
-        showToast('클라우드 동기화에 실패했습니다.');
+        throw error;
     } finally {
-        // 동기화 오버레이 숨김
-        if (syncOverlay) syncOverlay.style.display = 'none';
+        clearTimeout(timer);
     }
+}
+
+// Firebase에 데이터 저장 (실패 시 예외)
+function saveDataToFirebase(path, data) {
+    return runFirebaseWrite(() => db.ref(path).set(data));
+}
+
+// 여러 경로를 한 번에 저장 (전부 성공하거나 전부 실패)
+function updateFirebase(changes) {
+    return runFirebaseWrite(() => db.ref().update(changes));
+}
+
+// Firebase에서 데이터 로드 (실패 시 예외 — 빈 데이터로 오해해 덮어쓰는 일을 막는다)
+async function loadDataFromFirebase(path) {
+    if (!firebaseInitialized) throw new Error('데이터베이스에 연결되지 않았습니다.');
+    const snapshot = await db.ref(path).once('value');
+    return snapshot.val();
+}
+
+// 서버의 버전 목록을 배열로 읽기
+async function loadServerVersionList() {
+    const list = await loadDataFromFirebase('versionList');
+    return list ? Object.values(list).filter(Boolean) : [];
+}
+
+// Firebase 경로에 쓸 수 없는 글자 검사
+function getVersionNameError(name) {
+    if (!name) return '버전 이름을 입력해주세요.';
+    if (/[.#$\[\]\/\x00-\x1f\x7f]/.test(name)) return '버전 이름에는 . # $ [ ] / 를 쓸 수 없습니다.\n예: 2026.1안 → 2026-1안';
+    return '';
 }
 
 // Firebase에서 모든 데이터 로드
@@ -893,6 +856,7 @@ function renderChangeHistoryPanel() {
 
 // diff 항목 적용(확정) 처리
 function handleChangeHistoryApply(entry) {
+    if (!requireEditor()) return;
     if (!entry) return;
     
     // 공통가치대응 표의 셀 데이터 보존
@@ -963,6 +927,7 @@ function handleChangeHistoryApply(entry) {
 
 // diff 항목 삭제(되돌리기) 처리
 function handleChangeHistoryDelete(entry) {
+    if (!requireEditor()) return;
     if (!entry) return;
     
     // 공통가치대응 표의 셀 데이터 보존
@@ -1027,6 +992,7 @@ function handleChangeHistoryDelete(entry) {
 
 // 모든 변경사항 확정
 function confirmAllChanges() {
+    if (!requireEditor()) return;
     if (!confirm('모든 변경사항을 확정하시겠습니까?\n확정 후에는 되돌릴 수 없습니다.')) {
         return;
     }
@@ -1113,6 +1079,7 @@ function confirmAllChanges() {
 
 // 모든 변경사항 초기화 (원래 상태로 되돌리기)
 function resetAllChanges() {
+    if (!requireEditor()) return;
     if (!confirm('모든 변경사항을 초기 상태로 되돌리시겠습니까?\n현재 변경사항은 모두 사라집니다.')) {
         return;
     }
@@ -1404,6 +1371,8 @@ function init() {
         // 첫 탭 활성화 (커리큘럼 탭을 기본으로)
         showTab('curriculum');
         
+        markDataSaved();
+        resumeEditing();
         console.log('초기화 완료');
         if (window.hideCloudLoading) window.hideCloudLoading();
     }).catch(error => {
@@ -1422,6 +1391,7 @@ function init() {
         updateStats();
         showTab('curriculum');
         
+        markDataSaved();
         console.log('오프라인 모드로 초기화 완료');
         if (window.hideCloudLoading) window.hideCloudLoading();
     });
@@ -1576,6 +1546,7 @@ function initializeUI() {
 
 // 매트릭스 탭 수정모드 토글
 function toggleEditMode() {
+    if (!requireEditor()) return;
     isEditModeMatrix = !isEditModeMatrix;
     const button = document.getElementById('editModeToggle');
     const textSpan = document.getElementById('editModeText');
@@ -1607,6 +1578,7 @@ function toggleEditMode() {
 
 // 교과목 관리 탭 수정모드 토글
 function toggleEditModeCourses() {
+    if (!requireEditor()) return;
     isEditMode = !isEditMode;
     const button = document.getElementById('editModeToggleCourses');
     const textSpan = document.getElementById('editModeTextCourses');
@@ -3176,6 +3148,7 @@ function resetFilters() {
 
 // 교과목 수정
 function editCourse(index) {
+    if (!requireEditor()) return;
     editingIndex = index;
     const course = courses[index];
     const form = document.getElementById('courseForm');
@@ -3231,6 +3204,7 @@ function editCourse(index) {
 
 // 교과목 삭제
 function deleteCourse(index) {
+    if (!requireEditor()) return;
     const course = courses[index];
     if (confirm(`'${course.courseName}' 과목을 정말 삭제하시겠습니까?`)) {
         // 공통가치대응 표의 셀 데이터 보존
@@ -3918,6 +3892,7 @@ function drawSubjectTypeChart() {
 
 // 모달 관련 함수
 function showModal() {
+    if (!requireEditor()) return;
     document.getElementById('courseModal').style.display = 'block';
     document.body.classList.add('modal-open');
     // 모달 제목 항상 '교과목 수정'으로 고정
@@ -3938,6 +3913,7 @@ function confirmCloseModal() {
 // 교과목 추가/수정 처리
 function handleCourseSubmit(e) {
     e.preventDefault();
+    if (!requireEditor()) return;
     const formData = new FormData(e.target);
     const form = e.target;
     // 학년-학기 조합
@@ -4353,6 +4329,7 @@ window.onload = function() {
 };
 // 매트릭스에서 교과목 수정
 function editCourseFromMatrix(course, isDeleted = false) {
+    if (!requireEditor()) return;
     // 삭제된 과목인 경우 deletedCoursesData에서 찾기
     if (isDeleted) {
         // 삭제된 과목은 editingIndex를 -1로 설정하고 별도 플래그 사용
@@ -7095,6 +7072,7 @@ function editCourseBlock(course) {
 
 // 모달에서 교과목 삭제
 function deleteCourseFromModal() {
+    if (!requireEditor()) return;
     const courseName = document.querySelector('input[name="courseName"]').value;
     const courseIndex = courses.findIndex(c => c.courseName === courseName);
     
@@ -7792,6 +7770,7 @@ function updateAllCourseBlocksDraggable() {
 
 // 이수모형 탭 수정모드 토글
 function toggleEditModeCurriculum() {
+    if (!requireEditor()) return;
     isEditModeCurriculum = !isEditModeCurriculum;
     
     const button = document.getElementById('editModeToggleCurriculum');
@@ -7980,61 +7959,9 @@ function updateCurrentVersionDisplay() {
 }
 
 // 전체 데이터를 현재 버전으로 저장
-function saveCurrentVersion() {
-    // 버전 저장 직전에 항상 표의 모든 셀을 수집
-    matrixExtraTableData = collectMatrixExtraTableData();
-    
-    const versionData = {
-        // 1. 교과목 관리 탭
-        coursesTab: {
-            courses: courses,
-            initialCourses: initialCourses
-        },
-        
-        // 2. 수행평가 매트릭스 탭
-        matrixTab: {
-            matrixData: matrixData,
-            matrixTitleText: tempMatrixData._newTitle || versions[currentVersion]?.matrixTab?.matrixTitleText || '수행평가 매트릭스',
-            matrixExtraTableData: matrixExtraTableData
-        },
-        
-        // 3. 이수모형 탭
-        curriculumTab: {
-            curriculumCellTexts: curriculumCellTexts,
-            curriculumTitleText: tempCurriculumCellTexts._newTitle || versions[currentVersion]?.curriculumTab?.curriculumTitleText || '건축학전공 교과과정 이수모형'
-        },
-        
-        // 4. 공통가치대응 탭
-        commonValuesTab: {
-            commonValuesCellTexts: commonValuesCellTexts,
-            commonValuesCopiedBlocks: commonValuesCopiedBlocks,
-            commonValuesTitleText: tempCommonValuesCellTexts._newTitle || versions[currentVersion]?.commonValuesTab?.commonValuesTitleText || '공통가치대응'
-        },
-        
-        // 5. 공통 설정
-        settings: {
-            designSettings: designSettings,
-            changeHistory: getCurrentDiffSummary()
-        },
-        
-        // 6. 메타데이터
-        metadata: {
-            saveDate: new Date().toISOString(),
-            timestamp: Date.now()
-        }
-    };
-    
-    versions[currentVersion] = versionData;
-    // localStorage.setItem('uosVersions', JSON.stringify(versions));
-    
-    // Firebase에 저장
-    saveDataToFirebase('versions', versions);
-    saveDataToFirebase('currentVersion', currentVersion);
-    
-    showToast('현재 버전이 저장되었습니다.');
-}
 // 버전 저장/내보내기 모달 표시
 function saveVersion() {
+    if (!requireEditor()) return;
     const modal = document.getElementById('versionSaveModal');
     if (modal) {
         modal.style.display = 'block';
@@ -8098,20 +8025,37 @@ function closeVersionSaveModal() {
 
 async function saveVersionData(event) {
     event.preventDefault();
+    if (!requireEditor()) return;
 
 
     
     const versionName = document.getElementById('versionNameInput').value.trim();
     const versionDescription = document.getElementById('versionDescriptionInput').value.trim();
     
-    if (!versionName) {
-        alert('버전 이름을 입력해주세요.');
+    const nameError = getVersionNameError(versionName);
+    if (nameError) {
+        alert(nameError);
         return;
     }
     
-    if (versions[versionName] && !confirm(`'${versionName}' 버전이 이미 존재합니다. 덮어쓰시겠습니까?`)) {
-            return;
+    // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
+    let serverVersionList;
+    try {
+        if (!isOnline) throw new Error('인터넷 연결이 끊겨 있습니다.');
+        serverVersionList = await loadServerVersionList();
+        const serverMeta = await loadDataFromFirebase(`versions/${versionName}/metadata`);
+        if (serverMeta || serverVersionList.includes(versionName)) {
+            const loaded = versions[versionName]?.metadata?.timestamp;
+            const changedByOther = !!serverMeta && serverMeta.timestamp !== loaded;
+            const warning = changedByOther
+                ? `'${versionName}' 버전은 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 그 내용이 사라집니다. 덮어쓰시겠습니까?`
+                : `'${versionName}' 버전이 이미 존재합니다. 덮어쓰시겠습니까?`;
+            if (!confirm(warning)) return;
         }
+    } catch (error) {
+        alert(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
+        return;
+    }
     
     try {
         // 임시 저장소의 데이터를 실제 저장소로 이동 (깊은 복사 적용)
@@ -8263,53 +8207,20 @@ async function saveVersionData(event) {
             }
         };
         
-        // 저장될 데이터 상태 로그
-        
-        // 버전 데이터 저장 (깊은 복사 적용)
-        versions[versionName] = JSON.parse(JSON.stringify(versionData));
-        
-        // 로컬 스토리지에 저장 (용량 문제 방지를 위해 분할 저장)
+        // 서버 저장이 확인된 뒤에만 화면 상태를 바꾼다
+        const savedVersion = JSON.parse(JSON.stringify(versionData));
         try {
-    // localStorage.setItem('uosVersions', JSON.stringify(versions));
-        } catch (storageError) {
-            
-            // 용량이 너무 크면 분할 저장 시도
-            try {
-                // 현재 버전만 따로 저장
-                const singleVersionData = {};
-                singleVersionData[versionName] = versions[versionName];
-                // localStorage.setItem(`uosVersion_${versionName}`, JSON.stringify(singleVersionData));
-                
-                // 버전 목록만 저장
-                const versionsList = Object.keys(versions);
-                // localStorage.setItem('uosVersionsList', JSON.stringify(versionsList));
-                
-                alert('버전 데이터가 커서 분할 저장되었습니다.');
-            } catch (splitError) {
-                alert('버전 데이터가 너무 커서 저장에 실패했습니다. 불필요한 버전을 삭제해주세요.');
-                return;
-            }
-        }
-    
-    currentVersion = versionName;
-    
-    // Firebase에 버전별로 개별 저장
-    if (firebaseInitialized && isOnline) {
-        try {
-            // 새 버전 데이터를 Firebase에 개별 저장
-            await saveDataToFirebase(`versions/${versionName}`, versionData);
-            
-            // 버전 목록 업데이트
-            const versionList = Object.keys(versions);
-            await saveDataToFirebase('versionList', versionList);
-            
-            // 현재 버전 정보 저장
-            await saveDataToFirebase('currentVersion', currentVersion);
-            
+            await updateFirebase({
+                [`versions/${versionName}`]: savedVersion,
+                versionList: serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName],
+                currentVersion: versionName
+            });
         } catch (error) {
-            showToast('클라우드 저장에 실패했습니다. 로컬에만 저장되었습니다.');
+            alert(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
+            return;
         }
-    }
+        versions[versionName] = savedVersion;
+        currentVersion = versionName;
         
         // 버전 저장 후 임시 변경이력 초기화
         tempMatrixChangeHistory = [];
@@ -8333,9 +8244,11 @@ async function saveVersionData(event) {
     initialMatrixData = JSON.parse(JSON.stringify(matrixData));
     
     showToast(`'${versionName}' 버전이 저장되었습니다.`);
+    markDataSaved();
         
     } catch (error) {
-        alert('버전 저장 중 오류가 발생했습니다. 데이터가 너무 큽니다.');
+        console.error('버전 저장 오류:', error);
+        alert(`버전 저장 중 오류가 발생했습니다.\n${error.message}`);
         return;
     }
     
@@ -8343,213 +8256,10 @@ async function saveVersionData(event) {
 }
 
 // 전체 데이터를 현재 버전으로 저장 (임시 저장소에서 실제 저장소로 이동)
-async function saveCurrentVersion() {
-    // 임시 저장소의 데이터를 실제 저장소로 이동 (깊은 복사 적용)
-    if (tempCourses.length > 0) {
-        courses = JSON.parse(JSON.stringify(tempCourses));
-        tempCourses = [];
-    }
-    
-    if (Object.keys(tempMatrixData).length > 0) {
-        
-        // 매트릭스 제목 변경사항은 버전 데이터에만 저장됨
-        
-        // tempMatrixData에서 제목 관련 속성들을 제외한 실제 matrixData만 추출
-        const actualMatrixData = { ...tempMatrixData };
-        delete actualMatrixData._titleChanged;
-        delete actualMatrixData._oldTitle;
-        delete actualMatrixData._newTitle;
-        
-        // --- 필터링 추가: courses에 없는 과목은 제외 ---
-        const validCourseNames = new Set(courses.map(c => c.courseName));
-        Object.keys(actualMatrixData).forEach(name => {
-            if (!validCourseNames.has(name)) {
-                delete actualMatrixData[name];
-            }
-        });
-        
-        matrixData = JSON.parse(JSON.stringify(actualMatrixData));
-        tempMatrixData = {};
-    } else {
-        // tempMatrixData가 비어있으면 현재 matrixData를 그대로 유지
-        // 매트릭스 데이터는 삭제하지 않고 모두 보존
-    }
-    
-    if (Object.keys(tempCurriculumCellTexts).length > 0) {
-        // 이수모형 제목 변경사항은 버전 데이터에만 저장됨
-        
-        // tempCurriculumCellTexts에서 제목 관련 속성들을 제외한 실제 데이터만 추출
-        const actualCurriculumData = { ...tempCurriculumCellTexts };
-        delete actualCurriculumData._titleChanged;
-        delete actualCurriculumData._oldTitle;
-        delete actualCurriculumData._newTitle;
-        
-        // 임시 저장소와 현재 표 데이터를 병합
-        const currentCurriculumData = collectCurriculumTableData();
-        curriculumCellTexts = { ...currentCurriculumData, ...actualCurriculumData };
-        tempCurriculumCellTexts = {};
-    } else {
-        // 임시 저장소에 데이터가 없으면 현재 표의 모든 셀 내용을 수집
-        curriculumCellTexts = collectCurriculumTableData();
-    }
-    
-            if (Object.keys(tempCommonValuesCellTexts).length > 0) {
-            
-            // 공통가치대응 제목 변경사항은 버전 데이터에만 저장됨
-            
-            // tempCommonValuesCellTexts에서 제목 관련 속성들을 제외한 실제 데이터만 추출
-            const actualCommonValuesData = { ...tempCommonValuesCellTexts };
-            delete actualCommonValuesData._titleChanged;
-            delete actualCommonValuesData._oldTitle;
-            delete actualCommonValuesData._newTitle;
-            
-            // 임시 저장소와 현재 표 데이터를 병합 (2차원 구조만 유지)
-            const currentCommonValuesData = collectCommonValuesTableData();
-            
-            // 1차원 key 제거하고 2차원 구조만 유지
-            const cleanedTempData = {};
-            Object.entries(actualCommonValuesData).forEach(([key, value]) => {
-                if (key.includes('-cell-') && key.includes('-value')) {
-                    // 1차원 key는 무시 (예: "commonValues-cell-설계-value1")
-                } else if (typeof value === 'object' && value !== null) {
-                    // 2차원 구조는 유지 (예: {"설계": {"value1": "a"}})
-                    cleanedTempData[key] = value;
-                }
-            });
-            
-            commonValuesCellTexts = { ...currentCommonValuesData, ...cleanedTempData };
-            tempCommonValuesCellTexts = {};
-        } else {
-            // 임시 저장소에 데이터가 없으면 현재 표의 모든 셀 내용을 수집
-            commonValuesCellTexts = collectCommonValuesTableData();
-        }
-    
-    // 매트릭스 하부 안내 표 데이터 처리
-    const collectedMatrixExtraData = collectMatrixExtraTableData();
-    
-    if (Object.keys(tempMatrixExtraTableData).length > 0) {
-        // 임시 저장소와 병합
-        const mergedMatrixExtraData = { ...collectedMatrixExtraData, ...tempMatrixExtraTableData };
-        matrixExtraTableData = mergedMatrixExtraData;
-        tempMatrixExtraTableData = {};
-    } else {
-        // 임시 저장소에 데이터가 없으면 수집한 데이터 사용
-        matrixExtraTableData = collectedMatrixExtraData;
-    }
-    
-    
-    // 깊은 복사를 통해 현재 상태의 독립적인 복사본 생성
-    const versionData = {
-        // 1. 교과목 관리 탭
-        coursesTab: {
-            courses: Array.isArray(courses) ? JSON.parse(JSON.stringify(courses)) : [],
-            initialCourses: Array.isArray(initialCourses) ? JSON.parse(JSON.stringify(initialCourses)) : []
-        },
-        
-        // 2. 수행평가 매트릭스 탭
-        matrixTab: {
-            matrixData: typeof matrixData === 'object' ? JSON.parse(JSON.stringify(matrixData)) : {},
-            matrixTitleText: tempMatrixData._newTitle || versions[currentVersion]?.matrixTab?.matrixTitleText || '수행평가 매트릭스',
-            matrixExtraTableData: typeof matrixExtraTableData === 'object' ? 
-                JSON.parse(JSON.stringify(matrixExtraTableData)) : {}
-        },
-        
-        // 3. 이수모형 탭
-        curriculumTab: {
-            curriculumCellTexts: typeof curriculumCellTexts === 'object' ? 
-                JSON.parse(JSON.stringify(curriculumCellTexts)) : {},
-            curriculumTitleText: tempCurriculumCellTexts._newTitle || versions[currentVersion]?.curriculumTab?.curriculumTitleText || '건축학전공 교과과정 이수모형'
-        },
-        
-        // 4. 공통가치대응 탭
-        commonValuesTab: {
-            commonValuesCellTexts: typeof commonValuesCellTexts === 'object' ? 
-                JSON.parse(JSON.stringify(commonValuesCellTexts)) : {},
-            commonValuesCopiedBlocks: typeof commonValuesCopiedBlocks === 'object' ? 
-                JSON.parse(JSON.stringify(commonValuesCopiedBlocks)) : {},
-            extracurricularMergedTexts: Array.isArray(extracurricularMergedTexts) ? 
-                JSON.parse(JSON.stringify(extracurricularMergedTexts)) : [],
-            commonValuesTitleText: tempCommonValuesCellTexts._newTitle || versions[currentVersion]?.commonValuesTab?.commonValuesTitleText || '공통가치대응'
-        },
-        
-        // 공통 설정
-        settings: {
-            designSettings: typeof designSettings === 'object' ? 
-                JSON.parse(JSON.stringify(designSettings)) : {},
-            changeHistory: Array.isArray(getCurrentDiffSummary()) ? 
-                getCurrentDiffSummary() : []
-        },
-        
-        // 메타데이터
-        metadata: {
-            saveDate: new Date().toISOString(),
-            timestamp: Date.now()
-        }
-    };
-    
-    // 버전 데이터 저장 (깊은 복사 적용)
-    versions[currentVersion] = JSON.parse(JSON.stringify(versionData));
-    
-    // 로컬 스토리지에 저장 (용량 문제 방지를 위해 분할 저장)
-    try {
-        // localStorage.setItem('uosVersions', JSON.stringify(versions));
-    } catch (storageError) {
-        
-        // 용량이 너무 크면 분할 저장 시도
-        try {
-            // 현재 버전만 따로 저장
-            const singleVersionData = {};
-            singleVersionData[currentVersion] = versions[currentVersion];
-            localStorage.setItem(`uosVersion_${currentVersion}`, JSON.stringify(singleVersionData));
-            
-            // 버전 목록만 저장
-            const versionsList = Object.keys(versions);
-            localStorage.setItem('uosVersionsList', JSON.stringify(versionsList));
-            
-            alert('버전 데이터가 커서 분할 저장되었습니다.');
-        } catch (splitError) {
-            alert('버전 데이터가 너무 커서 저장에 실패했습니다. 불필요한 버전을 삭제해주세요.');
-            return;
-        }
-    }
-    
-    
-    // Firebase에 버전별로 개별 저장
-    if (firebaseInitialized && isOnline) {
-        try {
-            // 현재 버전 데이터를 Firebase에 개별 저장
-            await saveDataToFirebase(`versions/${currentVersion}`, versionData);
-            
-            // 버전 목록 업데이트
-            const versionList = Object.keys(versions);
-            await saveDataToFirebase('versionList', versionList);
-            
-            // 현재 버전 정보 저장
-            await saveDataToFirebase('currentVersion', currentVersion);
-            
-        } catch (error) {
-            showToast('클라우드 저장에 실패했습니다. 로컬에만 저장되었습니다.');
-        }
-    }
-    
-    // 테이블들 다시 렌더링
-    renderCourses();
-    renderMatrix();
-    renderCurriculumTable();
-    // 셀 편집 중이 아닐 때만 테이블 렌더링
-    if (!isCommonValuesCellEditing) {
-        renderCommonValuesTable();
-    }
-    renderMatrixExtraTable();
-    updateStats();
-    
-    updateVersionNavigationButtons();
-    showToast('현재 버전이 저장되었습니다.');
-}
 
 // 버전 복원 (임시 저장소 초기화 포함)
 function restoreVersion(versionName) {
-    if (!confirm(`'${versionName}' 버전을 복원하시겠습니까? 현재 데이터가 덮어써집니다.`)) {
+    if (hasUnsavedChanges() && !confirm(`저장하지 않은 수정 내용이 있습니다.\n'${versionName}' 버전을 열면 그 내용이 사라집니다. 계속하시겠습니까?`)) {
         return;
     }
     
@@ -8778,7 +8488,7 @@ function restoreVersion(versionName) {
             closeVersionManager();
         }
         
-        // 복원 완료 후 콘솔에 로그 출력
+        markDataSaved();
     } catch (e) {
         console.error('버전 복원 오류:', e);
         alert(`버전 복원 중 오류가 발생했습니다.\n\n오류 내용: ${e.message}\n\n자세한 내용은 개발자 콘솔을 확인하세요.`);
@@ -8787,39 +8497,27 @@ function restoreVersion(versionName) {
 
 // 버전 삭제
 async function deleteVersion(versionName) {
+    if (!requireEditor()) return;
     if (!confirm(`'${versionName}' 버전을 삭제하시겠습니까?`)) {
         return;
     }
     
-    delete versions[versionName];
-    // localStorage.setItem('uosVersions', JSON.stringify(versions));
-    
-    // Firebase에서 개별 버전 삭제
-    if (firebaseInitialized && isOnline) {
-        try {
-            // 개별 버전 데이터 삭제
-            await db.ref(`versions/${versionName}`).remove();
-            
-            // 버전 목록 업데이트
-            const versionList = Object.keys(versions);
-            await saveDataToFirebase('versionList', versionList);
-            
-        } catch (error) {
-            showToast('클라우드에서 삭제에 실패했습니다. 로컬에서만 삭제되었습니다.');
-        }
+    // 서버에서 먼저 지우고, 성공했을 때만 화면에서도 지운다
+    try {
+        const serverVersionList = await loadServerVersionList();
+        await updateFirebase({
+            [`versions/${versionName}`]: null,
+            versionList: serverVersionList.filter(name => name !== versionName)
+        });
+    } catch (error) {
+        alert(`버전을 삭제하지 못했습니다.\n${error.message}`);
+        return;
     }
+    delete versions[versionName];
     
     // 현재 버전이 삭제된 경우 기본 버전으로 변경
     if (currentVersion === versionName) {
         currentVersion = '기본';
-            
-        // Firebase에서도 현재 버전 업데이트
-        if (firebaseInitialized && isOnline) {
-            try {
-                await saveDataToFirebase('currentVersion', currentVersion);
-            } catch (error) {
-            }
-        }
         
         updateCurrentVersionDisplay();
     }
@@ -10018,8 +9716,9 @@ async function showFullVersionManager() {
 
 // 버전 목록에 추가
 async function addToVersionList(versionName) {
+    if (!requireEditor()) return;
     try {
-        const versionList = await loadDataFromFirebase('versionList') || [];
+        const versionList = await loadServerVersionList();
         if (!versionList.includes(versionName)) {
             versionList.push(versionName);
             await saveDataToFirebase('versionList', versionList);
@@ -10027,14 +9726,15 @@ async function addToVersionList(versionName) {
             showFullVersionManager();
         }
     } catch (error) {
-        showToast('버전 목록 추가에 실패했습니다.');
+        showToast(`버전 목록 추가에 실패했습니다.\n${error.message}`);
     }
 }
 
 // 버전 목록에서 제거
 async function removeFromVersionList(versionName) {
+    if (!requireEditor()) return;
     try {
-        const versionList = await loadDataFromFirebase('versionList') || [];
+        const versionList = await loadServerVersionList();
         const index = versionList.indexOf(versionName);
         if (index > -1) {
             versionList.splice(index, 1);
@@ -10043,27 +9743,23 @@ async function removeFromVersionList(versionName) {
             showFullVersionManager();
         }
     } catch (error) {
-        showToast('버전 목록 제거에 실패했습니다.');
+        showToast(`버전 목록 제거에 실패했습니다.\n${error.message}`);
     }
 }
 
 // Firebase에서 버전 완전 삭제
 async function deleteVersionFromFirebase(versionName) {
+    if (!requireEditor()) return;
     if (!confirm(`'${versionName}' 버전을 Firebase에서 완전히 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) {
         return;
     }
     
     try {
-        // 버전 데이터 삭제
-        await db.ref(`versions/${versionName}`).remove();
-        
-        // 버전 목록에서도 제거
-        const versionList = await loadDataFromFirebase('versionList') || [];
-        const index = versionList.indexOf(versionName);
-        if (index > -1) {
-            versionList.splice(index, 1);
-            await saveDataToFirebase('versionList', versionList);
-        }
+        const versionList = await loadServerVersionList();
+        await updateFirebase({
+            [`versions/${versionName}`]: null,
+            versionList: versionList.filter(name => name !== versionName)
+        });
         
         // 로컬 메모리에서도 제거
         if (versions[versionName]) {
@@ -10073,12 +9769,13 @@ async function deleteVersionFromFirebase(versionName) {
         showToast(`'${versionName}' 버전이 완전히 삭제되었습니다.`);
         showFullVersionManager();
     } catch (error) {
-        showToast('버전 삭제에 실패했습니다.');
+        showToast(`버전 삭제에 실패했습니다.\n${error.message}`);
     }
 }
 
 // 버전 목록 동기화 (실제 데이터와 일치시키기)
 async function syncVersionList() {
+    if (!requireEditor()) return;
     if (!confirm('버전 목록을 실제 데이터와 동기화하시겠습니까?')) {
         return;
     }
@@ -10093,7 +9790,7 @@ async function syncVersionList() {
         showToast('버전 목록이 동기화되었습니다.');
         showFullVersionManager();
     } catch (error) {
-        showToast('버전 목록 동기화에 실패했습니다.');
+        showToast(`버전 목록 동기화에 실패했습니다.\n${error.message}`);
     }
 }
 
@@ -10382,6 +10079,7 @@ function getDragAfterElement(container, y) {
 
 // 버전 순서 저장
 async function saveVersionOrder() {
+    if (!requireEditor()) return;
     const versionList = document.getElementById('versionList');
     if (!versionList) return;
     
@@ -10391,16 +10089,11 @@ async function saveVersionOrder() {
     // 메모리에 저장
     window.versionOrder = order;
     
-    // Firebase에 저장
-    if (firebaseInitialized && isOnline) {
-        try {
-            await saveDataToFirebase('versionOrder', order);
-            showToast('버전 순서가 저장되었습니다.');
-        } catch (error) {
-            showToast('버전 순서가 로컬에만 저장되었습니다.');
-        }
-    } else {
-        showToast('버전 순서가 로컬에 저장되었습니다.');
+    try {
+        await saveDataToFirebase('versionOrder', order);
+        showToast('버전 순서가 저장되었습니다.');
+    } catch (error) {
+        showToast(`버전 순서를 저장하지 못했습니다.\n${error.message}`);
     }
 }
 
@@ -16325,6 +16018,7 @@ function handleCommonValuesDrop(e) {
 
 // 공통가치대응 수정모드 토글 함수
 function toggleEditModeCommonValues() {
+    if (!requireEditor()) return;
     isEditModeCommonValues = !isEditModeCommonValues;
     const btn = document.getElementById('editModeToggleCommonValues');
     const text = document.getElementById('editModeTextCommonValues');
@@ -17307,6 +17001,7 @@ function exportVersionsToFile() {
 
 // 버전 파일 불러오기 (Import) 기능 추가
 function importVersionsFromFile() {
+    if (!requireEditor()) return;
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json';
@@ -17315,35 +17010,36 @@ function importVersionsFromFile() {
         if (!file) return;
         
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = async function(e) {
+            let imported;
             try {
                 const importData = JSON.parse(e.target.result);
-                
-                // 구조 확인
-                if (importData.structure === "tab-based") {
-                    // 새로운 탭별 구조
-                    versions = importData.versions || {};
-                    currentVersion = importData.currentVersion || '기본';
-                } else {
-                    // 기존 구조 호환성
-                    versions = importData.versions || importData;
-                    currentVersion = importData.currentVersion || Object.keys(versions)[0] || '기본';
-                }
-                
-                // localStorage에 저장
-                                
-                // 버전 관리 모달이 열려있다면 버전 목록 새로고침
-                const versionManagerModal = document.getElementById('versionManagerModal');
-                if (versionManagerModal && versionManagerModal.style.display === 'block') {
-                    renderVersionList();
-                    showToast('버전 파일이 성공적으로 불러와졌습니다.');
-                } else {
-                    // 페이지 새로고침하여 데이터 적용
-                    location.reload();
-                    showToast('버전 파일이 성공적으로 불러와졌습니다.');
-                }
+                imported = importData.versions || importData;
             } catch (error) {
                 alert('파일 형식이 올바르지 않습니다.');
+                return;
+            }
+            try {
+                const serverVersionList = await loadServerVersionList();
+                const isVersion = v => v && typeof v === 'object' && (v.coursesTab || v.courses);
+                const names = Object.keys(imported || {}).filter(name => isVersion(imported[name]) && !getVersionNameError(name));
+                const newNames = names.filter(name => !serverVersionList.includes(name) && !versions[name]);
+                if (newNames.length === 0) {
+                    alert(names.length ? '파일의 버전이 모두 이미 있습니다. 바뀐 것은 없습니다.' : '파일에서 버전을 찾지 못했습니다.');
+                    return;
+                }
+                const skipped = names.length - newNames.length;
+                if (!confirm(`새 버전 ${newNames.length}개를 추가합니다.${skipped ? `\n이름이 같은 ${skipped}개는 건너뜁니다.` : ''}\n계속하시겠습니까?`)) return;
+                const changes = { versionList: [...serverVersionList, ...newNames] };
+                newNames.forEach(name => { changes[`versions/${name}`] = imported[name]; });
+                await updateFirebase(changes);
+                newNames.forEach(name => { versions[name] = imported[name]; });
+                loadAllVersions();
+                renderVersionList();
+                updateVersionNavigationButtons();
+                showToast(`버전 ${newNames.length}개를 추가했습니다.`);
+            } catch (error) {
+                alert(`버전을 추가하지 못했습니다.\n${error.message}`);
             }
         };
         reader.readAsText(file);

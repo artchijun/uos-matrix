@@ -5957,3 +5957,25 @@ body.dragging-course .common-values-table td[id^="commonValues-cell-"] {
         background: transparent !important;
     }
 }
+
+/* =========================================================
+   편집 잠금: 편집 중이 아니면 데이터를 바꾸는 버튼을 숨긴다
+   ========================================================= */
+body:not(.is-editor) :is(
+    [onclick^="showModal("], [onclick^="editCourse("], [onclick^="deleteCourse("],
+    [onclick^="toggleEditMode"], [onclick^="saveVersion("], [onclick^="deleteVersion"],
+    [onclick^="addToVersionList("], [onclick^="removeFromVersionList("],
+    [onclick^="confirmAllChanges("], [onclick^="resetAllChanges("], [onclick^="importVersionsFromFile("],
+    .change-history-delete-btn, .change-history-apply-btn
+) { display: none !important; }
+#editLockDialog { border: 0; border-radius: 12px; padding: 24px; width: min(360px, 90vw); margin: auto; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+#editLockDialog::backdrop { background: rgba(0,0,0,.4); }
+#editLockDialog p { margin: 8px 0 16px; font-size: 14px; color: #5b6577; line-height: 1.5; }
+#editLockDialog input { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; border: 1px solid #cfd6e0; border-radius: 8px; }
+.edit-lock-title { font-size: 18px; font-weight: 700; }
+.edit-lock-error { min-height: 20px; margin-top: 8px; font-size: 13px; color: #c0392b; }
+.edit-lock-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+/* 휴대폰·태블릿은 '버전 저장'이 없으므로 보기 전용 */
+@media (max-width: 768px), (pointer: coarse) {
+    #editLockButton { display: none !important; }
+}

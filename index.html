@@ -10,11 +10,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>UOSARCH 교과목 관리 시스템</title>
-    <link rel="stylesheet" href="style.css?v=2.1.79">
+    <link rel="stylesheet" href="style.css?v=2.2.0">
     <link href="https://unpkg.com/vis-network/styles/vis-network.min.css" rel="stylesheet" type="text/css" />
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     
     <!-- HTML2Canvas for image export (loaded dynamically by image-export.js) -->
@@ -134,6 +135,7 @@
                         <span class="current-version-display"><span id="currentVersion">기본</span></span>
                     </div>
                     <div class="version-buttons-line">
+                        <button class="btn btn-sm btn-edit-lock" id="editLockButton" onclick="toggleEditLock()">🔒 편집 시작</button>
                                     <button class="btn btn-sm" onclick="saveVersion()">버전 저장</button>
             <button class="btn btn-sm" onclick="showVersionManager(event)" title="Ctrl+클릭: 전체 버전 관리">버전 관리</button>
                 <button class="btn btn-sm" onclick="toggleChangeHistoryPanel()">변경 이력</button>
@@ -1196,8 +1198,9 @@
         </div>
     </div>
     <!-- 이미지 내보내기 모듈 -->
-    <script src="image-export.js?v=2.1.79"></script>
-    <script src="app.js?v=2.1.79"></script>
+    <script src="image-export.js?v=2.2.0"></script>
+    <script src="edit-lock.js?v=2.2.0"></script>
+    <script src="app.js?v=2.2.0"></script>
     <!-- 변경이력 floating 버튼 삭제 -->
     <div id="changeHistoryPanel" style="display:none;position:fixed;top:120px;right:40px;width:360px;min-width:360px;max-width:360px;min-height:120px;height:380px;max-height:80vh;z-index:1002;background:linear-gradient(120deg,#f8fafc 80%,#e3f0ff 100%);box-shadow:0 4px 24px rgba(0,0,0,0.18);border-radius:14px;overflow:hidden;">
         <div id="changeHistoryPanelHeader" style="cursor:move;padding:8px 14px 8px 14px;background:#1976d2;color:#fff;font-weight:bold;border-radius:14px 14px 0 0;user-select:none;display:flex;align-items:center;justify-content:space-between;">

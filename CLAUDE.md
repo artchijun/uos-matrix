@@ -22,10 +22,10 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Data Flow and State Management
-The application follows a hybrid data persistence pattern:
-1. **Primary Storage**: Firebase Realtime Database (when online)
-2. **Fallback Storage**: localStorage (offline mode)
-3. **Sync Strategy**: Automatic sync from local to Firebase when connection restored
+- **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
+- **Saving**: `saveVersionData()` writes the version, `versionList` and `currentVersion` in one atomic `updateFirebase()` call. Write helpers throw on failure; only show a success message after they resolve.
+- **Unsaved edits**: `markDataSaved()` / `hasUnsavedChanges()` in `edit-lock.js`. Call `markDataSaved()` after any code that loads or saves a whole version.
+- **Edit lock**: viewing is public, editing needs a password checked by `database.rules.json` (never in client code). Any new function that changes data must start with `if (!requireEditor()) return;`.
 
 Key global state variables:
 - `courses[]` - Main course data array
@@ -100,7 +100,6 @@ Each tab has independent edit mode controls:
 
 ### Firebase Integration Points
 - Connection monitoring via `.info/connected` ref
-- Automatic retry with `syncLocalDataToFirebase()`
 - Path structure:
   - `/courses` - Course data
   - `/versions` - Version history

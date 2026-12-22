@@ -1,0 +1,172 @@
+/* 편집 잠금과 저장 안 한 수정 확인
+   - 비밀번호는 이 파일에도 앱에도 없다. 입력값을 DB 규칙(database.rules.json)이 검사한다.
+   - 로그인 상태는 이 탭을 닫으면 사라진다. */
+let isEditor = false;
+let savedDataSnapshot = null;
+
+/* ---------- 저장 안 한 수정 확인 ---------- */
+// 수정모드를 켜기만 해도 tempMatrixData에 복사본이 생기므로, 실제로 저장될 값만 비교한다
+function effectiveMatrix() {
+    const merged = { ...matrixData, ...tempMatrixData };
+    return Object.keys(merged).sort()
+        .filter(name => !Array.isArray(merged[name]) || merged[name].some(Boolean))
+        .map(name => [name, merged[name]]);
+}
+
+function takeDataSnapshot() {
+    const version = versions[currentVersion] || {};
+    return JSON.stringify([
+        courses, initialCourses, tempCourses, effectiveMatrix(), initialMatrixData,
+        curriculumCellTexts, tempCurriculumCellTexts, commonValuesCellTexts, tempCommonValuesCellTexts,
+        commonValuesCopiedBlocks, extracurricularTexts, extracurricularBlocks, extracurricularMergedTexts,
+        matrixExtraTableData, tempMatrixExtraTableData,
+        version.matrixTab?.matrixTitleText, version.curriculumTab?.curriculumTitleText, version.commonValuesTab?.commonValuesTitleText
+    ]);
+}
+
+function markDataSaved() {
+    savedDataSnapshot = takeDataSnapshot();
+}
+
+function hasUnsavedChanges() {
+    return isEditor && savedDataSnapshot !== null && savedDataSnapshot !== takeDataSnapshot();
+}
+
+window.addEventListener('beforeunload', function (event) {
+    if (!hasUnsavedChanges()) return;
+    event.preventDefault();
+    event.returnValue = '';
+});
+
+/* ---------- 편집 잠금 ---------- */
+function setEditor(on) {
+    if (on && !isEditor) markDataSaved(); // 화면을 그리며 정리된 값은 수정으로 치지 않는다
+    isEditor = on;
+    document.body.classList.toggle('is-editor', on);
+    const button = document.getElementById('editLockButton');
+    if (button) button.textContent = on ? '🔓 편집 끝' : '🔒 편집 시작';
+}
+
+function requireEditor() {
+    if (isEditor) return true;
+    openEditLockDialog();
+    return false;
+}
+
+// 규칙이 쓰기를 허용하는지 실제로 써 보고 확인
+async function canWriteNow() {
+    try {
+        await db.ref('editCheck').set(firebase.database.ServerValue.TIMESTAMP);
+        return true;
+    } catch (error) {
+        if (/permission[_ ]denied/i.test(`${error.code || ''} ${error.message || ''}`)) return false;
+        throw error;
+    }
+}
+
+async function unlockEditing(password) {
+    if (!firebaseInitialized || !isOnline) throw new Error('인터넷 연결을 확인해주세요.');
+    const auth = firebase.auth();
+    await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    if (!auth.currentUser) await auth.signInAnonymously();
+    const editorRef = db.ref(`editors/${auth.currentUser.uid}`);
+    await editorRef.remove();
+    // 비밀번호 없이도 써진다면 DB가 보호되지 않은 상태이므로 열지 않는다
+    if (await canWriteNow()) throw new Error('DB 보호 규칙이 아직 적용되지 않았습니다. Firebase 규칙을 먼저 게시해주세요.');
+    await editorRef.set(password);
+    if (!(await canWriteNow())) {
+        await editorRef.remove();
+        throw new Error('비밀번호가 맞지 않습니다.');
+    }
+    setEditor(true);
+}
+
+function closeEditModes() {
+    if (isEditMode) toggleEditModeCourses();
+    if (isEditModeMatrix) toggleEditMode();
+    if (isEditModeCurriculum) toggleEditModeCurriculum();
+    if (isEditModeCommonValues) toggleEditModeCommonValues();
+}
+
+async function lockEditing() {
+    if (hasUnsavedChanges() && !confirm('저장하지 않은 수정 내용이 있습니다.\n편집을 끝내도 화면에는 남지만 저장되지는 않습니다. 끝내시겠습니까?')) return;
+    closeEditModes();
+    setEditor(false);
+    try {
+        const user = firebase.auth().currentUser;
+        if (user) {
+            await db.ref(`editors/${user.uid}`).remove();
+            await user.delete();
+        }
+    } catch (error) {
+        console.warn('편집 권한 정리 실패:', error);
+        firebase.auth().signOut().catch(() => {});
+    }
+}
+
+function toggleEditLock() {
+    if (isEditor) lockEditing();
+    else openEditLockDialog();
+}
+
+function describeUnlockError(error) {
+    const code = error.code || '';
+    if (/operation-not-allowed|admin-restricted|configuration-not-found/.test(code)) return 'Firebase 콘솔에서 익명 로그인을 켜야 합니다.';
+    if (/network-request-failed/.test(code)) return '인터넷 연결을 확인해주세요.';
+    if (/too-many-requests/.test(code)) return '시도가 너무 많습니다. 잠시 뒤 다시 해주세요.';
+    if (/permission[_ ]denied/i.test(`${code} ${error.message}`)) return '비밀번호가 맞지 않습니다.';
+    return error.message || '편집을 시작하지 못했습니다.';
+}
+
+function openEditLockDialog() {
+    let dialog = document.getElementById('editLockDialog');
+    if (!dialog) {
+        dialog = document.createElement('dialog');
+        dialog.id = 'editLockDialog';
+        dialog.innerHTML = `
+            <form>
+                <div class="edit-lock-title">🔒 편집 시작</div>
+                <p>보기는 누구나 할 수 있고, 수정하려면 비밀번호가 필요합니다.</p>
+                <input type="password" id="editLockPassword" maxlength="100" autocomplete="current-password" aria-label="편집 비밀번호" placeholder="비밀번호" required>
+                <div class="edit-lock-error" role="alert"></div>
+                <div class="edit-lock-actions">
+                    <button type="button" class="btn btn-secondary">취소</button>
+                    <button type="submit" class="btn btn-primary">확인</button>
+                </div>
+            </form>`;
+        document.body.appendChild(dialog);
+        const input = dialog.querySelector('input');
+        const errorBox = dialog.querySelector('.edit-lock-error');
+        const submit = dialog.querySelector('[type=submit]');
+        dialog.querySelector('[type=button]').onclick = () => dialog.close();
+        dialog.addEventListener('close', () => { input.value = ''; errorBox.textContent = ''; });
+        dialog.querySelector('form').addEventListener('submit', async event => {
+            event.preventDefault();
+            submit.disabled = true;
+            submit.textContent = '확인 중…';
+            errorBox.textContent = '';
+            try {
+                await unlockEditing(input.value);
+                dialog.close();
+                showToast('편집을 시작합니다.');
+            } catch (error) {
+                errorBox.textContent = describeUnlockError(error);
+                input.select();
+            } finally {
+                submit.disabled = false;
+                submit.textContent = '확인';
+            }
+        });
+    }
+    if (!dialog.open) dialog.showModal();
+}
+
+// 같은 탭에서 새로고침한 경우 편집 상태를 이어 간다 (첫 데이터 로드가 끝난 뒤 init()에서 호출)
+async function resumeEditing() {
+    if (!firebaseInitialized || !firebase.auth || !firebase.auth().currentUser) return;
+    try {
+        if (await canWriteNow()) setEditor(true);
+    } catch (error) {
+        console.warn('편집 상태 확인 실패:', error);
+    }
+}
