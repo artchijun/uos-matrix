@@ -185,20 +185,119 @@ function convexHull(points) {
     return [...half(sorted), ...half(sorted.reverse())];
 }
 
-// 상자 모서리마다 원을 두르고 바깥을 감싼 뒤, 긴 변을 나누어 부드럽게 다듬는다
-function getBlob(members, pad) {
+const RING_POINTS = 108;
+
+// 닫힌 선을 같은 간격의 점으로 다시 나눈다. 늘 맨 위에서 시작해야 다음 장면의 점과 짝이 맞는다
+function resampleRing(ring) {
+    const top = ring.reduce((best, p, i) => (p.y < ring[best].y ? i : best), 0);
+    const pts = [...ring.slice(top), ...ring.slice(0, top), ring[top]];
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const total = at[at.length - 1] || 1;
+    let k = 1;
+    return Array.from({ length: RING_POINTS }, (_, i) => {
+        const want = total * i / RING_POINTS;
+        while (k < at.length - 1 && at[k] < want) k++;
+        const t = (want - at[k - 1]) / (at[k] - at[k - 1] || 1);
+        return { x: pts[k - 1].x + (pts[k].x - pts[k - 1].x) * t, y: pts[k - 1].y + (pts[k].y - pts[k - 1].y) * t };
+    });
+}
+
+// 점에서 가장 가까운 과목 상자까지의 거리와 그 방향
+function nearestBox(p, members) {
+    let best = { d: Infinity, x: 0, y: 0 };
+    for (const b of members) {
+        const qx = Math.max(b.x - b.w / 2, Math.min(b.x + b.w / 2, p.x)), qy = Math.max(b.y - b.h / 2, Math.min(b.y + b.h / 2, p.y));
+        const d = Math.hypot(p.x - qx, p.y - qy);
+        if (d < best.d) best = { d, x: (p.x - qx) / (d || 1), y: (p.y - qy) / (d || 1), inside: d === 0 && b };
+    }
+    return best;
+}
+
+// 테두리의 잔굴곡을 지우고 큰 흐름만 남긴다. 낮은 진동수만 통과시키는 거르개를 미리 만들어 둔다
+// 뒤로 갈수록 굴곡을 더 남긴다. 넓은 화면은 첫째부터, 영역이 좁고 긴 휴대폰은 둘째부터 쓴다
+const makeRingFilter = detail => Array.from({ length: RING_POINTS }, (_, d) => {
+    let sum = 1;
+    for (let k = 1; k <= 30; k++) sum += 2 * Math.exp(-((k / detail) ** 4)) * Math.cos(2 * Math.PI * k * d / RING_POINTS);
+    return sum / RING_POINTS;
+});
+const RING_FILTERS = [7, 15, 24].map(makeRingFilter);
+const softenRing = (ring, filter) => ring.map((_, i) => {
+    let x = 0, y = 0;
+    for (let j = 0; j < RING_POINTS; j++) {
+        const f = filter[Math.abs(i - j)];
+        x += ring[j].x * f; y += ring[j].y * f;
+    }
+    return { x, y };
+});
+
+// 과목 상자에 너무 가깝거나 상자를 가로지르는 점을 바깥으로 민다
+function clearOfBoxes(p, members, least, out) {
+    for (let i = 0; i < 4; i++) {
+        const near = nearestBox(p, members);
+        if (near.d >= least) return;
+        if (near.inside) { p.x += out.x * 8; p.y += out.y * 8; }
+        else { p.x += near.x * (least - near.d); p.y += near.y * (least - near.d); }
+    }
+}
+
+// 건너편 과목 쪽으로 넘어가지 않게 한다. 건너편 상자는 reach보다 늘 멀리 있다
+function keepRegionSide(p, key, { lines, edge, pad }) {
+    const reach = pad - edge;
+    if (key === 'value1') p.x = Math.min(p.x, lines.right + reach);
+    if (key === 'value2') p.x = Math.max(p.x, lines.left - reach);
+    if (key === 'value3') p.y = Math.max(p.y, lines.top - reach);
+    else p.y = Math.min(p.y, lines.bottom + reach);
+}
+
+const outwardAt = (ring, i) => { // 위에서 시작해 시계 방향으로 도는 선의 바깥쪽
+    const a = ring[(i + RING_POINTS - 1) % RING_POINTS], b = ring[(i + 1) % RING_POINTS], n = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: (b.y - a.y) / n, y: -(b.x - a.x) / n };
+};
+
+// 소속 과목을 볼록하게 감싼 뒤 빈 곳은 안쪽으로 당기고, 큰 곡선만 남겨 물방울처럼 만든다
+function getBlob(members, key, zone) {
+    const { pad } = zone;
     const points = members.flatMap(b => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([sx, sy]) =>
         Array.from({ length: 12 }, (_, i) => ({ x: b.x + sx * b.w / 2 + pad * Math.cos(i * Math.PI / 6), y: b.y + sy * b.h / 2 + pad * Math.sin(i * Math.PI / 6) }))));
-    const hull = convexHull(points);
-    let ring = hull.flatMap((p, i) => {
-        const q = hull[(i + 1) % hull.length], n = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.y - p.y) / (pad * 1.1)));
-        return Array.from({ length: n }, (_, k) => ({ x: p.x + (q.x - p.x) * k / n, y: p.y + (q.y - p.y) * k / n }));
+    const hull = resampleRing(convexHull(points));
+    const drawn = hull.map(p => {
+        const near = nearestBox(p, members), pull = Math.max(0, near.d - pad) * 0.42;
+        return { x: p.x - near.x * pull, y: p.y - near.y * pull };
     });
-    for (let pass = 0; pass < 3; pass++) ring = ring.map((p, i) => {
-        const a = ring[(i + ring.length - 1) % ring.length], b = ring[(i + 1) % ring.length];
-        return { x: p.x * 0.6 + (a.x + b.x) * 0.2, y: p.y * 0.6 + (a.y + b.y) * 0.2 };
+    const holdsAll = ring => members.every(b => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => isInsideRing({ x: b.x + sx * b.w / 2, y: b.y + sy * b.h / 2 }, ring)));
+    for (const filter of RING_FILTERS.slice(pad < 30 ? 1 : 0)) {
+        let ring = softenRing(drawn, filter);
+        // 걸리는 과목이 있으면 그 둘레를 넉넉히 부풀린 뒤 다시 부드럽게 한다
+        for (let round = 0; round < 9; round++) {
+            ring = softenRing(ring.map((p, i) => {
+                const q = { ...p };
+                clearOfBoxes(q, members, pad * 0.62, outwardAt(ring, i));
+                keepRegionSide(q, key, zone);
+                return { x: p.x + (q.x - p.x) * 1.5, y: p.y + (q.y - p.y) * 1.5 };
+            }), filter);
+        }
+        ring.forEach(p => keepRegionSide(p, key, zone));
+        if (holdsAll(ring)) return ring;
+    }
+    return hull; // 그래도 삐져나오는 과목이 있으면 볼록하게 감싼 선을 그대로 쓴다
+}
+
+// 테두리의 점마다 용수철을 달아 과목보다 조금 늦게 출렁이며 따라오게 한다
+function flexRing(old, goal, members, key, zone) {
+    if (!old) return { ring: goal.map(p => ({ ...p, vx: 0, vy: 0 })), speed: 0 };
+    let speed = 0;
+    const ring = goal.map((to, i) => {
+        const p = old[i], vx = (p.vx + (to.x - p.x) * 0.14) * 0.82, vy = (p.vy + (to.y - p.y) * 0.14) * 0.82;
+        return { x: p.x + vx, y: p.y + vy, vx, vy };
     });
-    return ring;
+    ring.forEach((p, i) => {
+        // 늦게 따라오더라도 과목을 테두리 밖에 두고 가지는 않는다
+        clearOfBoxes(p, members, Math.min(zone.pad * 0.25, nearestBox(goal[i], members).d), outwardAt(goal, i));
+        keepRegionSide(p, key, zone);
+        speed = Math.max(speed, Math.hypot(p.x - old[i].x, p.y - old[i].y));
+    });
+    return { ring, speed };
 }
 
 function blobPath(ring) {
@@ -251,7 +350,7 @@ function mountValueGraph(box, items) {
     const touch = isTouchLayout(), svg = root.querySelector('svg');
     const bubbles = makeBubbles(items, touch);
     const { zone, spots, gap } = placeBubbles(bubbles, touch);
-    const g = bubbleGraph = { root, svg, bubbles, zone, spots, gap, touch, links: getBubbleLinks(bubbles), rings: {}, drag: null, frame: 0, map: new Map(bubbles.map(b => [b.id, b])) };
+    const g = bubbleGraph = { root, svg, bubbles, zone, spots, gap, touch, links: getBubbleLinks(bubbles), rings: before?.touch === touch ? { ...before.rings } : {}, drag: null, frame: 0, map: new Map(bubbles.map(b => [b.id, b])) };
 
     // 끌어 둔 자리는 소속이 그대로일 때만 되살린다
     bubbles.forEach(b => {
@@ -289,7 +388,7 @@ function mountValueGraph(box, items) {
     g.arrow = arrow;
 
     fitBubbles(g, { keep: bubbleMemory.view });
-    paintBubbles(g);
+    paintBubbles(g, true);
     bindBubbles(g);
     wakeBubbles(g);
 }
@@ -371,16 +470,17 @@ function wakeBubbles(g) {
     const tick = () => {
         g.frame = 0;
         if (bubbleGraph !== g || !g.root.isConnected) return;
-        const speed = stepBubbles(g);
+        const speed = Math.max(stepBubbles(g), g.flex || 0);
         const rest = speed < 0.05 && !g.drag?.moved;
         if (rest) g.bubbles.forEach(b => { b.x = b.home.x; b.y = b.home.y; b.vx = b.vy = 0; });
-        paintBubbles(g);
+        paintBubbles(g, !rest);
         if (!rest) g.frame = requestAnimationFrame(tick);
     };
     g.frame = requestAnimationFrame(tick);
 }
 
-function paintBubbles(g) {
+function paintBubbles(g, moving) {
+    g.flex = 0;
     g.bubbles.forEach((b, i) => g.nodeEls[i].setAttribute('transform', `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`));
     g.links.forEach((l, i) => {
         const d = linkPath(l);
@@ -391,11 +491,14 @@ function paintBubbles(g) {
         const members = membersOf(g, k), title = g.svg.querySelector(`[data-region-title="${k}"]`);
         title.style.display = members.length ? '' : 'none';
         if (!members.length) { g.rings[k] = null; return; }
-        const ring = g.rings[k] = getBlob(members, g.zone.pad);
+        const goal = getBlob(members, k, g.zone);
+        const { ring, speed } = flexRing(moving && g.rings[k], goal, members, k, g.zone);
+        g.rings[k] = ring;
+        g.flex = Math.max(g.flex, speed);
         g.svg.querySelector(`[data-region="${k}"]`).setAttribute('d', blobPath(ring));
         // 이름은 영역 바깥 모서리에: 환경 왼쪽 위, 기술 오른쪽 위, 창의 아래
         const ys = ring.map(p => p.y), xs = ring.map(p => p.x), end = k === 'value3' ? Math.max(...ys) : Math.min(...ys);
-        const near = ring.filter(p => Math.abs(p.y - end) < 2), mid = near.reduce((n, p) => n + p.x, 0) / near.length;
+        const near = ring.filter(p => Math.abs(p.y - end) < 6), mid = near.reduce((n, p) => n + p.x, 0) / near.length;
         const left = Math.min(...xs), right = Math.max(...xs), touch = g.touch;
         title.setAttribute('text-anchor', k === 'value1' ? 'start' : k === 'value2' ? 'end' : 'middle');
         title.setAttribute('x', k === 'value1' ? left + 4 : k === 'value2' ? right - 4 : mid);

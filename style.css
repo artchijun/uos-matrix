@@ -6399,7 +6399,7 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
 .bubble-graph { position: relative; overflow: hidden; border-radius: 12px; background: #fff; }
 .bubble-graph svg { display: block; width: 100%; user-select: none; -webkit-user-select: none; }
 .bubble-graph svg.dragging, .bubble-graph svg.dragging * { cursor: grabbing !important; }
-.bubble-regions path { fill-opacity: .085; stroke-width: 2; stroke-opacity: .6; transition: fill-opacity .15s; }
+.bubble-regions path { fill-opacity: .085; stroke-width: 2; stroke-opacity: .5; stroke-linejoin: round; transition: fill-opacity .2s, stroke-width .2s, stroke-opacity .2s; }
 .bubble-regions path.hover { fill-opacity: .13; stroke-width: 3; stroke-opacity: .85; }
 .bubble-regions path.selected { fill-opacity: .18; stroke-width: 4; stroke-opacity: 1; }
 .bubble-links path { fill: none; stroke-width: 1.4; stroke-opacity: .75; pointer-events: none; }
