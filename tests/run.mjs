@@ -305,8 +305,9 @@ test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => 
     await page.evaluate(() => { valueView.mode = 'map'; showTab('commonValues'); });
     await assignRandomly(page, 3, 0.35);
     await page.evaluate(() => { graphState.node = getValueCourses().find(c => c.values.length).course.id; drawValueView(); document.querySelector('.value-view-bar').scrollIntoView(); });
-    await page.waitForTimeout(300);
-    yes(await page.evaluate(() => document.querySelector('.value-course').getBoundingClientRect().bottom <= innerHeight + 1), '설명이 화면 밖');
+    const place = () => page.evaluate(() => { const r = document.querySelector('.value-course').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), scroll: Math.round(scrollY), stage: !!document.querySelector('.value-table-side > .map-stage') }; });
+    for (let i = 0; i < 25 && (await place()).bottom > 845; i++) await page.waitForTimeout(200); // 휴대폰 배치는 조금 늦게 끝난다
+    yes((await place()).bottom <= 845, `설명이 화면 밖 ${JSON.stringify(await place())}`);
 });
 
 /* ---------- 실행 ---------- */
