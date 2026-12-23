@@ -205,12 +205,108 @@ for (const [name, options] of [['컴퓨터', {}], ['휴대폰', PHONE]]) {
 
 test('휴대폰에서 화면이 옆으로 넘치지 않는다', async () => {
     const page = await openApp(PHONE);
-    for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
+    for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis', 'drafts']) {
         await page.evaluate(t => showTab(t), tab);
         await page.waitForTimeout(400);
         yes(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab);
     }
     same(page.failed, [], '오류');
+});
+
+const DESKTOP = { viewport: { width: 1920, height: 950 } };
+test('컴퓨터에서 다섯 탭이 스크롤 없이 한 화면에 들어간다', async () => {
+    const page = await openApp(DESKTOP);
+    for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis', 'drafts']) {
+        await page.evaluate(t => showTab(t), tab);
+        await page.waitForTimeout(700);
+        const over = await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth]);
+        yes(over.every(v => v <= 0), `${tab} 넘침 ${over}`);
+    }
+    await page.evaluate(() => showTab('curriculum'));
+    await page.click('#fitToggle');
+    yes(await page.evaluate(() => !document.body.classList.contains('fit') && document.documentElement.scrollHeight > innerHeight), '끄기');
+    same(page.failed, [], '오류');
+});
+
+test('한 화면 맞춤에서도 교과목 단추가 가려지지 않는다', async () => {
+    for (const width of [1100, 1366, 1440, 1920]) {
+        const page = await openApp({ viewport: { width, height: 900 } });
+        await unlock(page);
+        await page.evaluate(() => showTab('courses'));
+        await page.waitForTimeout(500);
+        const hidden = await page.evaluate(() => [...document.querySelectorAll('#coursesTable [onclick^="deleteCourse("]')].filter(b => {
+            const r = b.getBoundingClientRect();
+            const top = document.elementFromPoint(r.right - 3, r.top + r.height / 2);
+            return r.bottom < innerHeight && !b.contains(top) && top?.closest('#coursesTable, .fit-head, body > .container'); // 잠깐 뜨는 알림은 뺀다
+        }).length);
+        same(hidden, 0, `${width} 가려진 단추`);
+        await page.context().close();
+    }
+});
+
+test('편집을 시작하면 공통가치 표에서 바로 과목을 끌 수 있다', async () => {
+    const page = await openApp(DESKTOP);
+    await page.evaluate(() => showTab('commonValues'));
+    await page.waitForTimeout(500);
+    const block = page.locator('#commonValuesTable td:not([id*="-value"]) .course-block').first();
+    const box = await block.boundingBox();
+    await page.mouse.move(box.x + 10, box.y + 5); await page.mouse.down(); await page.mouse.move(box.x + 90, box.y + 40, { steps: 5 }); await page.mouse.up();
+    yes(await page.evaluate(() => document.body.innerText.includes("'편집 시작'을 먼저")), '잠긴 채 끌 때 안내가 없다');
+    await unlock(page);
+    await block.dragTo(page.locator('#commonValuesTable td[id*="-value1"]').first());
+    await page.waitForTimeout(400);
+    same(await page.evaluate(() => getValueCourses().filter(c => c.values.includes('value1')).length), 1, '배정');
+});
+
+test('색상 범례를 가리키면 그 분야의 과목만 또렷하다', async () => {
+    const page = await openApp(DESKTOP);
+    for (const tab of ['curriculum', 'commonValues']) {
+        await page.evaluate(t => showTab(t), tab);
+        await page.waitForTimeout(600);
+        const clear = () => page.evaluate(t => [...document.querySelectorAll(`#${t} .course-block`)].filter(b => Number(getComputedStyle(b).opacity) > 0.5).map(b => b.dataset.field), tab);
+        const all = (await clear()).length;
+        await page.hover(`#${tab} .color-legend-item[data-key="역사"]`);
+        await page.waitForTimeout(400);
+        const shown = await clear();
+        yes(shown.length > 2 && shown.length < all && shown.every(f => f === '역사'), `${tab} ${shown}`);
+        await page.mouse.move(5, 5);
+        await page.waitForTimeout(400);
+        same((await clear()).length, all, `${tab} 벗어나면 되돌아온다`);
+        await page.click(`#${tab} .color-legend-item[data-key="도시"]`);
+        await page.mouse.move(5, 5);
+        await page.evaluate(t => (t === 'curriculum' ? renderCurriculumTable() : renderCommonValuesTable()), tab);
+        await page.waitForTimeout(400);
+        yes((await clear()).every(f => f === '도시'), `${tab} 고정`);
+        await page.click(`#${tab} .color-legend-item[data-key="도시"]`);
+        await page.mouse.move(5, 5);
+        await page.waitForTimeout(400);
+        same((await clear()).length, all, `${tab} 고정 풀기`);
+    }
+});
+
+test('새 보기 세 가지가 모든 과목을 보여 준다', async () => {
+    const page = await openApp(DESKTOP);
+    await page.evaluate(() => showTab('drafts'));
+    const shown = () => page.evaluate(() => new Set([...document.querySelectorAll('.draft-main [data-draft]')].map(e => e.dataset.draft)).size);
+    const total = await page.evaluate(() => courses.length);
+    for (const view of ['tower', 'index', 'weave']) {
+        await page.click(`[data-draft-view="${view}"]`);
+        same(await shown(), view === 'weave' ? await page.evaluate(() => courses.filter(c => draftMarks(c).length).length) : total, view);
+        yes(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth), `${view} 넘침`);
+    }
+    await page.click('[data-draft-view="index"]');
+    await page.fill('#draftQuery', '3학년 필수');
+    same(await page.locator('.draft-item.hit').count(), await page.evaluate(() => courses.filter(c => /^3/.test(c.yearSemester) && c.isRequired === '필수').length), '찾기');
+    same(page.failed, [], '오류');
+});
+
+test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => {
+    const page = await openApp(PHONE);
+    await page.evaluate(() => { valueView.mode = 'map'; showTab('commonValues'); });
+    await assignRandomly(page, 3, 0.35);
+    await page.evaluate(() => { graphState.node = getValueCourses().find(c => c.values.length).course.id; drawValueView(); document.querySelector('.value-view-bar').scrollIntoView(); });
+    await page.waitForTimeout(300);
+    yes(await page.evaluate(() => document.querySelector('.value-course').getBoundingClientRect().bottom <= innerHeight + 1), '설명이 화면 밖');
 });
 
 /* ---------- 실행 ---------- */

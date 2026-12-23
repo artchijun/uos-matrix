@@ -959,6 +959,8 @@ function createExtracurricularBlock(text) {
     const block = document.createElement('div');
     block.className = 'course-block course-block-type-extracurricular';
     block.dataset.extracurricularText = text;
+    block.dataset.field = '비교과';
+    block.dataset.category = '기타';
     
     // 블록 내용 설정 - 이름만 표시
     let blockContent = `<div class="course-block-title">${text}</div>`;

@@ -461,7 +461,7 @@ function mountValueGraph(box, items) {
         <g class="bubble-hits">${touch ? '' : g.links.map((l, i) => `<path data-hit="${i}"/>`).join('')}</g>
         <g class="bubble-nodes">${bubbles.map(b => {
             const c = getItemColor(b.item);
-            return `<g class="bubble" role="button" tabindex="0" data-course="${escapeHtml(b.id)}" data-focus="m|${escapeHtml(b.id)}" aria-pressed="${graphState.node === b.id}" aria-label="${escapeHtml(`${b.item.course.courseName}, ${b.item.values.map(valueName).join(', ')}`)}" style="--line:${c.line}">
+            return `<g class="bubble" role="button" tabindex="0" data-course="${escapeHtml(b.id)}" data-field="${escapeHtml(b.item.course.subjectType || b.item.field || '')}" data-category="${escapeHtml(b.item.course.category || '')}" data-focus="m|${escapeHtml(b.id)}" aria-pressed="${graphState.node === b.id}" aria-label="${escapeHtml(`${b.item.course.courseName}, ${b.item.values.map(valueName).join(', ')}`)}" style="--line:${c.line}">
                 <rect x="${-b.w / 2}" y="${-b.h / 2}" width="${b.w}" height="${b.h}" rx="${touch ? 8 : 11}" fill="${c.fill}" stroke="${c.line}" stroke-width="${b.border * (touch ? 0.6 : 1)}"/>
                 ${b.lines.map((t, i) => `<text y="${(i - (b.lines.length - 1) / 2) * b.size * 1.2 + b.size * 0.36}" font-size="${b.size}">${escapeHtml(t)}</text>`).join('')}</g>`;
         }).join('')}</g>
@@ -518,7 +518,7 @@ function fitBubbles(g, { keep, sameHeight } = {}) {
     const b = Math.max(...bubbles.map(n => n.home.y + n.h / 2)) + m + (touch ? title + 8 : title);
     const width = root.clientWidth || 1000;
     const full = document.fullscreenElement ? innerHeight - 160 : touch ? 3200 : Math.max(460, Math.min(800, innerHeight - 90));
-    const height = sameHeight ? svg.clientHeight : Math.round(Math.max(touch ? 260 : 420, Math.min(full, (b - t) * Math.min(touch ? 1.15 : 1.1, width / (r - l)))));
+    const height = sameHeight ? svg.clientHeight : isFitActive() ? getGraphRoom(root) : Math.round(Math.max(touch ? 260 : 420, Math.min(full, (b - t) * Math.min(touch ? 1.15 : 1.1, width / (r - l)))));
     svg.setAttribute('height', height);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     g.min = Math.min(touch ? 1.15 : 1.1, width / (r - l), height / (b - t));
@@ -612,6 +612,13 @@ function paintBubbles(g, moving) {
         title.setAttribute('x', k === 'value1' ? left + 4 : k === 'value2' ? right - 4 : mid);
         title.setAttribute('y', k === 'value3' ? end + (touch ? 19 : 32) : end - (touch ? 8 : 14));
     });
+    // 과목이 적어 두 영역이 가까우면 위쪽 이름 둘이 겹치므로 벌린다
+    if (g.rings.value1 && g.rings.value2) {
+        const [a, b] = ['value1', 'value2'].map(k => g.svg.querySelector(`[data-region-title="${k}"]`)), size = g.touch ? 14 : 24;
+        const x = [a, b].map(t => Number(t.getAttribute('x'))), y = [a, b].map(t => Number(t.getAttribute('y')));
+        const over = x[0] + (measureBubbleText(a.textContent, size) + measureBubbleText(b.textContent, size)) * 1.04 + size - x[1];
+        if (over > 0 && Math.abs(y[0] - y[1]) < size * 1.3) { a.setAttribute('x', x[0] - over / 2); b.setAttribute('x', x[1] + over / 2); }
+    }
 }
 
 /* ---------- 조작 ---------- */

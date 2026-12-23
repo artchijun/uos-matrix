@@ -285,7 +285,9 @@ function shapesToCanvas({ shapes, size, page }) {
     return canvas;
 }
 
-function drawExport(source, options) {
+const drawExport = (source, options) => withoutFit(() => drawExportSheet(source, options)); // 한 화면 맞춤은 종이에 옮기지 않는다
+
+function drawExportSheet(source, options) {
     const stage = buildExportStage(source, options);
     try {
         return { shapes: readShapes(stage.root), size: stage.size, page: stage.page };

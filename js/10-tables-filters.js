@@ -760,6 +760,9 @@ function updateColorLegendCurriculum() {
     Object.entries(colors).forEach(([key, color]) => {
         const legendItem = document.createElement('div');
         legendItem.className = 'color-legend-item';
+        legendItem.dataset.key = key;
+        legendItem.tabIndex = 0;
+        legendItem.setAttribute('role', 'button');
         
         const colorBox = document.createElement('div');
         colorBox.className = 'color-legend-box';
@@ -773,6 +776,7 @@ function updateColorLegendCurriculum() {
         legendItem.appendChild(label);
         legendContainer.appendChild(legendItem);
     });
+    applyLegendFocus();
 }
 
 function updateColorLegendCommonValues() {
@@ -788,6 +792,9 @@ function updateColorLegendCommonValues() {
     Object.entries(colors).forEach(([key, color]) => {
         const legendItem = document.createElement('div');
         legendItem.className = 'color-legend-item';
+        legendItem.dataset.key = key;
+        legendItem.tabIndex = 0;
+        legendItem.setAttribute('role', 'button');
         
         const colorBox = document.createElement('div');
         colorBox.className = 'color-legend-box';
@@ -801,6 +808,7 @@ function updateColorLegendCommonValues() {
         legendItem.appendChild(label);
         legendContainer.appendChild(legendItem);
     });
+    applyLegendFocus();
 }
 
 // 중복 함수 제거 - 위에 이미 정의됨

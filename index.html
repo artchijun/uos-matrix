@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>UOSARCH 교과목 관리 시스템</title>
-    <link rel="stylesheet" href="style.css?v=2.11.0">
+    <link rel="stylesheet" href="style.css?v=2.13.0">
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -149,6 +149,8 @@
             <button class="tab active" onclick="showTab('curriculum', event)">이수모형</button>
             <button class="tab" onclick="showTab('commonValues', event)">공통가치대응</button>
             <button class="tab" onclick="showTab('analysis', event)">분석 및 통계</button>
+            <button class="tab" onclick="showTab('drafts', event)">새 보기 <small>임시</small></button>
+            <button type="button" id="fitToggle" class="fit-toggle" aria-pressed="true" onclick="toggleFitPage()" title="탭의 전체 내용을 스크롤 없이 한 화면에 맞춥니다">한 화면 맞춤</button>
         </div>
         
 
@@ -636,11 +638,17 @@
                 </div>
             </div>
         </div>
+        <!-- 새 보기 시안 (임시 탭, js/22-draft-views.js) -->
+        <div id="drafts" class="content">
+            <div class="draft-bar"><div class="value-view-bar draft-switch" role="group" aria-label="새 보기"></div><div id="colorLegendDrafts" class="color-legend"></div></div>
+            <div class="draft-body"><div class="draft-main"></div><aside class="draft-detail" aria-label="고른 과목"></aside></div>
+        </div>
         <div id="analysis" class="content">
             <div class="report-bar">
                 <button class="btn btn-secondary" onclick="openPlanReport()">보고서 (PDF·이미지)</button>
                 <button class="btn btn-secondary" onclick="exportPlanExcel()">엑셀로 받기</button>
             </div>
+            <div class="fit-box analysis-fit">
             <div class="stats">
                 <div class="stat-card">
                     <div class="stat-number" id="totalCredits">0</div>
@@ -730,6 +738,7 @@
                     </div>
                 </div>
             </div>
+        </div>
         </div>
         <div id="curriculum" class="content active">
             
@@ -879,6 +888,7 @@
                 <!-- 네트워크 그래프 영역 추가 -->
                 <div id="commonValuesNetworkGraph" style="display:none;"></div>
                 <!-- 표 제목+버전 수평 정렬 -->
+                <div class="value-table-side">
                 <div class="matrix-header-bar" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; gap: 10px;">
                     <h3 id="commonValuesTitle" style="margin-left: 8px; padding: 0; background: #fff; margin: 8; border-bottom: 0px solid #222; color: #222; min-height: 32px; display: inline-block;" contenteditable="false">공통가치 대응 매트릭스</h3>
                     <div style="display: flex; align-items: center; gap: 0px;">
@@ -1031,6 +1041,7 @@
                 </div>
                 
                 <div id="commonValuesUnassignedBlocks" style="margin-top: 24px;"></div>
+            </div>
             </div>
         </div>
     </div>
@@ -1200,27 +1211,30 @@
         </div>
     </div>
     <!-- 이미지 내보내기 모듈 -->
-    <script src="image-export.js?v=2.11.0"></script>
-    <script src="edit-lock.js?v=2.11.0"></script>
-    <script src="js/01-base.js?v=2.11.0"></script>
-    <script src="js/02-startup.js?v=2.11.0"></script>
-    <script src="js/03-courses-matrix.js?v=2.11.0"></script>
-    <script src="js/04-titles-stats.js?v=2.11.0"></script>
-    <script src="js/05-curriculum.js?v=2.11.0"></script>
-    <script src="js/06-versions.js?v=2.11.0"></script>
-    <script src="js/07-curriculum-arrows.js?v=2.11.0"></script>
-    <script src="js/08-version-manager.js?v=2.11.0"></script>
-    <script src="js/09-common-values.js?v=2.11.0"></script>
-    <script src="js/10-tables-filters.js?v=2.11.0"></script>
-    <script src="js/11-mobile.js?v=2.11.0"></script>
-    <script src="js/12-value-graph.js?v=2.11.0"></script>
-    <script src="js/13-undo.js?v=2.11.0"></script>
-    <script src="js/14-compare.js?v=2.11.0"></script>
-    <script src="js/15-criteria-coverage.js?v=2.11.0"></script>
-    <script src="js/16-value-views.js?v=2.11.0"></script>
-    <script src="js/17-backup.js?v=2.11.0"></script>
-    <script src="js/18-plan-check.js?v=2.11.0"></script>
-    <script src="js/19-report.js?v=2.11.0"></script>
+    <script src="image-export.js?v=2.13.0"></script>
+    <script src="edit-lock.js?v=2.13.0"></script>
+    <script src="js/01-base.js?v=2.13.0"></script>
+    <script src="js/02-startup.js?v=2.13.0"></script>
+    <script src="js/03-courses-matrix.js?v=2.13.0"></script>
+    <script src="js/04-titles-stats.js?v=2.13.0"></script>
+    <script src="js/05-curriculum.js?v=2.13.0"></script>
+    <script src="js/06-versions.js?v=2.13.0"></script>
+    <script src="js/07-curriculum-arrows.js?v=2.13.0"></script>
+    <script src="js/08-version-manager.js?v=2.13.0"></script>
+    <script src="js/09-common-values.js?v=2.13.0"></script>
+    <script src="js/10-tables-filters.js?v=2.13.0"></script>
+    <script src="js/11-mobile.js?v=2.13.0"></script>
+    <script src="js/12-value-graph.js?v=2.13.0"></script>
+    <script src="js/13-undo.js?v=2.13.0"></script>
+    <script src="js/14-compare.js?v=2.13.0"></script>
+    <script src="js/15-criteria-coverage.js?v=2.13.0"></script>
+    <script src="js/16-value-views.js?v=2.13.0"></script>
+    <script src="js/17-backup.js?v=2.13.0"></script>
+    <script src="js/18-plan-check.js?v=2.13.0"></script>
+    <script src="js/19-report.js?v=2.13.0"></script>
+    <script src="js/20-fit-page.js?v=2.13.0"></script>
+    <script src="js/21-legend-focus.js?v=2.13.0"></script>
+    <script src="js/22-draft-views.js?v=2.13.0"></script>
     <!-- 변경이력 floating 버튼 삭제 -->
     <div id="changeHistoryPanel" style="display:none;position:fixed;top:120px;right:40px;width:360px;min-width:360px;max-width:360px;min-height:120px;height:380px;max-height:80vh;z-index:1002;background:linear-gradient(120deg,#f8fafc 80%,#e3f0ff 100%);box-shadow:0 4px 24px rgba(0,0,0,0.18);border-radius:14px;overflow:hidden;">
         <div id="changeHistoryPanelHeader" style="cursor:move;padding:8px 14px 8px 14px;background:#1976d2;color:#fff;font-weight:bold;border-radius:14px 14px 0 0;user-select:none;display:flex;align-items:center;justify-content:space-between;">

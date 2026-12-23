@@ -411,6 +411,8 @@ function createCourseBlock(course, isDeleted = false, isGhost = false) {
     block.className = 'course-block';
     block.dataset.courseName = course.courseName;
     block.dataset.courseId = course.id;
+    block.dataset.field = course.subjectType || '';
+    block.dataset.category = course.category || '';
     
     // 현재 활성화된 탭 확인 (함수 상단에서 선언)
     const commonValuesTab = document.getElementById('commonValues');

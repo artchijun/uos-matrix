@@ -159,6 +159,8 @@ function drawMoveArrows(movedCoursesForGhost) {
     if (getComputedStyle(scrollHost).position === 'static') scrollHost.style.position = 'relative';
     if (canvasContainer.parentElement !== scrollHost) scrollHost.appendChild(canvasContainer);
     if (hoverCanvas.parentElement !== scrollHost) scrollHost.appendChild(hoverCanvas);
+    // 앞서 그린 그림판이 상자를 떠받치고 있으면 표가 작아져도 줄지 않으므로 먼저 접는다
+    canvasContainer.height = hoverCanvas.height = 0;
     // 비트맵 크기는 화면(rect)이 아니라 '콘텐츠 레이아웃' 크기로 (변환·스크롤과 무관)
     const layoutW = Math.max(scrollHost.scrollWidth, tblEl ? tblEl.offsetWidth : 0);
     const layoutH = Math.max(scrollHost.scrollHeight, tblEl ? tblEl.offsetHeight : 0);

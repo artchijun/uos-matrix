@@ -50,7 +50,6 @@
             if (k.classList.contains('map-ctrls')) return;
             if (k.classList.contains('map-stage')) return;
             if (k.classList.contains('matrix-header-bar')) return;
-            if (k.id === 'commonValuesNetworkGraph') return;
             stage.appendChild(k);
         });
         vp.appendChild(stage);
@@ -223,9 +222,6 @@
         vp.style.cursor = 'grab';
         vp.style.userSelect = 'none';
         vp.style.webkitUserSelect = 'none';
-        // 그래프는 표와 함께 줄어들지 않게 표 위에 따로 둔다
-        var graph = vp.querySelector(':scope > #commonValuesNetworkGraph');
-        if (graph) vp.parentNode.insertBefore(graph, vp);
         ensureStage(vp);
         ensureControls(vp);
         var w = contentW(vp);
@@ -237,8 +233,6 @@
         ['height', 'maxHeight', 'position', 'touchAction', 'cursor', 'userSelect', 'webkitUserSelect'].forEach(function (p) { vp.style[p] = ''; });
         var st = getStage(vp); if (st) unfreeze(st);
         unwrapStage(vp);
-        var graph = vp.previousElementSibling;
-        if (graph && graph.id === 'commonValuesNetworkGraph') vp.insertBefore(graph, vp.firstChild);
         var c = vp.querySelector(':scope > .map-ctrls'); if (c) c.remove();
         var s = state.get(vp); if (s) s.lastW = -1;
     }

@@ -25,7 +25,7 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/19-report.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/22-draft-views.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -38,6 +38,9 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Automatic backup** (`js/17-backup.js`): any code that overwrites or removes `versions/<name>` must spread `...await getBackupChanges(name, reason)` into the same `updateFirebase()` call, so the backup and the write succeed or fail together. Stored under `settings/backups` and `settings/backupIndex` (world-readable, like everything in `settings`), newest 20 per version.
 - **Plan checks** (`js/18-plan-check.js`): rules live in `getPlanChecks()`; add one `add()` line per rule. `fix` is for likely mistakes, `look` for things to review.
 - **Archived versions**: `metadata.archived` hides a version from ◀▶ and the main list; the data stays.
+- **Fit to screen** (`js/20-fit-page.js`, `body.fit` rules in `style.css`): on desktop each tab is laid out to fit one screen, using the largest font that fits (8–14px). It re-fits on DOM, tab, edit-lock and resize changes; never let it react to its own class changes. Exports must run inside `withoutFit()`.
+- **Legend focus** (`js/21-legend-focus.js`): hovering or clicking a color-legend item dims every other course through one generated CSS rule that matches `data-field` / `data-category` on `.course-block` and `.bubble`. New kinds of course blocks need those attributes.
+- **Draft views** (`js/22-draft-views.js`, `#drafts`): a temporary, read-only tab with three alternative views of the live data. Editing goes through the existing course dialog. The header of the file says how to remove it.
 - **Mobile** (`js/11-mobile.js`): view only. Wide tables sit in a pan/zoom stage with headings that follow; courses, coverage and comparison become card lists in CSS.
 
 Key global state variables:
