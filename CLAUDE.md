@@ -19,10 +19,13 @@ npx http-server -p 8000
 # Or open index.html directly in a browser
 ```
 
+### Tests
+`cd tests && npm install && npm test` drives the real page against the Firebase emulator (never the live DB). Run it before pushing to `main`, and add a test when fixing a bug. `CHROME_PATH` selects an installed Chrome.
+
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/16-value-views.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/19-report.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -32,6 +35,8 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 
 - **Matrix keys**: `matrixData` and `initialMatrixData` are keyed by course `id`, never by name (two courses may share a name). Old versions in the database are keyed by name; `keyMatrixById()` converts them on load, and they are stored by id the next time they are saved.
 - **Undo** (`js/13-undo.js`): snapshot based. After each click/drop/input it compares `takeDataSnapshot()`; anything that function covers is undoable without extra code. New editable state must be added to `takeDataSnapshot()`, `captureEditState()` and `restoreEditState()`.
+- **Automatic backup** (`js/17-backup.js`): any code that overwrites or removes `versions/<name>` must spread `...await getBackupChanges(name, reason)` into the same `updateFirebase()` call, so the backup and the write succeed or fail together. Stored under `settings/backups` and `settings/backupIndex` (world-readable, like everything in `settings`), newest 20 per version.
+- **Plan checks** (`js/18-plan-check.js`): rules live in `getPlanChecks()`; add one `add()` line per rule. `fix` is for likely mistakes, `look` for things to review.
 - **Archived versions**: `metadata.archived` hides a version from ◀▶ and the main list; the data stays.
 - **Mobile** (`js/11-mobile.js`): view only. Wide tables sit in a pan/zoom stage with headings that follow; courses, coverage and comparison become card lists in CSS.
 
@@ -102,7 +107,7 @@ Each tab has independent edit mode controls:
 ### Export System (`image-export.js`)
 - The visible table is cloned off screen, fitted to fill one landscape A3 page (always landscape), then measured: every painted box, line and text run becomes an entry in one display list.
 - Preview and PDF (browser print dialog) use that list as SVG, so text and lines stay vector and searchable. The PNG draws the same list on a canvas. Do not render the outputs separately: they would drift apart.
-- No export library is loaded.
+- Reports (`js/19-report.js`) build a sheet off screen and pass it to the same dialog. SheetJS is loaded from the CDN only when an Excel file is requested.
 
 ### Firebase Integration Points
 - Connection monitoring via `.info/connected` ref

@@ -249,8 +249,8 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
             const loaded = versions[versionName]?.metadata?.timestamp;
             const changedByOther = !!serverMeta && serverMeta.timestamp !== loaded;
             const warning = changedByOther
-                ? `'${versionName}' 버전은 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 그 내용이 사라집니다. 덮어쓰시겠습니까?`
-                : `'${versionName}' 버전이 이미 존재합니다. 덮어쓰시겠습니까?`;
+                ? `'${versionName}' 버전은 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 그 내용은 이 버전의 '기록'으로 옮겨집니다. 덮어쓰시겠습니까?`
+                : `'${versionName}' 버전이 이미 있습니다. 덮어쓰시겠습니까?\n(전 내용은 '기록'에 남습니다)`;
             if ((changedByOther || confirmOverwrite) && !confirm(warning)) return false;
         }
     } catch (error) {
@@ -404,7 +404,8 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
             metadata: {
         description: versionDescription,
         saveDate: new Date().toISOString(),
-                timestamp: Date.now()
+                timestamp: Date.now(),
+                savedBy: getEditorName() || null
             }
         };
         
@@ -412,6 +413,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         const savedVersion = JSON.parse(JSON.stringify(versionData));
         try {
             await updateFirebase({
+                ...await getBackupChanges(versionName, 'overwrite'),
                 [`versions/${versionName}`]: savedVersion,
                 versionList: serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName],
                 currentVersion: versionName
@@ -444,7 +446,8 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
     // 버전 저장 후 초기 매트릭스 데이터를 현재 상태로 업데이트 (파란점을 검은점으로 변경)
     initialMatrixData = JSON.parse(JSON.stringify(matrixData));
     
-    showToast(`'${versionName}' 버전이 저장되었습니다.`);
+    const toFix = countCheckItems(getPlanChecks(), 'fix');
+    showToast(`'${versionName}' 버전이 저장되었습니다.${toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : ''}`);
     markDataSaved();
         
     } catch (error) {
@@ -684,7 +687,7 @@ function restoreVersion(versionName) {
 // 버전 삭제
 async function deleteVersion(versionName) {
     if (!requireEditor()) return;
-    if (!confirm(`'${versionName}' 버전을 삭제하시겠습니까?`)) {
+    if (!confirm(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`)) {
         return;
     }
     
@@ -692,6 +695,7 @@ async function deleteVersion(versionName) {
     try {
         const serverVersionList = await loadServerVersionList();
         await updateFirebase({
+            ...await getBackupChanges(versionName, 'remove'),
             [`versions/${versionName}`]: null,
             versionList: serverVersionList.filter(name => name !== versionName)
         });

@@ -130,6 +130,8 @@ function openEditLockDialog() {
                 <div class="edit-lock-title">🔒 편집 시작</div>
                 <p>보기는 누구나 할 수 있고, 수정하려면 비밀번호가 필요합니다.</p>
                 <input type="password" id="editLockPassword" maxlength="100" autocomplete="current-password" aria-label="편집 비밀번호" placeholder="비밀번호" required>
+                <input type="text" id="editLockName" maxlength="30" autocomplete="name" aria-label="이름 (선택)" placeholder="이름 (선택)">
+                <small class="edit-lock-hint">이름은 저장 기록에 남고, 이 사이트를 여는 누구나 볼 수 있습니다.</small>
                 <div class="edit-lock-error" role="alert"></div>
                 <div class="edit-lock-actions">
                     <button type="button" class="btn btn-secondary">취소</button>
@@ -137,7 +139,8 @@ function openEditLockDialog() {
                 </div>
             </form>`;
         document.body.appendChild(dialog);
-        const input = dialog.querySelector('input');
+        const input = dialog.querySelector('#editLockPassword');
+        const nameInput = dialog.querySelector('#editLockName');
         const errorBox = dialog.querySelector('.edit-lock-error');
         const submit = dialog.querySelector('[type=submit]');
         dialog.querySelector('[type=button]').onclick = () => dialog.close();
@@ -149,6 +152,7 @@ function openEditLockDialog() {
             errorBox.textContent = '';
             try {
                 await unlockEditing(input.value);
+                setEditorName(nameInput.value);
                 dialog.close();
                 showToast('편집을 시작합니다.');
             } catch (error) {
@@ -160,6 +164,7 @@ function openEditLockDialog() {
             }
         });
     }
+    dialog.querySelector('#editLockName').value = getEditorName();
     if (!dialog.open) dialog.showModal();
 }
 

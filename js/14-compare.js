@@ -7,9 +7,18 @@ const COMPARE_FIELDS = [
 ];
 const SCREEN_VERSION = ''; // 지금 화면 (저장 안 한 수정 포함)
 
+const compareExtras = new Map(); // 저장 기록처럼 버전 목록에 없는 것을 견줄 때 { 열쇠: { label, data } }
+
+function addCompareExtra(label, data) {
+    const key = `기록|${label}`;
+    compareExtras.clear();
+    compareExtras.set(key, { label, data });
+    return key;
+}
+
 function getVersionContent(name) {
     if (name === SCREEN_VERSION) return { courses, matrix: matrixData };
-    const v = versions[name] || {};
+    const v = compareExtras.get(name)?.data || versions[name] || {};
     const list = JSON.parse(JSON.stringify(v.coursesTab?.courses || v.courses || []));
     ensureCourseIds(list);
     return { courses: list, matrix: keyMatrixById(v.matrixTab?.matrixData || v.matrixData, list) };
@@ -99,6 +108,7 @@ function openVersionCompare(beforeName) {
                 <label>앞 <select aria-label="앞 버전"></select></label>
                 <button type="button" class="btn btn-sm compare-swap" title="앞뒤 바꾸기" aria-label="앞뒤 바꾸기">⇄</button>
                 <label>뒤 <select aria-label="뒤 버전"></select></label>
+                <span class="compare-export"><button type="button" class="btn btn-sm" data-export="report">PDF·이미지</button><button type="button" class="btn btn-sm" data-export="excel">엑셀</button></span>
                 <button type="button" class="close-btn" aria-label="닫기">&times;</button>
             </div>
             <p class="compare-note">교과목 정보와 수행평가 매트릭스를 비교합니다. 표 안에 직접 쓴 글과 공통가치 배정은 비교하지 않습니다.</p>
@@ -110,10 +120,13 @@ function openVersionCompare(beforeName) {
             [before.value, after.value] = [after.value, before.value];
             renderComparison();
         };
+        dialog.querySelector('[data-export=report]').onclick = openCompareReport;
+        dialog.querySelector('[data-export=excel]').onclick = exportCompareExcel;
         dialog.querySelector('.close-btn').onclick = () => dialog.close();
     }
     const names = getVersionOrder();
     const options = `<option value="">지금 화면 (${escapeHtml(currentVersion)})</option>` +
+        [...compareExtras].map(([key, x]) => `<option value="${escapeHtml(key)}">${escapeHtml(x.label)}</option>`).join('') +
         names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
     const [before, after] = dialog.querySelectorAll('select');
     before.innerHTML = after.innerHTML = options;

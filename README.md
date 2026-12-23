@@ -20,7 +20,9 @@
 
 ## 백업
 
-앱에서: `편집 시작` → `새 버전으로 저장` → `버전 파일 내보내기`
+**자동**: 버전을 덮어쓰거나 지우면 그 전 내용이 저절로 남습니다. `버전 관리`에서 버전마다 `기록`을 누르면 비교하거나 되살릴 수 있고, 지운 버전은 목록 맨 아래 `지운 버전`에 있습니다. 버전마다 최근 20개까지 둡니다. 편집을 시작할 때 이름을 적으면 저장한 사람으로 남으며, 사이트를 여는 누구나 볼 수 있습니다.
+
+**파일로**: `편집 시작` → `새 버전으로 저장` → `버전 파일 내보내기`. 자동 백업은 같은 DB 안에 있으니, 중요한 때에는 파일로도 받아 두세요.
 
 ## 개발
 
@@ -50,7 +52,22 @@ python -m http.server 8000   # http://localhost:8000
 | `js/14-compare.js` | 두 버전 비교 |
 | `js/15-criteria-coverage.js` | 수행평가 기준 18개별 충족 분석 |
 | `js/16-value-views.js` | 공통가치 보기 네 가지: 버블 그래프, 학년별 흐름, 분야별 흐름, 눌러서 배정 |
+| `js/17-backup.js` | 자동 백업, 저장 기록, 지운 버전 되살리기 |
+| `js/18-plan-check.js` | 개편안 자동 점검 |
+| `js/19-report.js` | 점검·비교 보고서 (PDF·이미지·엑셀) |
 | `image-export.js` | A3 가로 PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |
+| `tests/` | 화면 시험. 실제 DB 대신 에뮬레이터를 쓴다 |
 
 버전을 올릴 때는 `index.html`의 `?v=` 값과 `package.json`의 `version`을 함께 바꿉니다.
+
+### 시험
+
+```bash
+cd tests
+npm install
+npx playwright install chromium
+npm test
+```
+
+Node 20 이상과 Java 21이 필요합니다. `main`에 올리면 GitHub에서도 저절로 돌며, 결과는 저장소의 Actions 탭에 나옵니다.

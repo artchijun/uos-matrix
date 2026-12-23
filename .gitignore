@@ -1,3 +1,7 @@
-_shots/
-.claude/
 *.log
+.claude/
+_shots/
+node_modules/
+tests/*.log
+tests/.rules.json
+tests/package-lock.json

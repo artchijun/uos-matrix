@@ -1,0 +1,235 @@
+/* 화면 시험: 실제 브라우저로 앱을 열고 Firebase 에뮬레이터에 저장한다.
+   실제 DB로 가는 요청은 모두 막으므로 운영 자료를 건드리지 않는다.  실행: tests 폴더에서 npm install, npm test */
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { PASSWORD } from './prepare.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const server = createServer(async (req, res) => {
+    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    try {
+        const file = join(ROOT, path === '/' ? 'index.html' : path);
+        const body = await readFile(file);
+        res.writeHead(200, { 'Content-Type': `${TYPES[extname(file)] || 'application/octet-stream'}; charset=utf-8` }).end(body);
+    } catch { res.writeHead(404).end(); }
+}).listen(0, '127.0.0.1');
+await new Promise(done => server.once('listening', done));
+const APP = `http://127.0.0.1:${server.address().port}/`;
+
+const FIXTURE = JSON.parse(await readFile(new URL('fixture.json', import.meta.url), 'utf8'));
+const VERSION = FIXTURE.currentVersion;
+async function api(method, path, data) {
+    const url = `http://127.0.0.1:9000/${path.split('/').map(encodeURIComponent).join('/')}.json?ns=uosmatrix-default-rtdb`;
+    const res = await fetch(url, { method, headers: { Authorization: 'Bearer owner' }, body: data === undefined ? undefined : JSON.stringify(data) });
+    if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
+    return res.json();
+}
+
+const USE_EMULATOR = `
+;(() => { const start = firebase.initializeApp.bind(firebase); firebase.initializeApp = config => { const app = start(config);
+    firebase.database().useEmulator('127.0.0.1', 9000); firebase.auth().useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); return app; }; })();`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
+
+async function openApp(options = {}) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', ...options });
+    await context.route(/uosmatrix-default-rtdb/, route => (/^https?:\/\/127\.0\.0\.1/.test(route.request().url()) ? route.continue() : route.abort()));
+    await context.route('**/firebase-database-compat.js', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: await response.text() + USE_EMULATOR });
+    });
+    const page = await context.newPage();
+    page.said = [];
+    page.failed = [];
+    page.accept = true;
+    page.on('dialog', d => { page.said.push(d.message()); return page.accept ? d.accept() : d.dismiss(); });
+    page.on('pageerror', e => page.failed.push(e.message));
+    await page.goto(APP);
+    await page.waitForSelector('#cloudLoadingOverlay', { state: 'detached', timeout: 30000 });
+    await page.waitForTimeout(800);
+    return page;
+}
+async function unlock(page, password = PASSWORD) {
+    if (!await page.locator('#editLockDialog[open]').count()) await page.click('#editLockButton');
+    await page.fill('#editLockPassword', password);
+    await page.click('#editLockDialog [type=submit]');
+    await page.waitForTimeout(1500);
+}
+const save = async page => { await page.evaluate(() => saveCurrentVersion()); await page.waitForTimeout(300); };
+
+/* ---------- 시험 목록 ---------- */
+const tests = [];
+const test = (name, run) => tests.push([name, run]);
+const same = (a, b, what = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what} 기대 ${JSON.stringify(b)?.slice(0, 200)}, 실제 ${JSON.stringify(a)?.slice(0, 200)}`); };
+const yes = (value, what) => { if (!value) throw new Error(what); };
+
+test('열기만 해서는 DB가 바뀌지 않는다', async () => {
+    const page = await openApp();
+    for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) await page.evaluate(t => showTab(t), tab);
+    same(await api('GET', ''), before(), 'DB');
+    same(page.failed, [], '오류');
+});
+
+test('비밀번호가 틀리면 편집할 수 없다', async () => {
+    const page = await openApp();
+    await unlock(page, 'wrong');
+    yes(!await page.evaluate(() => isEditor), '틀린 비밀번호로 편집이 열렸다');
+    yes((await page.textContent('#editLockDialog .edit-lock-error')).includes('맞지 않습니다'), '안내가 없다');
+});
+
+test('저장하면 전 내용이 백업되고 되살릴 수 있다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    const original = await api('GET', `versions/${VERSION}`);
+    await page.evaluate(() => { courses[3].courseName = '바뀐 과목'; });
+    await save(page);
+    same((await api('GET', `versions/${VERSION}/coursesTab/courses/3/courseName`)), '바뀐 과목', '저장');
+    const backups = await api('GET', `settings/backups/${VERSION}`);
+    same(Object.values(backups), [original], '백업');
+    yes(await page.evaluate(([v, s]) => restoreBackup(v, s), [VERSION, Object.keys(backups)[0]]), '되살리기 실패');
+    same((await api('GET', `versions/${VERSION}`)).coursesTab, original.coursesTab, '되살린 내용');
+    same(await page.evaluate(() => courses[3].courseName), original.coursesTab.courses[3].courseName, '화면');
+});
+
+test('지운 버전을 되살릴 수 있다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    const name = FIXTURE.versionList[0], original = await api('GET', `versions/${name}`);
+    await page.evaluate(() => showVersionManager());
+    await page.evaluate(n => deleteVersion(n), name);
+    same(await api('GET', `versions/${name}`), null, '삭제');
+    await page.click('.version-deleted summary');
+    await page.click('.version-deleted [data-act=restore]');
+    await page.waitForTimeout(800);
+    same((await api('GET', `versions/${name}`)).coursesTab, original.coursesTab, '되살린 내용');
+    yes((await api('GET', 'versionList')).includes(name), '목록에 없다');
+});
+
+test('다른 곳에서 먼저 저장했으면 묻고, 거절하면 덮어쓰지 않는다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await api('PUT', `versions/${VERSION}/metadata/timestamp`, 1);
+    await page.evaluate(() => { courses[3].courseName = '늦은 저장'; });
+    page.accept = false;
+    await save(page);
+    yes(page.said.some(m => m.includes('다른 곳에서 저장')), '묻지 않았다');
+    yes((await api('GET', `versions/${VERSION}/coursesTab/courses/3/courseName`)) !== '늦은 저장', '덮어썼다');
+});
+
+test('서버가 거부하면 아무것도 바뀌지 않는다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await api('DELETE', `editors/${await page.evaluate(() => firebase.auth().currentUser.uid)}`);
+    const all = await api('GET', '');
+    await page.evaluate(() => { courses[3].courseName = '거부될 저장'; });
+    await save(page);
+    same(await api('GET', ''), all, 'DB');
+    yes(page.said.some(m => m.includes('저장하지 못했습니다')), '실패를 알리지 않았다');
+});
+
+test('되돌리기와 다시 하기', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => { localStorage.setItem('valueView', 'assign'); valueView.mode = 'assign'; showTab('commonValues'); });
+    const dot = page.locator('.value-dot:not([disabled])').first();
+    const id = await dot.getAttribute('data-assign'), count = () => page.evaluate(i => getValueCourses().find(c => c.course.id === i).values.length, id);
+    const start = await count();
+    await dot.click(); await page.waitForTimeout(300);
+    const changed = await count();
+    yes(changed !== start, '배정되지 않았다');
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+    same(await count(), start, '되돌리기');
+    await page.keyboard.press('Control+y'); await page.waitForTimeout(300);
+    same(await count(), changed, '다시 하기');
+});
+
+test('자동 점검이 문제를 찾아낸다', async () => {
+    const page = await openApp();
+    const titles = await page.evaluate(() => {
+        const clean = getPlanChecks().map(c => c.title);
+        const list = JSON.parse(JSON.stringify(courses)), major = list.filter(c => c.category !== '교양' && c.courseNumber);
+        major[0].courseNumber = major[1].courseNumber;
+        list.push({ ...major[2], id: 'twin' });
+        major[3].yearSemester = '가을';
+        return [clean, getPlanChecks(list, {}).map(c => c.title)];
+    });
+    for (const title of ['담당 과목이 없는 기준', '과목번호가 같은 다른 과목', '같은 학기에 이름이 같은 과목', '학기를 알 수 없는 과목', '이수모형에 자리가 없는 과목']) {
+        yes(titles[1].includes(title) && !titles[0].includes(title), title);
+    }
+});
+
+test('내보내기와 보고서가 A3 가로를 채운다', async () => {
+    const page = await openApp();
+    for (const [tab, run] of [['matrix', 'exportMatrixAsPDF'], ['curriculum', 'exportCurriculumAsPDF'], ['commonValues', 'exportCommonValuesAsPDF'], ['analysis', 'openPlanReport']]) {
+        const box = await page.evaluate(([t, f]) => { showTab(t); window[f](); const v = document.querySelector('.export-preview svg').viewBox.baseVal; return { ratio: v.width / v.height, text: document.querySelectorAll('.export-preview svg text').length }; }, [tab, run]);
+        yes(Math.abs(box.ratio - 420 / 297) < 0.02 && box.text > 50, `${tab} ${JSON.stringify(box)}`);
+        await page.click('#exportDialog .close-btn');
+    }
+});
+
+const assignRandomly = async (page, seed, share) => page.evaluate(([start, chance]) => {
+    let s = start * 7919 + 13;
+    const next = () => (s = (s * 16807) % 2147483647) / 2147483647, blocks = {};
+    courses.filter(c => c.category !== '교양').forEach(c => VALUE_KEYS.forEach(k => {
+        if (next() < chance) { const t = c.subjectType; blocks[t] = blocks[t] || { value1: [], value2: [], value3: [] }; blocks[t][k].push(c.id); }
+    }));
+    commonValuesCopiedBlocks = blocks;
+    renderCommonValuesNetworkGraph();
+    const g = bubbleGraph;
+    if (!g) return { wrong: 0, cut: 0 };
+    cancelAnimationFrame(g.frame);
+    for (let i = 0; i < 400 && stepBubbles(g) > 0.05; i++);
+    paintBubbles(g);
+    let wrong = 0, cut = 0;
+    VALUE_KEYS.forEach(k => g.rings[k] && g.bubbles.forEach(b => {
+        const inside = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([x, y]) => isInsideRing({ x: b.x + x * b.w / 2, y: b.y + y * b.h / 2 }, g.rings[k]));
+        if (b.item.values.includes(k)) { if (!inside.every(Boolean)) cut++; } else if (inside.some(Boolean)) wrong++;
+    }));
+    return { wrong, cut };
+}, [seed, share]);
+
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+for (const [name, options] of [['컴퓨터', {}], ['휴대폰', PHONE]]) {
+    test(`버블 그래프: 과목이 소속 영역 안에만 있다 (${name})`, async () => {
+        const page = await openApp(options);
+        await page.evaluate(() => { valueView.mode = 'map'; showTab('commonValues'); });
+        for (const loose of [0, 0.5, 1]) for (const share of [0.1, 0.35, 0.7]) {
+            await page.evaluate(v => { bubbleMemory.loose = v; }, loose);
+            same(await assignRandomly(page, 3, share), { wrong: 0, cut: 0 }, `여유 ${loose}, 배정 ${share}`);
+        }
+    });
+}
+
+test('휴대폰에서 화면이 옆으로 넘치지 않는다', async () => {
+    const page = await openApp(PHONE);
+    for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
+        await page.evaluate(t => showTab(t), tab);
+        await page.waitForTimeout(400);
+        yes(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab);
+    }
+    same(page.failed, [], '오류');
+});
+
+/* ---------- 실행 ---------- */
+let stored;
+const before = () => stored;
+let failures = 0;
+for (const [name, run] of tests) {
+    await api('PUT', '', FIXTURE);
+    stored = await api('GET', '');
+    try {
+        await run();
+        console.log(`통과  ${name}`);
+    } catch (error) {
+        failures++;
+        console.log(`실패  ${name}\n      ${error.message}`);
+    }
+    for (const context of browser.contexts()) await context.close();
+}
+await browser.close();
+server.close();
+console.log(failures ? `\n${tests.length}개 중 ${failures}개 실패` : `\n${tests.length}개 모두 통과`);
+process.exit(failures ? 1 : 0);

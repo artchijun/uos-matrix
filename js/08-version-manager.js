@@ -84,7 +84,7 @@ async function showFullVersionManager() {
                     <div>
                         ${!inList && hasData ? `<button onclick="addToVersionList('${versionName}')" class="btn btn-sm">목록에 추가</button>` : ''}
                         ${inList && !hasData ? `<button onclick="removeFromVersionList('${versionName}')" class="btn btn-sm btn-danger">목록에서 제거</button>` : ''}
-                        ${hasData ? `<button onclick="deleteVersionFromFirebase('${versionName}')" class="btn btn-sm btn-danger">완전 삭제</button>` : ''}
+                        ${hasData ? `<button onclick="deleteVersionFromFirebase('${versionName}')" class="btn btn-sm btn-danger">삭제</button>` : ''}
                     </div>
                 </div>
             `;
@@ -142,13 +142,14 @@ async function removeFromVersionList(versionName) {
 // Firebase에서 버전 완전 삭제
 async function deleteVersionFromFirebase(versionName) {
     if (!requireEditor()) return;
-    if (!confirm(`'${versionName}' 버전을 Firebase에서 완전히 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) {
+    if (!confirm(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`)) {
         return;
     }
     
     try {
         const versionList = await loadServerVersionList();
         await updateFirebase({
+            ...await getBackupChanges(versionName, 'remove'),
             [`versions/${versionName}`]: null,
             versionList: versionList.filter(name => name !== versionName)
         });
@@ -158,7 +159,7 @@ async function deleteVersionFromFirebase(versionName) {
             delete versions[versionName];
         }
         
-        showToast(`'${versionName}' 버전이 완전히 삭제되었습니다.`);
+        showToast(`'${versionName}' 버전이 삭제되었습니다.`);
         showFullVersionManager();
     } catch (error) {
         showToast(`버전 삭제에 실패했습니다.\n${error.message}`);
@@ -284,10 +285,11 @@ function createVersionItem(name) {
         <div class="version-item-info">
             <div class="version-item-name">${escapeHtml(name)}${isCurrent ? ' <span class="badge bg-success">현재</span>' : ''}</div>
             ${metadata.description ? `<div class="version-item-description">${escapeHtml(metadata.description)}</div>` : ''}
-            <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}</div>
+            <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}${metadata.savedBy ? ` · ${escapeHtml(metadata.savedBy)}` : ''}</div>
         </div>
         <div class="version-item-actions">
             ${isCurrent ? '' : '<button class="btn btn-sm btn-primary" data-action="open">열기</button><button class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
+            <button class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">기록</button>
             <button class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
             ${isCurrent && !archived ? '' : `<button class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
             <button class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
@@ -295,6 +297,7 @@ function createVersionItem(name) {
     const actions = {
         open: () => restoreVersion(name),
         compare: () => openVersionCompare(name),
+        history: () => openVersionHistory(name),
         rename: () => openVersionRename(name),
         archive: () => setVersionsArchived([name], !archived),
         delete: () => deleteVersion(name)
@@ -317,6 +320,7 @@ function renderVersionList() {
     const keepOpen = versionList.querySelector('.version-archive')?.open;
     versionList.innerHTML = '';
     
+    deletedListTicket++; // 앞서 부른 '지운 버전'이 뒤늦게 붙지 않게
     const names = getVersionOrder();
     if (!names.length) {
         versionList.innerHTML = '<p style="text-align: center; color: #6c757d; padding: 20px;">저장된 버전이 없습니다.</p>';
@@ -354,6 +358,7 @@ function renderVersionList() {
     
     // 드래그 앤 드롭 이벤트 핸들러 추가
     setupVersionDragAndDrop();
+    renderDeletedVersions(versionList);
 }
 
 // 버전 보관하기·꺼내기. 데이터는 그대로 두고 표시만 바꾼다
@@ -398,6 +403,7 @@ async function renameVersion(oldName, newName, description) {
         changes.versionList = versionList.map(swap);
         if (Array.isArray(order)) changes.versionOrder = order.map(swap);
         if (serverCurrent === oldName) changes.currentVersion = newName;
+        Object.assign(changes, await getBackupMoveChanges(oldName, newName));
     } else {
         changes[`versions/${oldName}/metadata/description`] = description;
     }

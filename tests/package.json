@@ -1,0 +1,12 @@
+{
+  "name": "uos-matrix-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node prepare.mjs && firebase emulators:exec --only database,auth --project uosmatrix \"node run.mjs\""
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.0.0",
+    "playwright": "^1.48.0"
+  }
+}

@@ -757,6 +757,7 @@ function updateAnalysisStats() {
     
     updateYearDistributionTable();
     
+    renderPlanCheck();
     renderCriteriaCoverage();
     
     // 차트들 업데이트
