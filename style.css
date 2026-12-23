@@ -6419,6 +6419,9 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
 .bubble-titles text.hover, .bubble-titles text.selected, .bubble-titles text:focus-visible { text-decoration: underline; text-underline-offset: 5px; }
 .bubble-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 6px; border-top: 1px solid #e6eaef; }
 .bubble-legend, .bubble-tools { display: flex; gap: 4px; }
+.bubble-loose { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; font-size: 13px; color: #3b4452; }
+.bubble-loose span { color: #5a6473; }
+#valueViewBox .bubble-loose input { width: 150px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; accent-color: #2563b8; cursor: pointer; }
 #valueViewBox .bubble-legend button, #valueViewBox .bubble-tools button { display: inline-flex; align-items: center; gap: 8px; min-width: 34px; min-height: 34px; justify-content: center; padding: 0 10px; font: inherit; font-size: 13px; color: #3b4452; background: none; border: 0; border-radius: 7px; cursor: pointer; }
 #valueViewBox .bubble-legend button:hover, #valueViewBox .bubble-tools button:hover { background: #eef1f5; }
 #valueViewBox .bubble-legend button[aria-pressed=true] { color: #1d4f95; background: #e5eefb; }
@@ -6468,6 +6471,8 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
     .bubble-graph svg { touch-action: pan-y pinch-zoom; }
     .bubble-tools { display: none; }
     .bubble-bar { justify-content: center; padding: 2px; }
+    .bubble-loose { width: 100%; min-height: 44px; justify-content: center; }
+    #valueViewBox .bubble-loose input { flex: 0 1 190px; min-height: 44px; }
     #valueViewBox .bubble-legend button { min-height: 42px; }
     .bubble-links path { stroke-width: 1; stroke-opacity: .5; }
     .bubble-regions path { stroke-width: 1.5; }

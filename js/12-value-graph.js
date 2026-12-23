@@ -46,7 +46,12 @@ function getItemColor(item) {
 
 /* ---------- 자리 ---------- */
 let bubbleGraph = null;                          // 지금 그려진 그래프
-const bubbleMemory = { homes: {}, view: null };  // 끌어 옮긴 자리와 확대 상태. 다시 그려도 유지된다
+// 끌어 옮긴 자리, 확대 상태, 테두리 여유(0 바짝 ~ 1 넉넉). 다시 그려도 유지된다
+const bubbleMemory = { homes: {}, view: null, loose: 0.5 };
+try {
+    const saved = parseFloat(localStorage.getItem('bubbleLoose'));
+    if (saved >= 0 && saved <= 1) bubbleMemory.loose = saved;
+} catch (e) { /* 저장소를 못 쓰면 처음 값으로 */ }
 
 const regionOf = item => VALUE_KEYS.filter(k => item.values.includes(k)).map(k => k.slice(-1)).join('');
 const measureBubbleText = (() => {
@@ -110,8 +115,9 @@ function pushApart(bubbles, at, gap, fixed = () => false) {
 }
 
 function placeBubbles(bubbles, touch) {
-    const pad = touch ? 9 : 25;                      // 영역이 과목 상자에서 떨어지는 거리
-    const edge = pad / 2 + (touch ? 4 : 9);           // 선에서 상자까지
+    const { loose } = bubbleMemory;
+    const pad = touch ? 9 + loose * 7 : 16 + loose * 44;                    // 영역이 과목 상자에서 떨어지는 거리
+    const edge = pad / 2 + (touch ? 4 : 10);           // 선에서 상자까지
     const gap = touch ? { x: 6, y: 9 } : { x: 20, y: 17 };
     const groups = {};
     bubbles.forEach(b => (groups[b.region] = groups[b.region] || []).push(b));
@@ -134,7 +140,7 @@ function placeBubbles(bubbles, touch) {
         // 겹친 과목이 없으면 가운데 칸을 좁힌다
         if (!width) { lines.left = -edge / 2; lines.right = edge / 2; }
         if (!height) { lines.top = -edge / 2; lines.bottom = edge / 2; }
-        zone = { lines, edge, pad };
+        zone = { lines, edge, pad, loose, touch };
         const X = { l: r => lines.left - edge - c[r].w / 2, r: r => lines.right + edge + c[r].w / 2 };
         const up = r => lines.top - edge - c[r].h / 2;
         const center = {
@@ -206,7 +212,7 @@ const makeRingFilter = detail => Array.from({ length: RING_POINTS }, (_, d) => {
     for (let k = 1; k <= 55; k++) sum += 2 * Math.exp(-((k / detail) ** 4)) * Math.cos(2 * Math.PI * k * d / RING_POINTS);
     return sum / RING_POINTS;
 });
-const RING_FILTERS = [22, 34].map(makeRingFilter);
+const RING_FILTERS = [9, 11, 14, 18, 26, 36].map(makeRingFilter);
 const softenRing = (ring, filter) => ring.map((_, i) => {
     let x = 0, y = 0;
     for (let j = 0; j < RING_POINTS; j++) {
@@ -226,9 +232,9 @@ function clearOfBoxes(p, members, least, out) {
     }
 }
 
-// 건너편 과목 쪽으로 넘어가지 않게 한다. 건너편 상자는 reach보다 늘 멀리 있다
-function keepRegionSide(p, key, { lines, edge, pad }) {
-    const reach = pad - edge;
+// 건너편 과목 쪽으로 넘어가지 않게 한다. 건너편 상자는 선에서 edge만큼 떨어져 있다
+function keepRegionSide(p, key, { lines, edge }) {
+    const reach = edge - 3;
     if (key === 'value1') p.x = Math.min(p.x, lines.right + reach);
     if (key === 'value2') p.x = Math.max(p.x, lines.left - reach);
     if (key === 'value3') p.y = Math.max(p.y, lines.top - reach);
@@ -264,8 +270,8 @@ function getBridges(members) {
 }
 
 // 과목 둘레를 일정한 거리(pad)로 따라가는 등고선. 빈 곳은 비어 보이게 안으로 들어간다
-function traceOutline(members, pad) {
-    const bridges = getBridges(members), neck = pad * 0.28, blend = pad * 1.3; // neck: 다리를 상자 둘레보다 얼마나 가늘게 할지
+function traceOutline(members, pad, loose) {
+    const bridges = getBridges(members), neck = pad * 0.12, blend = pad * (1.3 + loose * 0.8); // neck: 다리를 상자 둘레보다 얼마나 가늘게 할지
     const cell = Math.max(5, pad * 0.5), m = pad + cell * 2;
     const x0 = Math.min(...members.map(b => b.x - b.w / 2)) - m, y0 = Math.min(...members.map(b => b.y - b.h / 2)) - m;
     const W = Math.ceil((Math.max(...members.map(b => b.x + b.w / 2)) + m - x0) / cell) + 1, H = Math.ceil((Math.max(...members.map(b => b.y + b.h / 2)) + m - y0) / cell) + 1;
@@ -325,16 +331,17 @@ function traceOutline(members, pad) {
 
 function getBlob(members, key, zone) {
     // 같은 과목을 감싼 테두리가 한 줄로 포개지지 않게 가치마다 간격을 조금씩 달리한다
-    const pad = zone.pad + VALUE_KEYS.indexOf(key) * (zone.pad < 15 ? 2 : 4);
-    const outline = resampleRing(traceOutline(members, pad));
+    const pad = zone.pad + VALUE_KEYS.indexOf(key) * (zone.touch ? 2 : 5);
+    const outline = resampleRing(traceOutline(members, pad, zone.loose));
     const holdsAll = ring => members.every(b => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => isInsideRing({ x: b.x + sx * b.w / 2, y: b.y + sy * b.h / 2 }, ring)));
-    for (const filter of RING_FILTERS) {
+    for (const filter of RING_FILTERS.slice(Math.round((1 - zone.loose) * 4))) { // 넉넉할수록 굴곡을 완만하게
         let ring = softenRing(outline, filter);
         // 부드럽게 하다가 상자에 너무 붙은 곳은 다시 띄운다
-        for (let round = 0; round < 2; round++) {
+        for (let round = 0; round < 3; round++) {
             ring = softenRing(ring.map((p, i) => {
                 const q = { ...p };
                 clearOfBoxes(q, members, pad * 0.6, outwardAt(ring, i));
+                keepRegionSide(q, key, zone);
                 return { x: p.x + (q.x - p.x) * 1.4, y: p.y + (q.y - p.y) * 1.4 };
             }), filter);
         }
@@ -367,7 +374,7 @@ function flexRing(old, goal, members, key, zone) {
     });
     // 늦게 따라오더라도 과목을 테두리 밖에 두고 가지는 않는다. 밀린 자국은 둘레에 고르게 편다
     ring.forEach((p, i) => clearOfBoxes(p, members, Math.min(zone.pad * 0.4, nearestBox(goal[i], members).d), outwardAt(goal, i)));
-    const lag = softenRing(ring.map((p, i) => ({ x: p.x - goal[i].x, y: p.y - goal[i].y })), RING_FILTERS[0]);
+    const lag = softenRing(ring.map((p, i) => ({ x: p.x - goal[i].x, y: p.y - goal[i].y })), RING_FILTERS[2]);
     ring.forEach((p, i) => {
         p.x = goal[i].x + lag[i].x;
         p.y = goal[i].y + lag[i].y;
@@ -413,6 +420,7 @@ function drawValueMap(items) {
     if (!assigned.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${touch ? '컴퓨터에서 배정하면 버블 그래프가 나타납니다.' : '「눌러서 배정」에서 과목마다 가치를 고르면 버블 그래프가 나타납니다.'}</div>`;
     return `<div class="bubble-graph"><svg role="group" aria-label="공통가치별 과목 버블 그래프"></svg>
             <div class="bubble-bar"><div class="bubble-tools"><button type="button" data-zoom="0.8" aria-label="축소">−</button><button type="button" data-zoom="1.25" aria-label="확대">+</button><button type="button" data-reset title="옮긴 과목을 제자리로 돌리고 전체를 보여 줍니다">처음 배치</button></div>
+            <label class="bubble-loose">테두리 <span>바짝</span><input type="range" min="0" max="100" step="5" value="${Math.round(bubbleMemory.loose * 100)}" aria-label="테두리 여유"><span>넉넉</span></label>
             <div class="bubble-legend"><button type="button" data-link-type="term" aria-pressed="${graphState.link === 'term'}"><i></i>학년-학기 연결</button><button type="button" data-link-type="field" aria-pressed="${graphState.link === 'field'}"><i class="dashed"></i>과목분류 연결</button></div></div>
             <div class="bubble-tip" hidden></div></div>
         ${valueDetail(items, `배정된 과목 ${assigned.length}개, 두 가치 이상에 속한 과목 ${assigned.filter(i => i.values.length > 1).length}개.${rest ? ` 배정 안 된 ${rest}개는 그래프에 없습니다.` : ''} ${touch ? '과목이나 영역을 눌러 보세요.' : '과목이나 영역을 누르거나 끌어 보세요.'}`)}`;
@@ -472,6 +480,16 @@ function mountValueGraph(box, items) {
 
 const membersOf = (g, key) => g.bubbles.filter(b => b.item.values.includes(key));
 
+// 테두리 여유가 달라지면 칸 사이도 달라지므로 자리를 다시 잡고, 있던 자리에서 부드럽게 옮겨 간다
+function reshapeBubbles(g) {
+    Object.assign(g, placeBubbles(g.bubbles, g.touch));
+    g.bubbles.forEach(b => { b.home = keepInZone(b, { ...(bubbleMemory.homes[b.id] ? b.home : g.spots[b.id]) }, g.zone); });
+    settleHomes(g);
+    if (!bubbleMemory.view) fitBubbles(g, { sameHeight: !g.touch });
+    g.flex = 1;
+    wakeBubbles(g);
+}
+
 // 끌어 놓은 자리끼리 겹치지 않게 고른다. 비좁아 풀리지 않는 칸은 처음 배치로 돌린다
 function settleHomes(g, fixed) {
     const relax = () => {
@@ -494,7 +512,7 @@ function settleHomes(g, fixed) {
 
 function fitBubbles(g, { keep, sameHeight } = {}) {
     const { bubbles, zone: { pad }, touch, root, svg } = g;
-    const m = pad + (touch ? 5 : 14), title = touch ? 24 : 44;
+    const m = pad * 1.28 + (touch ? 7 : 24), title = touch ? 24 : 44;
     const l = Math.min(...bubbles.map(b => b.home.x - b.w / 2)) - m, r = Math.max(...bubbles.map(b => b.home.x + b.w / 2)) + m;
     const t = Math.min(...bubbles.map(b => b.home.y - b.h / 2)) - m - title;
     const b = Math.max(...bubbles.map(n => n.home.y + n.h / 2)) + m + (touch ? title + 8 : title);
@@ -516,6 +534,8 @@ function setBubbleView(g, view) {
 }
 
 function glideBubbleView(g, to, step = 0) {
+    if (!step) g.glide = to;
+    if (g.glide !== to) return; // 새로 맞출 자리가 생겼다
     const from = g.at, t = step >= 14 ? 1 : 0.22;
     setBubbleView(g, { k: from.k + (to.k - from.k) * t, x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
     if (t < 1 && !g.drag) requestAnimationFrame(() => glideBubbleView(g, to, step + 1));
@@ -706,6 +726,11 @@ function bindBubbles(g) {
         zoomBubbles(g, Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0016), local(e));
     }, { passive: false });
 
+    root.querySelector('.bubble-loose input').addEventListener('input', e => {
+        bubbleMemory.loose = Number(e.target.value) / 100;
+        try { localStorage.setItem('bubbleLoose', bubbleMemory.loose); } catch (error) { /* 다음에 처음 값으로 열릴 뿐이다 */ }
+        reshapeBubbles(g);
+    });
     root.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => zoomBubbles(g, Number(b.dataset.zoom)); });
     root.querySelector('[data-reset]').onclick = () => {
         bubbleMemory.homes = {};
