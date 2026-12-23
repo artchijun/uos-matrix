@@ -420,8 +420,8 @@ function drawValueMap(items) {
     if (!assigned.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${touch ? '컴퓨터에서 배정하면 버블 그래프가 나타납니다.' : '「눌러서 배정」에서 과목마다 가치를 고르면 버블 그래프가 나타납니다.'}</div>`;
     return `<div class="bubble-graph"><svg role="group" aria-label="공통가치별 과목 버블 그래프"></svg>
             <div class="bubble-bar"><div class="bubble-tools"><button type="button" data-zoom="0.8" aria-label="축소">−</button><button type="button" data-zoom="1.25" aria-label="확대">+</button><button type="button" data-reset title="옮긴 과목을 제자리로 돌리고 전체를 보여 줍니다">처음 배치</button></div>
-            <label class="bubble-loose">테두리 <span>바짝</span><input type="range" min="0" max="100" step="5" value="${Math.round(bubbleMemory.loose * 100)}" aria-label="테두리 여유"><span>넉넉</span></label>
-            <div class="bubble-legend"><button type="button" data-link-type="term" aria-pressed="${graphState.link === 'term'}"><i></i>학년-학기 연결</button><button type="button" data-link-type="field" aria-pressed="${graphState.link === 'field'}"><i class="dashed"></i>과목분류 연결</button></div></div>
+            <div class="bubble-legend"><button type="button" data-link-type="term" aria-pressed="${graphState.link === 'term'}"><i></i>학년-학기 연결</button><button type="button" data-link-type="field" aria-pressed="${graphState.link === 'field'}"><i class="dashed"></i>과목분류 연결</button></div>
+            <span class="bubble-loose" title="테두리 여유: 왼쪽 바짝, 오른쪽 넉넉"><input type="range" min="0" max="100" step="5" value="${Math.round(bubbleMemory.loose * 100)}" aria-label="테두리 여유"></span></div>
             <div class="bubble-tip" hidden></div></div>
         ${valueDetail(items, `배정된 과목 ${assigned.length}개, 두 가치 이상에 속한 과목 ${assigned.filter(i => i.values.length > 1).length}개.${rest ? ` 배정 안 된 ${rest}개는 그래프에 없습니다.` : ''} ${touch ? '과목이나 영역을 눌러 보세요.' : '과목이나 영역을 누르거나 끌어 보세요.'}`)}`;
 }
