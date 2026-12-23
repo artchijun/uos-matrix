@@ -13,7 +13,7 @@
                      창의만
                   left           right
    환경 과목은 모두 right 왼쪽이면서 bottom 위에 있고, 환경이 아닌 과목은 모두 그 바깥에 있다.
-   영역은 소속 과목을 감싼 볼록한 모양이므로 선을 넘어가지 않는다. 기술과 창의도 같다.
+   영역은 소속 과목 둘레를 따라가고 그 사이만 이으므로 선을 넘어가지 않는다. 기술과 창의도 같다.
 
    순서: makeBubbles(상자 크기) → placeBubbles(칸 크기와 자리) → mountValueGraph(화면·조작) → stepBubbles(움직임) */
 
@@ -110,9 +110,9 @@ function pushApart(bubbles, at, gap, fixed = () => false) {
 }
 
 function placeBubbles(bubbles, touch) {
-    const pad = touch ? 13 : 52;                      // 영역이 과목 상자에서 떨어지는 거리
-    const edge = pad / 2 + (touch ? 3 : 6);           // 선에서 상자까지
-    const gap = touch ? { x: 6, y: 9 } : { x: 26, y: 24 };
+    const pad = touch ? 9 : 25;                      // 영역이 과목 상자에서 떨어지는 거리
+    const edge = pad / 2 + (touch ? 4 : 9);           // 선에서 상자까지
+    const gap = touch ? { x: 6, y: 9 } : { x: 20, y: 17 };
     const groups = {};
     bubbles.forEach(b => (groups[b.region] = groups[b.region] || []).push(b));
 
@@ -170,24 +170,9 @@ function placeBubbles(bubbles, touch) {
 }
 
 /* ---------- 모양 ---------- */
-function convexHull(points) {
-    const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
-    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-    const half = list => {
-        const out = [];
-        list.forEach(p => {
-            while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
-            out.push(p);
-        });
-        out.pop();
-        return out;
-    };
-    return [...half(sorted), ...half(sorted.reverse())];
-}
+const RING_POINTS = 168;
 
-const RING_POINTS = 108;
-
-// 닫힌 선을 같은 간격의 점으로 다시 나눈다. 늘 맨 위에서 시작해야 다음 장면의 점과 짝이 맞는다
+// 닫힌 선을 같은 간격의 점으로 다시 나눈다
 function resampleRing(ring) {
     const top = ring.reduce((best, p, i) => (p.y < ring[best].y ? i : best), 0);
     const pts = [...ring.slice(top), ...ring.slice(0, top), ring[top]];
@@ -218,10 +203,10 @@ function nearestBox(p, members) {
 // 뒤로 갈수록 굴곡을 더 남긴다. 넓은 화면은 첫째부터, 영역이 좁고 긴 휴대폰은 둘째부터 쓴다
 const makeRingFilter = detail => Array.from({ length: RING_POINTS }, (_, d) => {
     let sum = 1;
-    for (let k = 1; k <= 30; k++) sum += 2 * Math.exp(-((k / detail) ** 4)) * Math.cos(2 * Math.PI * k * d / RING_POINTS);
+    for (let k = 1; k <= 55; k++) sum += 2 * Math.exp(-((k / detail) ** 4)) * Math.cos(2 * Math.PI * k * d / RING_POINTS);
     return sum / RING_POINTS;
 });
-const RING_FILTERS = [7, 15, 24].map(makeRingFilter);
+const RING_FILTERS = [22, 34].map(makeRingFilter);
 const softenRing = (ring, filter) => ring.map((_, i) => {
     let x = 0, y = 0;
     for (let j = 0; j < RING_POINTS; j++) {
@@ -255,45 +240,137 @@ const outwardAt = (ring, i) => { // 위에서 시작해 시계 방향으로 도�
     return { x: (b.y - a.y) / n, y: -(b.x - a.x) / n };
 };
 
-// 소속 과목을 볼록하게 감싼 뒤 빈 곳은 안쪽으로 당기고, 큰 곡선만 남겨 물방울처럼 만든다
+// 떨어진 과목들을 가장 짧게 잇는 다리. 영역이 여러 조각으로 갈라지지 않게 한다
+function getBridges(members) {
+    const joined = [members[0]], rest = members.slice(1), bridges = [];
+    const facing = (a, b, axis, size) => { // 두 상자가 마주 보는 곳의 좌표
+        const low = Math.max(a[axis] - a[size] / 2, b[axis] - b[size] / 2), high = Math.min(a[axis] + a[size] / 2, b[axis] + b[size] / 2);
+        if (low <= high) return [(low + high) / 2, (low + high) / 2];
+        const s = b[axis] > a[axis] ? 1 : -1;
+        return [a[axis] + s * a[size] / 2, b[axis] - s * b[size] / 2];
+    };
+    while (rest.length) {
+        let best = null;
+        joined.forEach(a => rest.forEach((b, i) => {
+            const dx = Math.max(0, Math.abs(a.x - b.x) - (a.w + b.w) / 2), dy = Math.max(0, Math.abs(a.y - b.y) - (a.h + b.h) / 2), d = Math.hypot(dx, dy);
+            if (!best || d < best.d) best = { d, a, b, i };
+        }));
+        const [x1, x2] = facing(best.a, best.b, 'x', 'w'), [y1, y2] = facing(best.a, best.b, 'y', 'h');
+        if (best.d > 4) bridges.push({ x: x1, y: y1, dx: x2 - x1, dy: y2 - y1, len: best.d * best.d });
+        joined.push(best.b);
+        rest.splice(best.i, 1);
+    }
+    return bridges;
+}
+
+// 과목 둘레를 일정한 거리(pad)로 따라가는 등고선. 빈 곳은 비어 보이게 안으로 들어간다
+function traceOutline(members, pad) {
+    const bridges = getBridges(members), neck = pad * 0.28, blend = pad * 1.3; // neck: 다리를 상자 둘레보다 얼마나 가늘게 할지
+    const cell = Math.max(5, pad * 0.5), m = pad + cell * 2;
+    const x0 = Math.min(...members.map(b => b.x - b.w / 2)) - m, y0 = Math.min(...members.map(b => b.y - b.h / 2)) - m;
+    const W = Math.ceil((Math.max(...members.map(b => b.x + b.w / 2)) + m - x0) / cell) + 1, H = Math.ceil((Math.max(...members.map(b => b.y + b.h / 2)) + m - y0) / cell) + 1;
+    const near = new Float32Array(W * H).fill(1e4), next = new Float32Array(W * H).fill(1e4);
+    // 물체마다 영향이 미치는 칸만 훑어 가장 가까운 거리 둘을 적는다
+    const mark = (left, right, top, bottom, distance) => {
+        const far = pad + blend, i1 = Math.min(W - 1, Math.ceil((right + far - x0) / cell)), j1 = Math.min(H - 1, Math.ceil((bottom + far - y0) / cell));
+        for (let j = Math.max(0, Math.floor((top - far - y0) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.floor((left - far - x0) / cell)); i <= i1; i++) {
+            const d = distance(x0 + i * cell, y0 + j * cell), at = j * W + i;
+            if (d < near[at]) { next[at] = near[at]; near[at] = d; } else if (d < next[at]) next[at] = d;
+        }
+    };
+    members.forEach(b => mark(b.x - b.w / 2, b.x + b.w / 2, b.y - b.h / 2, b.y + b.h / 2, (x, y) => {
+        const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2), dy = Math.max(0, Math.abs(y - b.y) - b.h / 2);
+        return Math.sqrt(dx * dx + dy * dy);
+    }));
+    bridges.forEach(c => mark(Math.min(c.x, c.x + c.dx), Math.max(c.x, c.x + c.dx), Math.min(c.y, c.y + c.dy), Math.max(c.y, c.y + c.dy), (x, y) => {
+        const t = Math.max(0, Math.min(1, ((x - c.x) * c.dx + (y - c.y) * c.dy) / c.len));
+        return Math.hypot(x - c.x - c.dx * t, y - c.y - c.dy * t) + neck;
+    }));
+    // 가까운 둘이 비슷한 거리면 조금 부풀려 사이를 매끄럽게 메운다. 음수가 안쪽
+    const field = near.map((d, i) => { const h = Math.max(0, 1 - (next[i] - d) / blend); return d - h * h * blend * 0.25 - pad; });
+
+    // 칸마다 등고선이 지나는 변을 짝지어 잇고, 가장 큰 고리를 고른다
+    const links = new Map(), spot = new Map();
+    const edge = (i, j, down) => {
+        const key = (j * W + i) * 2 + down;
+        if (!spot.has(key)) {
+            const a = field[j * W + i], b = field[down ? (j + 1) * W + i : j * W + i + 1], t = a / (a - b);
+            spot.set(key, { x: x0 + (i + (down ? 0 : t)) * cell, y: y0 + (j + (down ? t : 0)) * cell });
+            links.set(key, []);
+        }
+        return key;
+    };
+    const join = (a, b) => { links.get(a).push(b); links.get(b).push(a); };
+    for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+        const at = j * W + i, tl = field[at] < 0, tr = field[at + 1] < 0, bl = field[at + W] < 0, br = field[at + W + 1] < 0;
+        const cut = [];
+        if (tl !== tr) cut.push(edge(i, j, 0));
+        if (tr !== br) cut.push(edge(i + 1, j, 1));
+        if (br !== bl) cut.push(edge(i, j + 1, 0));
+        if (bl !== tl) cut.push(edge(i, j, 1));
+        if (cut.length === 2) join(cut[0], cut[1]);
+        else if (cut.length === 4) { if (tl) { join(cut[0], cut[1]); join(cut[2], cut[3]); } else { join(cut[0], cut[3]); join(cut[1], cut[2]); } }
+    }
+    let outline = null, largest = 0;
+    const seen = new Set();
+    for (const start of links.keys()) {
+        if (seen.has(start)) continue;
+        const loop = [];
+        for (let key = start; key !== undefined; key = links.get(key).find(k => !seen.has(k))) { seen.add(key); loop.push(spot.get(key)); }
+        const area = loop.reduce((n, p, i) => { const q = loop[(i + 1) % loop.length]; return n + p.x * q.y - q.x * p.y; }, 0) / 2;
+        if (Math.abs(area) > largest) { largest = Math.abs(area); outline = area > 0 ? loop : loop.reverse(); }
+    }
+    return outline;
+}
+
 function getBlob(members, key, zone) {
-    const { pad } = zone;
-    const points = members.flatMap(b => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([sx, sy]) =>
-        Array.from({ length: 12 }, (_, i) => ({ x: b.x + sx * b.w / 2 + pad * Math.cos(i * Math.PI / 6), y: b.y + sy * b.h / 2 + pad * Math.sin(i * Math.PI / 6) }))));
-    const hull = resampleRing(convexHull(points));
-    const drawn = hull.map(p => {
-        const near = nearestBox(p, members), pull = Math.max(0, near.d - pad) * 0.42;
-        return { x: p.x - near.x * pull, y: p.y - near.y * pull };
-    });
+    // 같은 과목을 감싼 테두리가 한 줄로 포개지지 않게 가치마다 간격을 조금씩 달리한다
+    const pad = zone.pad + VALUE_KEYS.indexOf(key) * (zone.pad < 15 ? 2 : 4);
+    const outline = resampleRing(traceOutline(members, pad));
     const holdsAll = ring => members.every(b => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([sx, sy]) => isInsideRing({ x: b.x + sx * b.w / 2, y: b.y + sy * b.h / 2 }, ring)));
-    for (const filter of RING_FILTERS.slice(pad < 30 ? 1 : 0)) {
-        let ring = softenRing(drawn, filter);
-        // 걸리는 과목이 있으면 그 둘레를 넉넉히 부풀린 뒤 다시 부드럽게 한다
-        for (let round = 0; round < 9; round++) {
+    for (const filter of RING_FILTERS) {
+        let ring = softenRing(outline, filter);
+        // 부드럽게 하다가 상자에 너무 붙은 곳은 다시 띄운다
+        for (let round = 0; round < 2; round++) {
             ring = softenRing(ring.map((p, i) => {
                 const q = { ...p };
-                clearOfBoxes(q, members, pad * 0.62, outwardAt(ring, i));
-                keepRegionSide(q, key, zone);
-                return { x: p.x + (q.x - p.x) * 1.5, y: p.y + (q.y - p.y) * 1.5 };
+                clearOfBoxes(q, members, pad * 0.6, outwardAt(ring, i));
+                return { x: p.x + (q.x - p.x) * 1.4, y: p.y + (q.y - p.y) * 1.4 };
             }), filter);
         }
         ring.forEach(p => keepRegionSide(p, key, zone));
         if (holdsAll(ring)) return ring;
     }
-    return hull; // 그래도 삐져나오는 과목이 있으면 볼록하게 감싼 선을 그대로 쓴다
+    outline.forEach(p => keepRegionSide(p, key, zone));
+    return outline;
+}
+
+// 모양이 바뀌면 점의 시작 자리가 달라지므로 지난 장면의 점과 가장 가깝게 짝지어 돌려 놓는다
+function alignRing(goal, old) {
+    let best = 0, least = Infinity;
+    for (let shift = 0; shift < RING_POINTS; shift++) {
+        let sum = 0;
+        for (let i = 0; i < RING_POINTS; i += 8) { const p = goal[(i + shift) % RING_POINTS]; sum += (p.x - old[i].x) ** 2 + (p.y - old[i].y) ** 2; }
+        if (sum < least) { least = sum; best = shift; }
+    }
+    return [...goal.slice(best), ...goal.slice(0, best)];
 }
 
 // 테두리의 점마다 용수철을 달아 과목보다 조금 늦게 출렁이며 따라오게 한다
 function flexRing(old, goal, members, key, zone) {
     if (!old) return { ring: goal.map(p => ({ ...p, vx: 0, vy: 0 })), speed: 0 };
+    goal = alignRing(goal, old);
     let speed = 0;
     const ring = goal.map((to, i) => {
-        const p = old[i], vx = (p.vx + (to.x - p.x) * 0.14) * 0.82, vy = (p.vy + (to.y - p.y) * 0.14) * 0.82;
+        const p = old[i], vx = (p.vx + (to.x - p.x) * 0.3) * 0.72, vy = (p.vy + (to.y - p.y) * 0.3) * 0.72;
         return { x: p.x + vx, y: p.y + vy, vx, vy };
     });
+    // 늦게 따라오더라도 과목을 테두리 밖에 두고 가지는 않는다. 밀린 자국은 둘레에 고르게 편다
+    ring.forEach((p, i) => clearOfBoxes(p, members, Math.min(zone.pad * 0.4, nearestBox(goal[i], members).d), outwardAt(goal, i)));
+    const lag = softenRing(ring.map((p, i) => ({ x: p.x - goal[i].x, y: p.y - goal[i].y })), RING_FILTERS[0]);
     ring.forEach((p, i) => {
-        // 늦게 따라오더라도 과목을 테두리 밖에 두고 가지는 않는다
-        clearOfBoxes(p, members, Math.min(zone.pad * 0.25, nearestBox(goal[i], members).d), outwardAt(goal, i));
+        p.x = goal[i].x + lag[i].x;
+        p.y = goal[i].y + lag[i].y;
         keepRegionSide(p, key, zone);
         speed = Math.max(speed, Math.hypot(p.x - old[i].x, p.y - old[i].y));
     });
@@ -395,13 +472,24 @@ function mountValueGraph(box, items) {
 
 const membersOf = (g, key) => g.bubbles.filter(b => b.item.values.includes(key));
 
-// 끌어 놓은 자리끼리 겹치지 않게 고른다
+// 끌어 놓은 자리끼리 겹치지 않게 고른다. 비좁아 풀리지 않는 칸은 처음 배치로 돌린다
 function settleHomes(g, fixed) {
-    for (let i = 0; i < 160; i++) {
-        const worst = pushApart(g.bubbles, b => b.home, { x: g.gap.x * 0.5, y: g.gap.y * 0.5 }, fixed);
-        g.bubbles.forEach(b => keepInZone(b, b.home, g.zone));
-        if (worst < 0.5) break;
-    }
+    const relax = () => {
+        for (let i = 0; i < 160; i++) {
+            const worst = pushApart(g.bubbles, b => b.home, { x: g.gap.x * 0.4, y: g.gap.y * 0.4 }, fixed);
+            g.bubbles.forEach(b => keepInZone(b, b.home, g.zone));
+            if (worst < 0.5) return;
+        }
+    };
+    relax();
+    if (fixed) return;
+    const crowded = new Set();
+    g.bubbles.forEach((p, i) => g.bubbles.slice(i + 1).forEach(q => {
+        if ((p.w + q.w) / 2 - Math.abs(p.home.x - q.home.x) > 1 && (p.h + q.h) / 2 - Math.abs(p.home.y - q.home.y) > 1) crowded.add(p.region).add(q.region);
+    }));
+    if (!crowded.size) return;
+    g.bubbles.forEach(b => { if (crowded.has(b.region)) b.home = { ...g.spots[b.id] }; });
+    relax();
 }
 
 function fitBubbles(g, { keep, sameHeight } = {}) {
@@ -561,6 +649,7 @@ function bindBubbles(g) {
         settleHomes(g);
         g.bubbles.forEach(b => {
             if (d.set.has(b) || Math.hypot(b.home.x - g.spots[b.id].x, b.home.y - g.spots[b.id].y) > 1) bubbleMemory.homes[b.id] = { ...b.home, region: b.region, touch };
+            else delete bubbleMemory.homes[b.id]; // 처음 자리로 돌아간 과목
         });
         // 확대해 보던 중이 아니면 옮긴 과목과 이름표까지 다시 화면에 들어오게 한다
         if (!bubbleMemory.view) fitBubbles(g, { sameHeight: true });
