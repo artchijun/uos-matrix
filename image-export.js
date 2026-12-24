@@ -203,7 +203,7 @@ function readShapes(root) {
 function readArrows(root, origin) {
     const table = root.querySelector('.curriculum-table');
     if (!table) return [];
-    return routeMoveLines(table, (x, y) => ({ x: x - origin.left, y: y - origin.top })).map(line => ({ type: 'arrow', path: getMoveLinePath(line), head: getMoveHeadPath(line), start: line.points[0], stroke: '#6f88c4', lineWidth: 1.4, opacity: 1 }));
+    return routeMoveLines(table, (x, y) => ({ x: x - origin.left, y: y - origin.top })).map(line => ({ type: 'arrow', ...shapeMoveLine(line), stroke: '#8a94a6', lineWidth: 1.4, dash: ['dashed', 'side'].includes(moveLineStyle) ? [5, 4] : null, opacity: 1 }));
 }
 
 /* ---------- 3. SVG와 그림 ---------- */
@@ -222,7 +222,7 @@ function shapesToSvg({ shapes, size, page }) {
         if (s.type === 'rect') return `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}"${s.r > 0 ? ` rx="${n(s.r)}"` : ''} fill="${s.fill}"${s.stroke ? ` ${stroke(s)}` : ''}${fade(s)}/>`;
         if (s.type === 'line') return `<path d="M${n(s.x1)} ${n(s.y1)}L${n(s.x2)} ${n(s.y2)}" fill="none" ${stroke(s)}${fade(s)}/>`;
         if (s.type === 'dot') return `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${n(s.r - (s.half ? 0.5 : 0))}" fill="${s.half ? 'none' : s.fill}"${s.half ? ` stroke="${s.fill}"` : ''}${fade(s)}/>${s.half ? `<path d="M${n(s.x)} ${n(s.y - s.r)}a${n(s.r)} ${n(s.r)} 0 0 0 0 ${n(s.r * 2)}z" fill="${s.fill}"${fade(s)}/>` : ''}`;
-        if (s.type === 'arrow') return `<path d="${s.path}" fill="none" stroke="#fff" stroke-width="3.4"/><path d="${s.path}" fill="none" ${stroke(s)}/><circle cx="${n(s.start.x)}" cy="${n(s.start.y)}" r="2.2" fill="${s.stroke}"/><path d="${s.head}" fill="${s.stroke}"/>`;
+        if (s.type === 'arrow') return `<path d="${s.path}" fill="none" ${stroke(s)}/><path d="${s.head}" fill="${s.stroke}"/>`;
         return `<text class="${fontClass(s.style)}" x="${n(s.x)}" y="${n(s.y)}" textLength="${n(s.w)}" lengthAdjust="spacingAndGlyphs" fill="${s.fill}" xml:space="preserve"${fade(s)}>${escapeHtml(s.text)}</text>`;
     }).join('');
     const scale = (page.w - page.margin * 2) / size.w; // 1px이 차지하는 mm
@@ -275,10 +275,8 @@ function shapesToCanvas({ shapes, size, page }) {
             ctx.stroke();
         } else {
             const path = new Path2D(s.path);
-            ctx.lineWidth = 3.4; ctx.strokeStyle = '#fff'; ctx.stroke(path);
             ctx.lineWidth = s.lineWidth; ctx.strokeStyle = ctx.fillStyle = s.stroke; ctx.stroke(path);
-            ctx.arc(s.start.x, s.start.y, 2.2, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.setLineDash([]);
             ctx.fill(new Path2D(s.head));
         }
     });

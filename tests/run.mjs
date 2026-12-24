@@ -534,9 +534,9 @@ test('매트릭스의 두 표가 한 표처럼 이어진다', async () => {
             const lines = [...row.cells, ...matrixTable.querySelectorAll('thead th')].map(c => c.getBoundingClientRect().left);
             const off = [...x.querySelectorAll('td')].map(c => c.getBoundingClientRect().left).filter(l => !lines.some(m => Math.abs(m - l) <= 1.5) && Math.abs(l - b.left) > 1.5);
             const bars = [...document.querySelectorAll('#matrix, #matrix *')].filter(e => e.offsetWidth - e.clientWidth > 8 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length;
-            return { gap: Math.abs(b.top - a.bottom) > 1.5, sides: Math.abs(a.left - b.left) + Math.abs(a.right - b.right) > 1, off: off.length, bars };
+            return { gap: Math.abs(b.top - a.bottom) > 1.5, corner: getComputedStyle(document.querySelector('#matrix > .table-container')).borderBottomLeftRadius, sides: Math.abs(a.left - b.left) + Math.abs(a.right - b.right) > 1, off: off.length, bars };
         });
-        same(bad, { gap: false, sides: false, off: 0, bars: 0 }, `${width} ${font}`);
+        same(bad, { gap: false, corner: '0px', sides: false, off: 0, bars: 0 }, `${width} ${font}`);
     }
 });
 
@@ -555,12 +555,14 @@ test('내보내기에서 글자를 키우면 종이 위에서 실제로 커지�
     same(page.failed, [], '오류');
 });
 
-test('옮긴 과목의 선이 과목 이름을 지나지 않고, 가리키면 그 선만 또렷하다', async () => {
+test('옮긴 과목마다 선이 하나씩 있고, 꺾은선은 과목을 지나지 않으며, 가리키면 그 선만 또렷하다', async () => {
     const page = await openApp();
     for (const [width, height] of [[1366, 768], [1932, 1210]]) {
         await page.setViewportSize({ width, height });
-        await page.evaluate(() => showTab('curriculum'));
+        await page.evaluate(() => { moveLineStyle = 'dashed'; showTab('curriculum'); drawMoveArrows(); });
         await page.waitForTimeout(900);
+        yes(await page.evaluate(() => document.querySelectorAll('#moveArrowsCanvas.style-dashed g .line').length > 0), '기본 모양');
+        await page.evaluate(() => { moveLineStyle = 'grid'; drawMoveArrows(); });
         const found = await page.evaluate(() => {
             const svg = document.getElementById('moveArrowsCanvas'), blocks = [...document.querySelectorAll('#curriculum .course-block')], o = svg.getBoundingClientRect();
             const sums = [...document.querySelectorAll('#curriculum tbody td:not([colspan])')].filter(c => /^\d+$/.test(c.textContent.trim())).map(c => { const g = document.createRange(); g.selectNodeContents(c); return { textContent: c.textContent, getBoundingClientRect: () => g.getBoundingClientRect() }; });

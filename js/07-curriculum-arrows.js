@@ -76,8 +76,13 @@ function getMovedCoursesForMatrix() {
 
 
 /* ---------- 옮긴 과목을 잇는 선 ----------
-   옮기기 전 자리(ghost)의 옆면에서 나와 학기 칸 사이의 빈 길로만 다니고, 옮긴 과목의 옆면으로 들어간다.
-   두 칸 넘게 떨어져 있으면 줄 사이의 경계를 따라 건너간다. 같은 길을 쓰는 선은 나란히 벌린다. 내보내기도 같은 길을 쓴다. */
+   옮기기 전 자리(ghost)에서 옮긴 과목까지 잇는다. 모양은 moveLineStyle 하나로 정하고, 화면과 내보내기가 함께 쓴다.
+   dashed    회색 점선 (처음부터 쓰던 모양)
+   side      회색 점선. 옆 학기로 옮긴 것은 옆면 한가운데끼리, 다른 줄로 위아래로 옮긴 것은 dashed처럼 위아래 가운데끼리
+   curve     과목 뒤로 지나는 부드러운 곡선
+   straight  과목 뒤로 지나는 곧은 선
+   grid      칸 사이 길로만 다니는 꺾은선 */
+let moveLineStyle = 'dashed';
 const MOVE_LINE = { side: 3, lane: 2.4, round: 6, head: 6 }; // side: 칸 테두리에서 비켜나는 거리, lane: 나란한 선 사이
 
 // 표 안의 ghost와 옮긴 과목을 짝지어 선이 지나갈 점들을 돌려준다. toLocal은 화면 좌표를 그림 좌표로 바꾼다
@@ -102,7 +107,7 @@ function routeMoveLines(table, toLocal) {
         // 같은 학기 안에서는 합친 칸의 글자를 덜 가르는 쪽으로 나간다
         const out = to > from ? from + 1 : to < from ? from : cuts(from, a.y, b.y) < cuts(from + 1, a.y, b.y) ? from : from + 1;
         const into = to > from ? to : to < from ? to + 1 : out;
-        const line = { ghost, target, a, b, out, into, floor: null };
+        const line = { ghost, target, a, b, out, into, floor: null, same: from === to, outer: out > from ? 1 : -1, upDown: ghost.closest('tr') !== target.closest('tr') && Math.abs(from - to) <= 1 && Math.abs(a.y - b.y) > (a.right - a.left) };
         if (out !== into) line.floor = floors.reduce((best, y) => { const cost = v => Math.abs(a.y - v) + Math.abs(b.y - v) + Math.abs(b.y - v) * 0.02; return cost(y) < cost(best) ? y : best; }, floors[0]);
         return line;
     });
@@ -153,6 +158,48 @@ function getMoveHeadPath(line) {
     return `M${n(x)} ${n(y)}L${n(x - line.facing * h)} ${n(y - h * 0.62)}L${n(x - line.facing * h)} ${n(y + h * 0.62)}Z`;
 }
 
+// 옆면 가운데끼리 잇는 선. 다른 학기면 마주 보는 옆면을, 같은 학기면 둘 다 바깥쪽 옆면을 쓴다
+function shapeSideLine({ a, b, same, outer }) {
+    const n = v => Math.round(v * 10) / 10, h = 7, right = (b.left + b.right) > (a.left + a.right);
+    const out = same ? outer : right ? 1 : -1, into = same ? -outer : out; // out: 나가는 방향, into: 들어가는 방향
+    const start = { x: out > 0 ? a.right : a.left, y: a.y }, end = { x: into > 0 ? b.left : b.right, y: b.y };
+    const neck = end.x - into * h, gap = Math.abs(neck - start.x), reach = same ? 16 : Math.max(8, Math.min(gap * 0.55, 90));
+    return {
+        path: `M${n(start.x)} ${n(start.y)}C${n(start.x + out * reach)} ${n(start.y)} ${n(neck - into * reach)} ${n(end.y)} ${n(neck)} ${n(end.y)}`,
+        head: `M${n(end.x)} ${n(end.y)}L${n(neck)} ${n(end.y - 3.8)}L${n(neck)} ${n(end.y + 3.8)}Z`, start
+    };
+}
+
+// 모양에 따라 선과 화살촉의 경로를 만든다
+function shapeMoveLine(line, style = moveLineStyle) {
+    if (style === 'grid') return { path: getMoveLinePath(line), head: getMoveHeadPath(line), start: line.points[0] };
+    if (style === 'side' && !line.upDown) return shapeSideLine(line);
+    const n = v => Math.round(v * 10) / 10, mid = b => ({ x: (b.left + b.right) / 2, y: b.y }), a = mid(line.a), b = mid(line.b), dx = b.x - a.x, dy = b.y - a.y;
+    const sideways = style !== 'side' && Math.abs(dx) > Math.abs(dy), sx = Math.sign(dx) || 1, sy = Math.sign(dy) || 1;
+    const edge = (box, c, to) => (sideways ? { x: to > 0 ? box.right : box.left, y: c.y } : { x: c.x, y: to > 0 ? box.bottom : box.top });
+    const start = edge(line.a, a, sideways ? sx : sy), end = edge(line.b, b, sideways ? -sx : -sy);
+    let path, angle;
+    if (style === 'dashed' || style === 'side') {
+        const ex = end.x - start.x, ey = end.y - start.y, gx = ex > 0 ? 1 : -1, gy = ey > 0 ? 1 : -1;
+        if (Math.abs(ey) > 300 || style === 'side') {
+            const y1 = start.y + gy * Math.min(20, Math.abs(ey) / 4), y2 = end.y - gy * Math.min(20, Math.abs(ey) / 4), bend = Math.min(30, Math.abs(ey) / 4);
+            path = `M${n(start.x)} ${n(start.y)}L${n(start.x)} ${n(y1)}C${n(start.x)} ${n(y1 + gy * bend)} ${n(end.x)} ${n(y2 - gy * bend)} ${n(end.x)} ${n(y2)}L${n(end.x)} ${n(end.y)}`; angle = gy * Math.PI / 2;
+        } else {
+            const x1 = start.x + gx * 20, x2 = end.x - gx * 20;
+            path = `M${n(start.x)} ${n(start.y)}L${n(x1)} ${n(start.y)}C${n(x1 + gx * 30)} ${n(start.y)} ${n(x2 - gx * 30)} ${n(end.y)} ${n(x2)} ${n(end.y)}L${n(end.x)} ${n(end.y)}`; angle = gx > 0 ? 0 : Math.PI;
+        }
+    } else if (style === 'straight') {
+        path = `M${n(start.x)} ${n(start.y)}L${n(end.x)} ${n(end.y)}`; angle = Math.atan2(end.y - start.y, end.x - start.x);
+    } else {
+        // 나올 때와 들어갈 때는 상자에 곧게, 가운데는 완만하게
+        const reach = Math.max(18, (sideways ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y)) * 0.5);
+        const c1 = sideways ? { x: start.x + sx * reach, y: start.y } : { x: start.x, y: start.y + sy * reach }, c2 = sideways ? { x: end.x - sx * reach, y: end.y } : { x: end.x, y: end.y - sy * reach };
+        path = `M${n(start.x)} ${n(start.y)}C${n(c1.x)} ${n(c1.y)} ${n(c2.x)} ${n(c2.y)} ${n(end.x)} ${n(end.y)}`; angle = sideways ? (sx > 0 ? 0 : Math.PI) : sy * Math.PI / 2;
+    }
+    const h = style === 'dashed' ? 9 : 8, wing = d => `${n(end.x - h * Math.cos(angle + d))} ${n(end.y - h * Math.sin(angle + d))}`;
+    return { path, head: `M${n(end.x)} ${n(end.y)}L${wing(-0.5)}L${wing(0.5)}Z`, start };
+}
+
 function clearMoveArrows() {
     document.getElementById('moveArrowsCanvas')?.remove();
 }
@@ -164,6 +211,7 @@ function drawMoveArrows() {
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.id = 'moveArrowsCanvas';
+    svg.setAttribute('class', `style-${moveLineStyle}`);
     svg.setAttribute('width', table.offsetWidth);
     svg.setAttribute('height', table.offsetHeight);
     svg.style.left = `${table.offsetLeft}px`;
@@ -172,7 +220,7 @@ function drawMoveArrows() {
     // 휴대폰의 확대·이동에도 맞도록 그림판 자신의 자리를 기준으로 잰다
     const own = svg.getBoundingClientRect(), k = own.width / table.offsetWidth || 1;
     const lines = routeMoveLines(table, (x, y) => ({ x: (x - own.left) / k, y: (y - own.top) / k }));
-    svg.innerHTML = lines.map(l => { const d = getMoveLinePath(l); return `<g data-id="${escapeHtml(l.ghost.dataset.courseId)}"><path class="halo" d="${d}"/><path class="line" d="${d}"/><circle cx="${l.points[0].x}" cy="${l.points[0].y}" r="2.2"/><path class="head" d="${getMoveHeadPath(l)}"/></g>`; }).join('');
+    svg.innerHTML = lines.map(l => { const { path: d, head, start } = shapeMoveLine(l); return `<g data-id="${escapeHtml(l.ghost.dataset.courseId)}"><path class="halo" d="${d}"/><path class="line" d="${d}"/><circle cx="${start.x}" cy="${start.y}" r="2.2"/><path class="head" d="${head}"/></g>`; }).join('');
 }
 
 // 옮긴 과목이나 옛 자리를 가리키면 그 선만 또렷하게
