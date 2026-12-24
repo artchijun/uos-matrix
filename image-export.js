@@ -203,7 +203,7 @@ function readShapes(root) {
 function readArrows(root, origin) {
     const table = root.querySelector('.curriculum-table');
     if (!table) return [];
-    return routeMoveLines(table, (x, y) => ({ x: x - origin.left, y: y - origin.top })).map(line => ({ type: 'arrow', ...shapeMoveLine(line), stroke: moveLineStyle === 'side' ? '#222222' : '#8a94a6', lineWidth: 1.4, dash: ['dashed', 'side'].includes(moveLineStyle) ? [5, 4] : null, opacity: 1 }));
+    return routeMoveLines(table, (x, y) => ({ x: x - origin.left, y: y - origin.top })).map(line => ({ type: 'arrow', ...shapeMoveLine(line), stroke: '#8a94a6', lineWidth: 1.4, dash: ['dashed', 'side'].includes(moveLineStyle) ? [5, 4] : null, opacity: 1 }));
 }
 
 /* ---------- 3. SVG와 그림 ---------- */
