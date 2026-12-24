@@ -140,7 +140,9 @@ window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', scheduleFit);
     document.addEventListener('fullscreenchange', scheduleFit);
     fitScreen.addEventListener('change', scheduleFit);
+    // 한글 글꼴은 필요한 글자만큼 나뉘어 늦게 들어오고, 그때마다 줄 높이가 달라진다
     document.fonts?.ready.then(scheduleFit);
+    document.fonts?.addEventListener('loadingdone', scheduleFit);
     scheduleFit();
 });
 

@@ -849,7 +849,7 @@ function initResizeObserver() {
                     resizeTimer = setTimeout(() => {
                         const width = curriculumContent.clientWidth;
                         if (!width) return;
-                        if (Math.abs(width - drawnWidth) < 2) return drawMoveArrows(getMovedCoursesForGhost());
+                        if (Math.abs(width - drawnWidth) < 2) return isFitActive() ? scheduleFit() : drawMoveArrows(getMovedCoursesForGhost());
                         drawnWidth = width;
                         renderCurriculumTable();
                     }, 250);
