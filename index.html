@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>UOSARCH 교과목 관리 시스템</title>
-    <link rel="stylesheet" href="style.css?v=2.17.1">
+    <link rel="stylesheet" href="style.css?v=2.17.2">
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -1066,9 +1066,14 @@
                     <label>설명 (선택사항)</label>
                     <textarea id="versionDescriptionInput" rows="3" placeholder="버전에 대한 설명을 입력하세요"></textarea>
                 </div>
-                <div class="edit-lock-actions">
-                    <button type="button" class="btn btn-secondary" onclick="closeVersionSaveModal()">취소</button>
-                    <button type="submit" class="btn btn-primary">저장</button>
+                <div style="display: flex; gap: 10px; justify-content: space-between; margin-top: 30px;">
+                    <button type="button" class="btn btn-primary" onclick="exportVersionsToFile()">
+                        📁 버전 파일 내보내기
+                    </button>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" class="btn btn-secondary" onclick="closeVersionSaveModal()">취소</button>
+                        <button type="submit" class="btn btn-primary">저장</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -1103,10 +1108,11 @@
                 <div style="position:absolute;bottom:11px;right:3px;width:2px;height:2px;background:#999;border-radius:50%;"></div>
             </div>
             
-            <div class="version-manager-foot">
-                <button class="btn btn-secondary" onclick="importVersionsFromFile()" title="파일에 담긴 버전을 목록에 더합니다">파일에서 불러오기</button>
-                <button class="btn btn-secondary" onclick="exportVersionsToFile()" title="모든 버전을 파일 하나로 내려받습니다">파일로 내보내기</button>
-                <button class="btn btn-primary" onclick="closeVersionManager()">닫기</button>
+            <div style="display: flex; gap: 10px; justify-content: space-between; position: absolute; bottom: 10px; left: 10px; right: 10px;">
+                <button class="btn btn-primary" onclick="importVersionsFromFile()">
+                    📁 버전 파일 불러오기
+                </button>
+                <button class="btn btn-secondary" onclick="closeVersionManager()">닫기</button>
             </div>
         </div>
     </div>
@@ -1192,7 +1198,7 @@
                 </div>
                 <div class="form-group wide">
                     <label>수행평가기준</label>
-                    <div id="coursePerformanceCriteria"></div>
+                    <div id="coursePerformanceCriteria" style="font-size:13px; color:#333; background:#f8f9fa; border-radius:6px; padding:8px 10px; min-height:32px;"></div>
                 </div>
                 <div class="form-group wide">
                     <label>상세내용</label>
@@ -1209,38 +1215,38 @@
         </div>
     </div>
     <!-- 이미지 내보내기 모듈 -->
-    <script src="image-export.js?v=2.17.1"></script>
-    <script src="edit-lock.js?v=2.17.1"></script>
-    <script src="js/01-base.js?v=2.17.1"></script>
-    <script src="js/02-startup.js?v=2.17.1"></script>
-    <script src="js/03-courses-matrix.js?v=2.17.1"></script>
-    <script src="js/04-titles-stats.js?v=2.17.1"></script>
-    <script src="js/05-curriculum.js?v=2.17.1"></script>
-    <script src="js/06-versions.js?v=2.17.1"></script>
-    <script src="js/07-curriculum-arrows.js?v=2.17.1"></script>
-    <script src="js/08-version-manager.js?v=2.17.1"></script>
-    <script src="js/09-common-values.js?v=2.17.1"></script>
-    <script src="js/10-tables-filters.js?v=2.17.1"></script>
-    <script src="js/11-mobile.js?v=2.17.1"></script>
-    <script src="js/12-value-graph.js?v=2.17.1"></script>
-    <script src="js/13-undo.js?v=2.17.1"></script>
-    <script src="js/14-compare.js?v=2.17.1"></script>
-    <script src="js/15-criteria-coverage.js?v=2.17.1"></script>
-    <script src="js/16-value-views.js?v=2.17.1"></script>
-    <script src="js/17-backup.js?v=2.17.1"></script>
-    <script src="js/18-plan-check.js?v=2.17.1"></script>
-    <script src="js/19-report.js?v=2.17.1"></script>
-    <script src="js/20-fit-page.js?v=2.17.1"></script>
-    <script src="js/21-legend-focus.js?v=2.17.1"></script>
-    <script src="js/22-draft-views.js?v=2.17.1"></script>
-    <script src="js/23-value-drag.js?v=2.17.1"></script>
-    <script src="js/24-top-bar.js?v=2.17.1"></script>
-    <script src="js/25-fit-lens.js?v=2.17.1"></script>
+    <script src="image-export.js?v=2.17.2"></script>
+    <script src="edit-lock.js?v=2.17.2"></script>
+    <script src="js/01-base.js?v=2.17.2"></script>
+    <script src="js/02-startup.js?v=2.17.2"></script>
+    <script src="js/03-courses-matrix.js?v=2.17.2"></script>
+    <script src="js/04-titles-stats.js?v=2.17.2"></script>
+    <script src="js/05-curriculum.js?v=2.17.2"></script>
+    <script src="js/06-versions.js?v=2.17.2"></script>
+    <script src="js/07-curriculum-arrows.js?v=2.17.2"></script>
+    <script src="js/08-version-manager.js?v=2.17.2"></script>
+    <script src="js/09-common-values.js?v=2.17.2"></script>
+    <script src="js/10-tables-filters.js?v=2.17.2"></script>
+    <script src="js/11-mobile.js?v=2.17.2"></script>
+    <script src="js/12-value-graph.js?v=2.17.2"></script>
+    <script src="js/13-undo.js?v=2.17.2"></script>
+    <script src="js/14-compare.js?v=2.17.2"></script>
+    <script src="js/15-criteria-coverage.js?v=2.17.2"></script>
+    <script src="js/16-value-views.js?v=2.17.2"></script>
+    <script src="js/17-backup.js?v=2.17.2"></script>
+    <script src="js/18-plan-check.js?v=2.17.2"></script>
+    <script src="js/19-report.js?v=2.17.2"></script>
+    <script src="js/20-fit-page.js?v=2.17.2"></script>
+    <script src="js/21-legend-focus.js?v=2.17.2"></script>
+    <script src="js/22-draft-views.js?v=2.17.2"></script>
+    <script src="js/23-value-drag.js?v=2.17.2"></script>
+    <script src="js/24-fit-lens.js?v=2.17.2"></script>
+    <script src="js/25-tab-tools.js?v=2.17.2"></script>
     <!-- 변경이력 floating 버튼 삭제 -->
-    <div id="changeHistoryPanel" style="display:none;position:fixed;top:120px;right:40px;width:360px;min-width:360px;max-width:360px;min-height:120px;height:380px;max-height:80vh;z-index:1002;background:#fff;overflow:hidden;">
-        <div id="changeHistoryPanelHeader">
-            <span>변경 이력</span>
-            <button type="button" class="close-btn" onclick="toggleChangeHistoryPanel()" aria-label="닫기">×</button>
+    <div id="changeHistoryPanel" style="display:none;position:fixed;top:120px;right:40px;width:360px;min-width:360px;max-width:360px;min-height:120px;height:380px;max-height:80vh;z-index:1002;background:linear-gradient(120deg,#f8fafc 80%,#e3f0ff 100%);box-shadow:0 4px 24px rgba(0,0,0,0.18);border-radius:14px;overflow:hidden;">
+        <div id="changeHistoryPanelHeader" style="cursor:move;padding:8px 14px 8px 14px;background:#1976d2;color:#fff;font-weight:bold;border-radius:14px 14px 0 0;user-select:none;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:14px;letter-spacing:0.5px;">변경 이력</span>
+            <button onclick="toggleChangeHistoryPanel()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;width:28px;height:28px;border-radius:50%;transition:background 0.15s;">×</button>
         </div>
         <div style="padding:0;overflow:auto;max-height:calc(100% - 100px);">
             <ul id="changeHistoryPanelList" class="change-history-list" style="list-style:none;margin:0;padding:0;">
@@ -1248,9 +1254,14 @@
             </ul>
         </div>
         <!-- 변경이력 확정 버튼 영역 -->
-        <div id="changeHistoryActions" style="display:none;">
-            <button type="button" id="resetChangesBtn" class="btn btn-secondary" onclick="resetAllChanges()" title="모든 변경을 취소하고 처음 상태로 되돌립니다">모두 되돌리기</button>
-            <button type="button" id="confirmChangesBtn" class="btn btn-primary" onclick="confirmAllChanges()" title="지금 상태를 새 기준으로 삼고 변경 표시를 지웁니다">모두 확정</button>
+        <div id="changeHistoryActions" style="padding:6px 12px;border-top:1px solid #e0e0e0;background:#f8f9fa;display:none;">
+            <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;">
+                <span style="font-size:12px;color:#666;">변경사항이 있습니다</span>
+                <div style="display:flex;gap:6px;">
+                    <button id="confirmChangesBtn" onclick="confirmAllChanges()" style="background:#28a745;color:#fff;border:none;padding:6px 12px;border-radius:4px;font-size:11px;cursor:pointer;font-weight:bold;transition:background 0.2s;" onmouseover="this.style.background='#218838'" onmouseout="this.style.background='#28a745'">확정</button>
+                    <button id="resetChangesBtn" onclick="resetAllChanges()" style="background:#6c757d;color:#fff;border:none;padding:6px 12px;border-radius:4px;font-size:11px;cursor:pointer;transition:background 0.2s;" onmouseover="this.style.background='#5a6268'" onmouseout="this.style.background='#6c757d'">초기화</button>
+                </div>
+            </div>
         </div>
         <!-- 왼쪽 아래 리사이저 추가 -->
         <div id="changeHistoryResizerLeft" style="position:absolute;bottom:0;left:0;width:16px;height:16px;cursor:sw-resize;z-index:1003;">

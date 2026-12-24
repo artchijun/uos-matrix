@@ -63,6 +63,7 @@ function fitPage() {
     const toggle = document.getElementById('fitToggle');
     if (toggle) toggle.setAttribute('aria-pressed', fitOn);
     const tab = document.querySelector('.content.active');
+    if (!on && tab?.id === 'matrix') updateFontSize(); // 매트릭스는 처음 그릴 때 기본 글자 크기가 적용되지 않는다
     if (!on || !tab || tab.id === 'drafts') return; // 새 보기는 스스로 높이를 맞춘다
     body.classList.remove('fit-over');
     if (tab.id === 'commonValues') fitValueGraph();

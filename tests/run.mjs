@@ -301,19 +301,19 @@ test('색상 범례를 가리키면 그 분야의 과목만 또렷하다', async
         await page.waitForTimeout(600);
         const clear = () => page.evaluate(t => [...document.querySelectorAll(`#${t} .course-block`)].filter(b => Number(getComputedStyle(b).opacity) > 0.5).map(b => b.dataset.field), tab);
         const all = (await clear()).length;
-        await page.hover(`#topFilters [data-tab="${tab}"] .color-legend-item[data-key="역사"]`);
+        await page.hover(`#${tab} .color-legend-item[data-key="역사"]`);
         await page.waitForTimeout(400);
         const shown = await clear();
         yes(shown.length > 2 && shown.length < all && shown.every(f => f === '역사'), `${tab} ${shown}`);
         await page.mouse.move(5, 5);
         await page.waitForTimeout(400);
         same((await clear()).length, all, `${tab} 벗어나면 되돌아온다`);
-        await page.click(`#topFilters [data-tab="${tab}"] .color-legend-item[data-key="도시"]`);
+        await page.click(`#${tab} .color-legend-item[data-key="도시"]`);
         await page.mouse.move(5, 5);
         await page.evaluate(t => (t === 'curriculum' ? renderCurriculumTable() : renderCommonValuesTable()), tab);
         await page.waitForTimeout(400);
         yes((await clear()).every(f => f === '도시'), `${tab} 고정`);
-        await page.click(`#topFilters [data-tab="${tab}"] .color-legend-item[data-key="도시"]`);
+        await page.click(`#${tab} .color-legend-item[data-key="도시"]`);
         await page.mouse.move(5, 5);
         await page.waitForTimeout(400);
         same((await clear()).length, all, `${tab} 고정 풀기`);
@@ -412,7 +412,7 @@ test('편집을 시작하면 매트릭스와 이수모형을 바로 고칠 수 �
     const old = await marks();
     await mark();
     yes(await marks() !== old, '매트릭스 누르기');
-    await page.click('.top-view button:has-text("표 수정")');
+    await page.click('#editModeToggle');
     await page.evaluate(() => { showTab('curriculum'); showTab('matrix'); });
     same(await page.evaluate(() => isEditModeMatrix), false, '직접 끈 탭');
 });
@@ -427,39 +427,29 @@ test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => 
     yes((await place()).bottom <= 845, `설명이 화면 밖 ${JSON.stringify(await place())}`);
 });
 
-test('윗줄 단추와 메뉴가 원래 기능을 부른다', async () => {
+test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () => {
     const page = await openApp();
-    // 잠긴 채로도 저장과 변경 이력이 보이고, 저장을 누르면 비밀번호를 묻는다
-    await page.click('.top-history');
-    yes(await page.isVisible('#changeHistoryPanel'), '변경 이력');
-    await page.click('.top-history');
-    same(await page.isVisible('#changeHistoryPanel'), false, '변경 이력 닫기');
-    await page.click('.top-bar .btn-save');
-    yes(await page.isVisible('#editLockDialog'), '잠긴 채 저장');
+    const seen = async selectors => { for (const s of selectors) yes(await page.locator(s).first().isVisible(), `${s} 안 보임`); };
+    await page.evaluate(() => showTab('matrix'));
+    await seen(['text=버전 관리', 'text=변경 이력', '#editLockButton', '#fitToggle', '#viewModeToggleMatrix', '#fullscreen-text']);
     await unlock(page);
-    for (const width of [1024, 1280, 1366, 1920]) {
+    await seen(['.btn-save', 'text=새 버전으로 저장', '#editModeToggle']);
+    same(await page.locator('img[alt="uosarch 로고"]').count(), 0, '로고');
+    for (const width of [1280, 1366, 1744]) {
         await page.setViewportSize({ width, height: 800 });
-        for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis', 'drafts']) {
+        for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
             await page.evaluate(t => showTab(t), tab);
-            await page.waitForTimeout(250);
-            const bad = await page.evaluate(() => [...document.querySelectorAll('.top-bar button')].filter(b => b.offsetParent && (b.getBoundingClientRect().right > innerWidth || b.offsetHeight > 48)).map(b => b.textContent.trim()));
-            same(bad, [], `${width}px ${tab} 넘치거나 꺾인 단추`);
+            await page.waitForTimeout(200);
+            const rows = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabs button')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return r.right > innerWidth ? '넘침' : r.height > 45 ? '꺾임' : Math.round((r.top + r.height / 2) / 12); }))]);
+            same(rows.length, 1, `${width} ${tab} 한 줄 ${rows}`);
         }
     }
     await page.evaluate(() => showTab('matrix'));
-    const menu = async (name, item) => { await page.click(`.top-bar [data-menu=${name}]`); await page.click(`#topMenu button:has-text("${item}")`); await page.waitForTimeout(300); };
-    await menu('version', '버전 고르기');
-    same(await page.innerText('#versionManagerModal h2'), '버전 관리', '버전 창');
+    await page.click('#fullscreen-text');
+    yes(await page.locator('#matrix > .matrix-controls #fullscreen-text').isVisible(), '전체 화면에서 단추가 제자리');
     await page.keyboard.press('Escape');
-    await menu('version', '새 버전으로 저장');
-    yes(await page.isVisible('#versionSaveForm'), '새 버전 창');
-    await page.keyboard.press('Escape');
-    const press = async name => { await page.click(`.top-view button:has-text("${name}")`); await page.waitForTimeout(300); return page.getAttribute(`.top-view button:has-text("${name}")`, 'aria-pressed'); };
-    same([await press('변경 표시'), await press('변경 표시')], ['false', 'true'], '변경 표시');
-    same([await press('표 수정'), await press('표 수정')], ['false', 'true'], '표 수정');
-    await press('전체 화면');
-    yes(await page.evaluate(() => !!document.querySelector('#matrix.fullscreen-active')), '전체 화면');
-    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    yes(await page.locator('.tabs #fullscreen-text').isVisible(), '전체 화면을 나오면 탭 줄');
     await page.click('#fitToggle');
     await page.waitForTimeout(300);
     same(await page.evaluate(() => getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize), '12px', '맞춤을 끈 글자');

@@ -28,7 +28,7 @@ const LENS_TABLES = {
         const c = cell.getBoundingClientRect(), t = table.getBoundingClientRect(), first = [...cell.parentElement.cells].find(x => x.offsetWidth && x.rowSpan === 1).getBoundingClientRect();
         place(row, { left: first.left, top: c.top, width: t.right - first.left, height: c.height });
         if (info?.column) place(column, { left: c.left, top: t.top, width: c.width, height: t.height }); else column.hidden = true;
-        note.hidden = !info || (fitManual[topTab()] || fitLast[topTab()]?.font || 12) >= LENS_BELOW;
+        note.hidden = !info || parseFloat(getComputedStyle(cell).fontSize) >= LENS_BELOW;
         if (note.hidden) return;
         note.replaceChildren(...[['b', info.title], ['small', info.side], info.text && ['span', info.text], info.mark && ['i', info.mark]].filter(Boolean).map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text })));
         move(event);
