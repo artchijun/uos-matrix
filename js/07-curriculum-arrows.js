@@ -108,18 +108,26 @@ function routeMoveLines(table, toLocal) {
     });
     // 같은 길에서 겹치는 구간이 있는 선끼리 자리를 나눈다
     const lanes = {};
-    const claim = (key, start, end) => {
+    // 길의 양쪽에 실제로 비어 있는 폭. 좁은 화면에서는 이만큼만 비켜난다
+    const all = blocks.map(b => ({ ...box(b) }));
+    // 소계 숫자처럼 칸에 바로 적힌 글도 가로로 지날 때 피한다
+    const range = document.createRange();
+    const texts = [...table.querySelectorAll('tbody td')].filter(c => c.textContent.trim() && !c.querySelector('.course-block')).map(c => { range.selectNodeContents(c); return box(range); });
+    const roomX = gate => { const x = gates[gate], near = (list, d) => Math.max(0, Math.min(12, ...list.map(d))); return [near(all.filter(b => b.right <= x + 2 && b.right > x - 40), b => x - b.right), near(all.filter(b => b.left >= x - 2 && b.left < x + 40), b => b.left - x)]; };
+    const roomY = (y, x1, x2) => { const over = [...all, ...texts].filter(b => b.right > Math.min(x1, x2) && b.left < Math.max(x1, x2)), near = (list, d) => Math.max(0, Math.min(12, ...list.map(d))); return [near(over.filter(b => b.y < y), b => y - b.bottom), near(over.filter(b => b.y > y), b => b.top - y)]; };
+    const claim = (key, start, end, room) => {
         const used = lanes[key] = lanes[key] || [], range = [Math.min(start, end) - 4, Math.max(start, end) + 4];
         // 칸 테두리 위(0)는 비워 둔다. 표 선과 섞여 보이기 때문이다
-        const free = [1, -1, 2, -2].find(n => !used.some(u => u.n === n && u.range[0] < range[1] && u.range[1] > range[0])) ?? 1;
+        const wide = room[1] >= room[0] ? [1, -1, 2, -2] : [-1, 1, -2, 2];
+        const free = wide.find(n => !used.some(u => u.n === n && u.range[0] < range[1] && u.range[1] > range[0])) ?? wide[0];
         used.push({ n: free, range });
-        return Math.sign(free) * (MOVE_LINE.side + (Math.abs(free) - 1) * MOVE_LINE.lane);
+        return Math.sign(free) * Math.min(MOVE_LINE.side + (Math.abs(free) - 1) * MOVE_LINE.lane, Math.max(0, room[free > 0 ? 1 : 0] - 0.8));
     };
     return lines.map(line => {
         const { a, b, out, into, floor } = line;
-        const x1 = gates[out] + claim(`v${out}`, a.y, floor ?? b.y);
-        const y = floor === null ? null : floor + claim(`h${Math.round(floor)}`, gates[out], gates[into]);
-        const x2 = floor === null ? x1 : gates[into] + claim(`v${into}`, floor, b.y);
+        const x1 = gates[out] + claim(`v${out}`, a.y, floor ?? b.y, roomX(out));
+        const y = floor === null ? null : floor + claim(`h${Math.round(floor)}`, gates[out], gates[into], roomY(floor, gates[out], gates[into]));
+        const x2 = floor === null ? x1 : gates[into] + claim(`v${into}`, floor, b.y, roomX(into));
         const start = { x: x1 > (a.left + a.right) / 2 ? a.right : a.left, y: a.y }, end = { x: x2 > (b.left + b.right) / 2 ? b.right : b.left, y: b.y };
         const points = [start, { x: x1, y: a.y }, ...(y === null ? [] : [{ x: x1, y }, { x: x2, y }]), { x: x2, y: b.y }, end];
         return { ...line, points, facing: end.x < x2 ? -1 : 1 };

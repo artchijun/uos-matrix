@@ -563,7 +563,8 @@ test('옮긴 과목의 선이 과목 이름을 지나지 않고, 가리키면 �
         await page.waitForTimeout(900);
         const found = await page.evaluate(() => {
             const svg = document.getElementById('moveArrowsCanvas'), blocks = [...document.querySelectorAll('#curriculum .course-block')], o = svg.getBoundingClientRect();
-            const hit = [...svg.querySelectorAll('.line')].flatMap(path => { const n = path.getTotalLength(), over = new Set(); for (let i = 0; i <= n; i += 2) { const q = path.getPointAtLength(i), x = q.x + o.left, y = q.y + o.top; blocks.forEach(b => { const r = b.getBoundingClientRect(); if (x > r.left + 3 && x < r.right - 3 && y > r.top + 3 && y < r.bottom - 3) over.add(b.textContent); }); } return [...over]; });
+            const sums = [...document.querySelectorAll('#curriculum tbody td:not([colspan])')].filter(c => /^\d+$/.test(c.textContent.trim())).map(c => { const g = document.createRange(); g.selectNodeContents(c); return { textContent: c.textContent, getBoundingClientRect: () => g.getBoundingClientRect() }; });
+            const hit = [...svg.querySelectorAll('.line')].flatMap(path => { const n = path.getTotalLength(), over = new Set(); for (let i = 0; i <= n; i += 2) { const q = path.getPointAtLength(i), x = q.x + o.left, y = q.y + o.top; [...blocks, ...sums].forEach(b => { const r = b.getBoundingClientRect(); if (x > r.left + 3 && x < r.right - 3 && y > r.top + 3 && y < r.bottom - 3) over.add(b.textContent); }); } return [...over]; });
             const moved = blocks.filter(b => b.classList.contains('ghost') && blocks.some(c => !c.classList.contains('ghost') && !c.classList.contains('deleted') && c.dataset.courseId === b.dataset.courseId && c.closest('td') !== b.closest('td'))).length;
             return { hit, lines: svg.querySelectorAll('g').length, moved };
         });
