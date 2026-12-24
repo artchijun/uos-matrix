@@ -1455,7 +1455,7 @@ function updateCoursesOrderFromDOM() {
 }
 
 // 이수모형 폰트 사이즈 조정 기능
-let currentCurriculumFontSize = parseInt(localStorage.getItem('currentCurriculumFontSize')) || 14;
+let currentCurriculumFontSize = parseInt(localStorage.getItem('currentCurriculumFontSize')) || 12;
 
 function increaseCurriculumFontSize() {
     if (currentCurriculumFontSize < 20) {

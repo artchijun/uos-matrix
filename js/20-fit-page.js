@@ -5,7 +5,7 @@
    --fit-pad  칸의 위아래 여백(글자 크기의 배수). 글자가 충분히 큰데 자리가 남으면 여백을 늘린다
    가장 작은 글자로도 넘치거나 사용자가 글자를 키우면 스크롤되게 둔다. */
 
-const FIT_FONT = { min: 5, max: 14 };
+const FIT_FONT = { min: 5, max: 12 }; // 기본은 12px, 들어가지 않을 때만 줄인다
 const FIT_MANUAL = { min: 5, max: 22 };
 const FIT_PAD = { min: 0.01, max: 0.75 };
 const fitScreen = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
