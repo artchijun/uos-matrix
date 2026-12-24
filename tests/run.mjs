@@ -374,6 +374,40 @@ test('분포 막대가 모든 과목을 한 번씩 세고 교양을 따로 둔�
     yes((await page.textContent('#distTip')).length > 20, '과목명 설명');
 });
 
+test('편집을 시작하면 매트릭스와 이수모형을 바로 고칠 수 있다', async () => {
+    const page = await openApp(DESKTOP);
+    const term = () => page.evaluate(() => courses.find(c => c.courseName === '건축비평').yearSemester);
+    const marks = () => page.evaluate(() => JSON.stringify(matrixData));
+    const drag = async () => {
+        const a = await page.locator('.curriculum-table .course-block', { hasText: '건축비평' }).first().boundingBox();
+        const b = await page.locator('[id="cell-전공선택-이론-5-1"]').boundingBox();
+        await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+        await page.mouse.move(a.x + a.width, a.y + 4, { steps: 4 });
+        await page.waitForTimeout(700); // 끄는 동안 표가 다시 그려지면 놓을 수 없다
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+        await page.waitForTimeout(500);
+    };
+    const mark = async () => { await page.locator('#matrixTableBody tr').nth(3).locator('td[data-course-name]').nth(3).click(); await page.waitForTimeout(300); };
+    await page.evaluate(() => showTab('curriculum'));
+    await page.waitForTimeout(700);
+    const before = await term();
+    await drag();
+    same(await term(), before, '잠긴 채');
+    yes(await page.evaluate(() => document.body.innerText.includes('끌어 옮기려면')), '잠긴 채 안내');
+    await unlock(page);
+    await page.waitForTimeout(500);
+    await drag();
+    same(await term(), '5-1', '이수모형 끌기');
+    await page.evaluate(() => showTab('matrix'));
+    await page.waitForTimeout(500);
+    const old = await marks();
+    await mark();
+    yes(await marks() !== old, '매트릭스 누르기');
+    await page.click('#editModeToggle');
+    await page.evaluate(() => { showTab('curriculum'); showTab('matrix'); });
+    same(await page.evaluate(() => isEditModeMatrix), false, '직접 끈 탭');
+});
+
 test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => {
     const page = await openApp(PHONE);
     await page.evaluate(() => { valueView.mode = 'map'; showTab('commonValues'); });

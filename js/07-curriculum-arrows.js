@@ -832,7 +832,9 @@ function initResizeObserver() {
     // ResizeObserver가 지원되는지 확인
     if (typeof ResizeObserver !== 'undefined') {
         try {
-            // 새로운 ResizeObserver 생성
+            // 폭이 바뀌면 표를 다시 그리고, 높이만 바뀌면 화살표만 고친다.
+            // 높이 때문에 표를 다시 그리면 끌고 있던 과목이 사라져 놓을 수 없게 된다
+            let drawnWidth = curriculumContent.clientWidth;
             resizeObserver = new ResizeObserver(entries => {
                 const curriculumTab = document.getElementById('curriculum');
                 const curriculumTabBtn = document.querySelector('.tab-btn[onclick*="curriculum"]');
@@ -845,7 +847,10 @@ function initResizeObserver() {
                     clearTimeout(resizeTimer);
                     
                     resizeTimer = setTimeout(() => {
-                        // 이수모형표 재렌더링
+                        const width = curriculumContent.clientWidth;
+                        if (!width) return;
+                        if (Math.abs(width - drawnWidth) < 2) return drawMoveArrows(getMovedCoursesForGhost());
+                        drawnWidth = width;
                         renderCurriculumTable();
                     }, 250);
                 }

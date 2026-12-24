@@ -144,26 +144,54 @@ window.addEventListener('DOMContentLoaded', () => {
     scheduleFit();
 });
 
-/* ---------- 공통가치 표에서 과목 끌기 ----------
-   편집을 시작하면 '표 수정 켜기'를 따로 누르지 않아도 바로 끌 수 있다. 잠겨 있을 때 끌면 방법을 알려 준다 */
-function openValueDragging() {
-    if (isEditor && !isEditModeCommonValues && !isTouchLayout() && document.getElementById('commonValues').classList.contains('active')) toggleEditModeCommonValues();
+/* ---------- 편집을 시작하면 바로 고칠 수 있게 ----------
+   매트릭스, 이수모형, 공통가치는 '표 수정 켜기'를 따로 누르지 않아도 된다. 탭을 열 때 저절로 켠다.
+   사용자가 직접 끈 탭은 편집을 끝낼 때까지 다시 켜지 않는다. 잠겨 있을 때 고치려 하면 방법을 알려 준다 */
+const EDIT_TABS = {
+    matrix: { button: 'editModeToggle', on: () => isEditModeMatrix, toggle: () => toggleEditMode() },
+    curriculum: { button: 'editModeToggleCurriculum', on: () => isEditModeCurriculum, toggle: () => toggleEditModeCurriculum() },
+    commonValues: { button: 'editModeToggleCommonValues', on: () => isEditModeCommonValues, toggle: () => toggleEditModeCommonValues() }
+};
+const editTurnedOff = new Set();
+
+function openTabEditing() {
+    const id = document.querySelector('.content.active')?.id, tab = EDIT_TABS[id];
+    if (tab && isEditor && !tab.on() && !isTouchLayout() && !editTurnedOff.has(id)) tab.toggle();
 }
 
-const showTabBeforeDragging = showTab;
-showTab = function(...args) { showTabBeforeDragging.apply(this, args); openValueDragging(); };
-const setEditorBeforeDragging = setEditor;
-setEditor = function(on) { setEditorBeforeDragging(on); if (on) openValueDragging(); };
+const showTabBeforeEditing = showTab;
+showTab = function(...args) { showTabBeforeEditing.apply(this, args); openTabEditing(); };
+const setEditorBeforeEditing = setEditor;
+setEditor = function(on) {
+    setEditorBeforeEditing(on);
+    if (on) openTabEditing(); else editTurnedOff.clear();
+};
+window.addEventListener('DOMContentLoaded', () => Object.entries(EDIT_TABS).forEach(([id, tab]) => {
+    // 단추의 onclick이 먼저 돌아 상태가 바뀐 뒤다
+    document.getElementById(tab.button)?.addEventListener('click', () => { if (isEditor) editTurnedOff[tab.on() ? 'delete' : 'add'](id); });
+}));
 
+const howToEdit = what => showToast(isEditor ? `${what} '표 수정 켜기'를 눌러 주세요.` : `${what} 오른쪽 위 '편집 시작'을 먼저 눌러 주세요.`);
+
+// 잠긴 채 과목을 끌 때
 document.addEventListener('pointerdown', down => {
-    if (isEditModeCommonValues || !down.target.closest?.('.value-table-side .course-block')) return;
+    const id = down.target.closest?.('.curriculum-table .course-block') ? 'curriculum' : down.target.closest?.('.value-table-side .course-block') ? 'commonValues' : null;
+    if (!id || EDIT_TABS[id].on() || isTouchLayout()) return;
     const move = e => {
         if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 14) return;
         stop();
-        showToast(isEditor ? "과목을 끌어 배정하려면 '표 수정 켜기'를 눌러 주세요." : "과목을 끌어 배정하려면 오른쪽 위 '편집 시작'을 먼저 눌러 주세요.");
+        howToEdit(id === 'curriculum' ? '과목을 끌어 옮기려면' : '과목을 끌어 배정하려면');
     };
     const stop = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', stop); document.removeEventListener('pointercancel', stop); };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', stop);
     document.addEventListener('pointercancel', stop);
+});
+
+// 잠긴 채 매트릭스의 기준 칸을 누를 때. 보기만 하는 사람을 귀찮게 하지 않도록 한 번만
+let matrixHintShown = false;
+document.addEventListener('click', e => {
+    if (matrixHintShown || isEditModeMatrix || isTouchLayout() || !e.target.closest?.('#matrixTableBody td[data-course-name]')) return;
+    matrixHintShown = true;
+    howToEdit('표시를 고치려면');
 });

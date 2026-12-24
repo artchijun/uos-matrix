@@ -1128,16 +1128,8 @@ function showTab(tabName, event) {
     
     // 이수모형 탭 클릭 시 변경이력 처리
     if (tabName === 'curriculum') {
-        // 변경이력이 있을 때만 모달 팝업 + 표 갱신
-        if (Array.isArray(changeHistory) && changeHistory.length > 0) {
-            getCurrentDiffSummary();
-            setTimeout(() => {
-                renderCurriculumTable();
-            }, 100);
-        } else {
-            getCurrentDiffSummary();
-            renderCurriculumTable();
-        }
+        getCurrentDiffSummary();
+        renderCurriculumTable();
         
         // 색상 기준 스위치 UI 동기화
         const slider = document.getElementById('toggleSliderCurriculum');
