@@ -440,8 +440,10 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
         for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
             await page.evaluate(t => showTab(t), tab);
             await page.waitForTimeout(200);
-            const rows = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabs button')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return r.right > innerWidth ? '넘침' : r.height > 45 ? '꺾임' : Math.round((r.top + r.height / 2) / 12); }))]);
-            same(rows.length, 1, `${width} ${tab} 한 줄 ${rows}`);
+            const spread = await page.evaluate(() => { const r = [...document.querySelectorAll('.tabs button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()), y = r.map(q => q.top + q.height / 2); return [Math.round(Math.max(...y) - Math.min(...y)), Math.round(Math.max(...r.map(q => q.height))), r.some(q => q.right > innerWidth)]; });
+            yes(spread[0] <= 10 && spread[1] <= 45 && !spread[2], `${width} ${tab} 한 줄이 아님 ${spread}`);
+            const spare = await page.evaluate(() => { const r = document.querySelector('.tab-tools:not([hidden])').getBoundingClientRect().left, tabs = [...document.querySelectorAll('.tabs > .tab')]; return Math.round(r - tabs.at(-1).getBoundingClientRect().right); });
+            yes(spare >= 20, `${width} ${tab} 탭과 단추 사이 ${spare}px (글꼴 폭 차이를 견딜 여유)`);
         }
     }
     await page.evaluate(() => showTab('matrix'));
@@ -475,6 +477,19 @@ test('지우기 전에 앱의 확인창으로 묻고, 취소하면 그대로 둔
     same(await count(), first, '되돌리기');
     await page.evaluate(() => showModal());
     same(await page.isVisible('#deleteCourseBtn'), false, '새 과목 창의 삭제 단추');
+});
+
+test('한 화면 맞춤은 화면 아래에 빈 자리를 남기지 않는다', async () => {
+    const page = await openApp();
+    for (const [width, height] of [[1366, 768], [1744, 900]]) {
+        await page.setViewportSize({ width, height });
+        for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
+            await page.evaluate(t => showTab(t), tab);
+            await page.waitForTimeout(900);
+            const [gap, over] = await page.evaluate(() => [Math.round(innerHeight - Math.max(...[...document.querySelectorAll('.content.active :is(table, .table-container, .chart-wrapper)')].map(e => e.getBoundingClientRect().bottom))), document.documentElement.scrollHeight - innerHeight]);
+            yes(gap >= 0 && gap <= 10 && over <= 0, `${width} ${tab} 아래 ${gap}px, 넘침 ${over}px`);
+        }
+    }
 });
 
 test('한 화면 맞춤에서 가리킨 칸을 큰 글자로 보여 준다', async () => {

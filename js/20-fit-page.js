@@ -44,10 +44,13 @@ function showFitFont(id, font) {
     document.getElementById('fitFontUp').disabled = font >= FIT_MANUAL.max;
 }
 
+// 문서 맨 위부터의 거리. 탭이 떠오르는 움직임(transform)에 흔들리지 않게 offsetTop으로 잰다
+const topOf = el => (el ? el.offsetTop + topOf(el.offsetParent) : 0);
+
 // 공통가치 탭의 왼쪽: 그래프를 남은 높이에 꼭 맞춘다. 그래프 밑의 단추 줄과 설명 줄 몫은 빼 둔다
 function getGraphRoom(root) {
-    const below = (root.querySelector('.bubble-bar')?.offsetHeight || 40) + 102;
-    return Math.max(260, Math.round(innerHeight - (root.getBoundingClientRect().top + scrollY) - below));
+    const below = (root.querySelector('.bubble-bar')?.offsetHeight || 40) + 81;
+    return Math.max(260, Math.round(innerHeight - topOf(root) - below));
 }
 
 function fitValueGraph() {
@@ -70,7 +73,7 @@ function fitPage() {
 
     // 머리 부분 아래로 남은 높이에 들어가는지 본다
     const box = tab.querySelector('.fit-box') || tab.querySelector('.table-container');
-    const room = innerHeight - (box.getBoundingClientRect().top + scrollY) - ({ analysis: 40, commonValues: 50, curriculum: 34 }[tab.id] || 26);
+    const room = innerHeight - topOf(box) - ({ analysis: 19, commonValues: 29 }[tab.id] || 5);
     const tables = [...tab.querySelectorAll('table')].filter(t => t.offsetHeight);
     // 이수모형의 화살표 그림판은 앞서 맞춘 크기로 남아 있어 상자 높이로는 잴 수 없다. 표와 점검 상자의 끝으로 잰다
     const ends = tab.id === 'analysis' ? [...tables, ...tab.querySelectorAll('.coverage-unmarked, .check-item:last-child')] : tables;
@@ -86,6 +89,7 @@ function fitPage() {
         while (high - low > step) { const mid = (low + high) / 2; if (test(mid)) low = mid; else high = mid; }
         return low;
     };
+    tab.querySelectorAll('.fit-grow').forEach(t => t.classList.remove('fit-grow'));
     body.classList.add('fit-measuring'); // 크기가 부드럽게 바뀌는 효과를 끄고 잰다
     body.style.setProperty('--fit-room', `${room}px`);
     // 지난번 값이 아직도 꼭 맞으면 그대로 쓴다
@@ -100,6 +104,13 @@ function fitPage() {
     if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(FIT_PAD, 0.02, v => works(manual, v)) : 0.15 };
     apply(next.font, next.pad);
     body.classList.toggle('fit-over', !fits());
+    // 줄 높이가 정수로 떨어지고 남은 자투리는 가장 큰 표의 줄들에 나눠 준다
+    const spare = Math.floor(room - Math.max(...ends.map(e => e.getBoundingClientRect().bottom - box.getBoundingClientRect().top)));
+    const main = tables.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a), tables[0]);
+    if (main && tab.id !== 'analysis' && spare > 0 && spare < 90) {
+        body.style.setProperty('--fit-grow', `${main.offsetHeight + spare}px`);
+        main.classList.add('fit-grow');
+    }
     showFitFont(tab.id, next.font);
     void body.offsetHeight;
     body.classList.remove('fit-measuring');

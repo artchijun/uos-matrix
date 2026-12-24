@@ -6879,3 +6879,15 @@ body.fit #matrixTable tbody tr:has(+ tr > td[rowspan]) > td { padding-bottom: 1.
     .tab-tools .btn, .tabs .fit-toggle { padding: 0 7px !important; font-size: 12.5px !important; }
     body.fit .tabs .fit-font button { padding-inline: 6px; }
 }
+
+/* 한 화면 맞춤: 표를 화면 끝까지 쓰고, 버전 표시는 제목 옆에 */
+body.fit .container { padding-bottom: 0 !important; }
+.main-header-content #appVersionBadge { position: static !important; margin-left: -6px; white-space: nowrap; }
+@media (min-width: 1024px) and (max-width: 1339px) and (hover: hover) and (pointer: fine) {
+    .tabs .tab { padding-inline: 6px !important; font-size: 13px !important; }
+    .tab-tools { gap: 3px; margin-right: 3px !important; }
+    .tab-tools .btn, .tabs .fit-toggle { padding: 0 5px !important; font-size: 12px !important; }
+    body.fit .tabs .fit-font { margin-right: 3px; }
+    body.fit .tabs .fit-font button { padding-inline: 4px; }
+}
+body.fit .content.active table.fit-grow { height: var(--fit-grow) !important; }
