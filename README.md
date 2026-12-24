@@ -60,6 +60,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/23-value-drag.js` | 학년별 흐름에서 과목을 끌어 공통가치 배정 |
 | `js/24-fit-lens.js` | 한 화면 맞춤에서 가리킨 줄과 칸 강조, 큰 글자 쪽지 |
 | `js/25-tab-tools.js` | 탭의 기능 단추를 글자 크기·한 화면 맞춤과 함께 탭 줄 오른쪽에 둠 (컴퓨터) |
+| `js/26-browser-fullscreen.js` | '전체 화면'에서 브라우저의 제목 표시줄과 주소창까지 숨김 |
 | `js/22-draft-views.js` | 임시 탭 '새 보기': 입면도, 과목 색인, 기준 직조 |
 | `image-export.js` | A3 가로 PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |

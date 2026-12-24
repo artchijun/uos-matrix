@@ -505,6 +505,27 @@ test('필터와 범례 줄의 높이와 글자가 탭마다 같다', async () =>
     }
 });
 
+test('전체 화면은 브라우저 화면까지 채우고 함께 돌아온다', async () => {
+    const page = await openApp();
+    const state = () => page.evaluate(() => [!!document.fullscreenElement, !!document.querySelector('.content.fullscreen-active')]);
+    for (const [tab, id] of [['matrix', '#fullscreen-text'], ['curriculum', '#curriculum-fullscreen-text'], ['commonValues', '#commonValues-fullscreen-text']]) {
+        await page.evaluate(t => showTab(t), tab);
+        await page.waitForTimeout(300);
+        await page.click(id);
+        await page.waitForTimeout(700);
+        same(await state(), [true, true], `${tab} 켜기`);
+        await page.click(id);
+        await page.waitForTimeout(700);
+        same(await state(), [false, false], `${tab} 화면 축소`);
+        await page.click(id);
+        await page.waitForTimeout(700);
+        await page.evaluate(() => document.exitFullscreen()); // 브라우저가 Esc로 끝낸 경우
+        await page.waitForTimeout(700);
+        same(await state(), [false, false], `${tab} Esc`);
+    }
+    same(page.failed, [], '오류');
+});
+
 test('한 화면 맞춤에서 가리킨 칸을 큰 글자로 보여 준다', async () => {
     const page = await openApp();
     await page.evaluate(() => showTab('matrix'));
