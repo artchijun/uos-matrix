@@ -1,15 +1,19 @@
 /* 한 화면 맞춤 (컴퓨터)
-   탭의 전체 내용이 스크롤 없이 보이도록 배치를 바꾸고(style.css의 body.fit), 들어가는 가장 큰 글자를 찾는다.
+   탭의 전체 내용이 스크롤 없이 보이도록 글자와 여백을 줄인다(style.css의 body.fit). 표의 구성은 원래 보기와 같다:
+   줄과 칸의 순서, 합친 칸, 블록을 쌓는 방향을 바꾸지 않는다.
    --fit      표의 글자 크기(px)
    --fit-pad  칸의 위아래 여백(글자 크기의 배수). 글자가 충분히 큰데 자리가 남으면 여백을 늘린다
-   가장 작은 글자로도 넘치면 억지로 줄이지 않고 스크롤되게 둔다. */
+   가장 작은 글자로도 넘치거나 사용자가 글자를 키우면 스크롤되게 둔다. */
 
-const FIT_FONT = { min: 8, max: 14 };
+const FIT_FONT = { min: 5, max: 14 };
+const FIT_MANUAL = { min: 5, max: 22 };
 const FIT_PAD = { min: 0.01, max: 0.75 };
 const fitScreen = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
 let fitOn = true;
 let fitTimer = 0;
 const fitLast = {}; // 탭마다 지난번에 찾은 값
+let fitManual = {}; // 탭마다 사용자가 정한 글자 크기
+try { fitManual = JSON.parse(localStorage.getItem('fitFont')) || {}; } catch (e) { /* 모두 자동 */ }
 try { fitOn = localStorage.getItem('fitPage') !== 'off'; } catch (e) { /* 처음 값 */ }
 
 const isFitActive = () => fitOn && fitScreen.matches && !document.fullscreenElement && !document.querySelector('.fullscreen-active');
@@ -21,42 +25,23 @@ function withoutFit(work) {
     try { return work(); } finally { if (had) document.body.classList.add('fit'); }
 }
 
-// 교과목 표의 둘째 단 제목. 원래 제목 줄은 하나뿐이라 모양만 베끼고, 누르면 원래 제목을 누른 것으로 한다
-function syncCoursesHead() {
-    const table = document.getElementById('coursesTable');
-    const box = table.parentElement;
-    box.querySelector('.fit-head')?.remove();
-    const head = document.createElement('div');
-    head.className = 'fit-head';
-    head.setAttribute('aria-hidden', 'true');
-    [...table.tHead.rows[0].cells].forEach((th, i) => {
-        if (getComputedStyle(th).display === 'none') return;
-        const cell = document.createElement('div');
-        cell.className = `fit-c${i + 1}`;
-        cell.textContent = th.textContent.trim();
-        cell.onclick = () => th.click();
-        head.appendChild(cell);
-    });
-    box.appendChild(head);
-    table.style.setProperty('--fit-rows', Math.max(1, Math.ceil(table.tBodies[0].rows.length / 2)));
+// 글자 크기를 직접 정한다. 탭마다 따로 기억하고, 가운데를 누르면 자동(한 화면에 들어가는 가장 큰 글자)으로 돌아간다
+function stepFitFont(step) {
+    const id = document.querySelector('.content.active')?.id, now = fitManual[id] || fitLast[id]?.font;
+    if (!id || !now) return;
+    if (step) fitManual[id] = Math.min(FIT_MANUAL.max, Math.max(FIT_MANUAL.min, step > 0 ? Math.floor(now + 1) : Math.ceil(now - 1)));
+    else delete fitManual[id];
+    try { localStorage.setItem('fitFont', JSON.stringify(fitManual)); } catch (e) { /* 이번에만 */ }
+    fitPage();
 }
 
-// 매트릭스도 두 단이다. 여러 줄로 합쳐진 제목은 나눌 수 없어, 같은 글로 단마다 제목을 새로 만든다
-function syncMatrixHead() {
-    const table = document.getElementById('matrixTable');
-    const box = table.parentElement, rows = [...table.tHead.rows].map(r => [...r.cells].map(c => escapeHtml(c.textContent.trim())));
-    const groups = [...table.tHead.rows[1].cells].slice(5);
-    box.querySelector('.fit-head')?.remove();
-    const cells = rows[1].slice(0, 5).map((_, i) => `<div class="tall" style="grid-column:${i + 1}">${['구분', '학기', '번호', '과목명', '학점'][i]}</div>`).join('')
-        + groups.map((g, i) => `<div class="m${i}" style="grid-column:span ${g.colSpan}">${escapeHtml(g.textContent.trim())}</div>`).join('')
-        + `<div class="tall" style="grid-column:24">필수</div>`
-        + [2, 3].map(r => groups.flatMap((g, i) => Array(g.colSpan).fill(i)).map((group, i) => `<div class="m${group}${r === 3 ? ' name' : ''}" style="grid-area:${r} / ${i + 6}">${rows[r][i]}</div>`).join('')).join('');
-    const head = document.createElement('div');
-    head.className = 'fit-head fit-matrix-head';
-    head.setAttribute('aria-hidden', 'true');
-    head.innerHTML = `<div>${cells}</div><div>${cells}</div>`;
-    box.insertBefore(head, table);
-    table.style.setProperty('--fit-rows', Math.max(1, Math.ceil(table.tBodies[0].rows.length / 2)));
+function showFitFont(id, font) {
+    const manual = !!fitManual[id], value = document.getElementById('fitFontValue');
+    value.textContent = manual ? `${font}px` : `자동 ${Math.round(font * 10) / 10}px`;
+    value.classList.toggle('manual', manual);
+    value.title = manual ? '누르면 한 화면에 맞는 크기로 돌아갑니다' : '한 화면에 들어가는 가장 큰 글자입니다';
+    document.getElementById('fitFontDown').disabled = font <= FIT_MANUAL.min;
+    document.getElementById('fitFontUp').disabled = font >= FIT_MANUAL.max;
 }
 
 // 공통가치 탭의 왼쪽: 그래프를 남은 높이에 꼭 맞춘다. 그래프 밑의 단추 줄과 설명 줄 몫은 빼 둔다
@@ -79,13 +64,12 @@ function fitPage() {
     if (toggle) toggle.setAttribute('aria-pressed', fitOn);
     const tab = document.querySelector('.content.active');
     if (!on || !tab || tab.id === 'drafts') return; // 새 보기는 스스로 높이를 맞춘다
-    if (tab.id === 'courses') syncCoursesHead();
-    if (tab.id === 'matrix') syncMatrixHead();
+    body.classList.remove('fit-over');
     if (tab.id === 'commonValues') fitValueGraph();
 
     // 머리 부분 아래로 남은 높이에 들어가는지 본다
     const box = tab.querySelector('.fit-box') || tab.querySelector('.table-container');
-    const room = innerHeight - (box.getBoundingClientRect().top + scrollY) - ({ analysis: 40, commonValues: 50 }[tab.id] || 26);
+    const room = innerHeight - (box.getBoundingClientRect().top + scrollY) - ({ analysis: 40, commonValues: 50, curriculum: 34 }[tab.id] || 26);
     const tables = [...tab.querySelectorAll('table')].filter(t => t.offsetHeight);
     // 이수모형의 화살표 그림판은 앞서 맞춘 크기로 남아 있어 상자 높이로는 잴 수 없다. 표와 점검 상자의 끝으로 잰다
     const ends = tab.id === 'analysis' ? [...tables, ...tab.querySelectorAll('.coverage-unmarked, .check-item:last-child')] : tables;
@@ -95,8 +79,6 @@ function fitPage() {
     };
     const apply = (font, pad) => { body.style.setProperty('--fit', `${font}px`); body.style.setProperty('--fit-pad', `${pad}em`); };
     const works = (font, pad) => { apply(font, pad); return fits(); };
-    // 교과목 한 줄은 정해진 칸들과 기준 몇 글자를 더해 글자의 62배쯤이다. 단보다 길면 '삭제' 단추가 옆 단에 가려진다
-    const fontRange = tab.id === 'courses' ? { ...FIT_FONT, max: Math.min(FIT_FONT.max, Math.max(FIT_FONT.min, (box.clientWidth / 2 - 7) / 62)) } : FIT_FONT;
     const largest = (range, step, test) => {
         let low = range.min, high = range.max;
         if (test(high)) return high;
@@ -108,12 +90,16 @@ function fitPage() {
     // 지난번 값이 아직도 꼭 맞으면 그대로 쓴다
     const last = fitLast[tab.id];
     let next = last;
-    const stillBest = last && works(last.font, last.pad) && (last.pad < FIT_PAD.max ? !works(last.font, last.pad + 0.05) : last.font === fontRange.max) && last.font <= fontRange.max;
+    const stillBest = last && works(last.font, last.pad) && (last.pad < FIT_PAD.max ? !works(last.font, last.pad + 0.05) : last.font === FIT_FONT.max);
     if (!stillBest) {
-        const font = largest(fontRange, 0.15, v => works(v, FIT_PAD.min));
+        const font = largest(FIT_FONT, 0.15, v => works(v, FIT_PAD.min));
         next = fitLast[tab.id] = { font, pad: font > FIT_FONT.min ? largest(FIT_PAD, 0.02, v => works(font, v)) : FIT_PAD.min };
     }
+    const manual = fitManual[tab.id];
+    if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(FIT_PAD, 0.02, v => works(manual, v)) : 0.15 };
     apply(next.font, next.pad);
+    body.classList.toggle('fit-over', !fits());
+    showFitFont(tab.id, next.font);
     void body.offsetHeight;
     body.classList.remove('fit-measuring');
     if (tab.id === 'curriculum') {
@@ -139,7 +125,7 @@ function toggleFitPage() {
 window.addEventListener('DOMContentLoaded', () => {
     // 표를 다시 그리거나 창 크기, 탭, 전체 화면이 바뀌면 다시 맞춘다. 글자 크기를 바꾸는 일은 여기에 걸리지 않는다
     const watch = new MutationObserver(list => {
-        if (list.some(m => !m.target.closest?.('.fit-head, .bubble-graph') && ![...m.addedNodes, ...m.removedNodes].every(n => n.classList?.contains('fit-head')))) scheduleFit();
+        if (list.some(m => !m.target.closest?.('.bubble-graph'))) scheduleFit();
     });
     document.querySelectorAll('.content').forEach(c => {
         watch.observe(c, { childList: true, subtree: true });

@@ -228,6 +228,33 @@ test('컴퓨터에서 다섯 탭이 스크롤 없이 한 화면에 들어간다'
     same(page.failed, [], '오류');
 });
 
+test('한 화면 맞춤은 표의 구성을 바꾸지 않고, 글자 크기를 고를 수 있다', async () => {
+    const page = await openApp({ viewport: { width: 1744, height: 820 } });
+    // 줄마다 보이는 칸(합친 크기와 글)과, 칸 안의 블록이 아래로 쌓였는지 옆으로 놓였는지
+    const shape = sel => page.evaluate(s => [...document.querySelector(s).rows].filter(r => r.offsetHeight).map(r => [...r.cells].filter(c => c.offsetWidth).map(c => {
+        const blocks = [...c.querySelectorAll('.course-block')].filter(b => b.offsetWidth).map(b => b.getBoundingClientRect());
+        return `${c.rowSpan}/${c.colSpan}/${c.innerText.replace(/\s+/g, '')}/${blocks.slice(1).map((b, i) => (b.top >= blocks[i].bottom - 1 ? '아래' : '옆'))}`;
+    }).join('|')).join('\n'), sel);
+    for (const [tab, table] of [['courses', '#coursesTable'], ['matrix', '#matrixTable'], ['curriculum', '.curriculum-table'], ['commonValues', '#commonValuesTable']]) {
+        await page.evaluate(t => showTab(t), tab);
+        await page.waitForTimeout(500);
+        const fitted = await shape(table);
+        await page.evaluate(() => toggleFitPage());
+        await page.waitForTimeout(300);
+        yes(fitted === await shape(table), `${tab} 구성이 다르다`);
+        await page.evaluate(() => toggleFitPage());
+        await page.waitForTimeout(300);
+    }
+    await page.evaluate(() => showTab('matrix'));
+    await page.waitForTimeout(500);
+    const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize));
+    const auto = await size();
+    for (let i = 0; i < 4; i++) await page.click('#fitFontUp');
+    yes(await size() >= auto + 3, '글자 키우기');
+    await page.click('#fitFontValue');
+    yes(Math.abs(await size() - auto) < 0.3, '자동으로 돌아가기');
+});
+
 test('한 화면 맞춤에서도 교과목 단추가 가려지지 않는다', async () => {
     for (const width of [1100, 1366, 1440, 1920]) {
         const page = await openApp({ viewport: { width, height: 900 } });
