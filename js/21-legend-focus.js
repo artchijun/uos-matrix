@@ -22,7 +22,7 @@ function applyLegendFocus() {
         const root = `#${tab}:has(:is(.course-block, .draft-item)${match(key)})`; // 해당 과목이 하나도 없으면 흐리게 하지 않는다
         return `${root} :is(.course-block, .bubble, .draft-item):not(${match(key)}) { opacity: .16 !important; }
             ${root} :is(.course-block, .bubble, .draft-item)${match(key)} { opacity: 1 !important; }
-            ${root} :is(#moveArrowsCanvas, #moveArrowsHoverCanvas, .bubble-links) { opacity: .15; }`;
+            ${root} :is(#moveArrowsCanvas, .bubble-links) { opacity: .15; }`;
     }).join('\n');
 }
 

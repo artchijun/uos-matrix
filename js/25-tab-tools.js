@@ -14,11 +14,6 @@ window.addEventListener('DOMContentLoaded', () => {
         box.hidden = target !== box || !tab.classList.contains('active');
         home.classList.toggle('empty', !home.children.length);
     });
-    // 버전 표시는 화면 아래 자리를 차지하지 않게 제목 옆에 둔다
-    const badge = document.getElementById('appVersionBadge'), badgeHome = badge.parentElement, title = document.querySelector('.main-header-content h1');
-    const placeBadge = () => (fitScreen.matches ? title.after(badge) : badgeHome.append(badge));
-    fitScreen.addEventListener('change', placeBadge);
-    placeBadge();
     const watch = new MutationObserver(place);
     Object.keys(groups).forEach(id => watch.observe(document.getElementById(id), { attributes: true, attributeFilter: ['class'] }));
     fitScreen.addEventListener('change', place);

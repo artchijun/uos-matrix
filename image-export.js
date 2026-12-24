@@ -24,17 +24,22 @@ function getExportPage() {
 }
 
 /* ---------- 1. A3에 맞춰 놓기 ---------- */
-function buildExportStage(source, { fontSize }) {
+// 글자 크기(points)는 종이 위의 크기다. 표를 좁게 놓을수록 종이에서 글자가 커지므로, 표 안의 글자는 12px로 두고 너비를 정한다.
+// 그 너비에서 높이가 넘치지 않을 때까지 칸 여백과 줄 간격을 줄인다
+const EXPORT_FONT_PX = 12;
+const mmToPt = mm => mm / 25.4 * 72;
+
+function buildExportStage(source, { points }) {
     const host = document.createElement('div');
     host.id = 'exportHost';
     const root = source.cloneNode(true);
     root.id = 'exportRoot';
     root.classList.remove('fullscreen-active');
-    root.querySelectorAll('#commonValuesNetworkGraph, .map-ctrls, .column-resizer, canvas, script').forEach(e => e.remove());
+    root.querySelectorAll('#commonValuesNetworkGraph, .map-ctrls, .column-resizer, canvas, #moveArrowsCanvas, script').forEach(e => e.remove());
     root.querySelectorAll('[contenteditable]').forEach(e => { e.removeAttribute('contenteditable'); e.removeAttribute('style'); });
-    if (fontSize) {
+    if (points) {
         root.classList.add('export-font');
-        root.style.setProperty('--export-font', `${fontSize}px`);
+        root.style.setProperty('--export-font', `${EXPORT_FONT_PX}px`);
     }
     host.appendChild(root);
     document.body.appendChild(host);
@@ -42,18 +47,32 @@ function buildExportStage(source, { fontSize }) {
     const tables = [...root.querySelectorAll('table')];
     const setWidth = w => { root.style.width = `${Math.ceil(w)}px`; };
     const measure = () => {
+        joinMatrixTables(root);
         const box = root.getBoundingClientRect();
         const w = Math.max(box.width, ...tables.map(t => t.getBoundingClientRect().right - box.left));
         return { w, h: box.height };
     };
+    const page = getExportPage(), paper = mmToPt(page.w - page.margin * 2);
+    let size, tooBig = false;
+    if (points) {
+        const width = EXPORT_FONT_PX * paper / points;
+        setWidth(width);
+        const cells = tables.flatMap(t => [...t.querySelectorAll('th, td')]).filter(c => c.offsetWidth);
+        const loosen = t => { root.style.setProperty('--export-pad', `${(0.6 * t).toFixed(3)}em`); root.style.setProperty('--export-line', (1.02 + 0.28 * t).toFixed(3)); size = measure(); return size.w <= width + 2 && size.w / size.h >= page.ratio && cells.every(c => c.scrollWidth <= c.clientWidth + 2); };
+        if (!loosen(1)) {
+            let low = 0, high = 1;
+            tooBig = !loosen(0);
+            for (let i = 0; i < 6 && !tooBig; i++) { const mid = (low + high) / 2; if (loosen(mid)) low = mid; else high = mid; }
+            loosen(low);
+        }
+    } else {
     // 화면에서 보이는 표 너비에서 시작한다
     const screenWidth = Math.max(source.clientWidth, ...[...source.querySelectorAll('table')].map(t => t.offsetWidth));
     setWidth(screenWidth);
-    let size = measure();
+    size = measure();
     if (size.w > screenWidth + 1) { setWidth(size.w); size = measure(); }
 
-    const page = getExportPage();
-
+    }
     // 세로로 길면 표를 넓힌다. 넓히면 줄바꿈이 줄어 높이도 낮아지므로 여러 번 맞춘다
     if (size.w / size.h < page.ratio) {
         let low = size.w, high = size.h * page.ratio;
@@ -76,7 +95,8 @@ function buildExportStage(source, { fontSize }) {
         rows.forEach((r, j) => { r.style.setProperty('height', `${heights[j] * (1 + spare / total)}px`, 'important'); });
         size = measure();
     }
-    return { host, root, page, size };
+    const cell = tables.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a), tables[0])?.querySelector('tbody td:not([style*="none"])');
+    return { host, root, page, size, tooBig, points: cell ? parseFloat(getComputedStyle(cell).fontSize) * paper / size.w : 0 };
 }
 
 /* ---------- 2. 그려진 자리 재기 ---------- */
@@ -179,23 +199,11 @@ function readShapes(root) {
     return [...shapes.filter(cellBack), ...shapes.filter(firstLine), ...readArrows(root, origin), ...shapes.filter(s => !cellBack(s) && !firstLine(s))];
 }
 
-// 이수모형에서 옮긴 과목을 잇는 화살표
+// 이수모형에서 옮긴 과목을 잇는 선. 화면과 같은 길로 간다
 function readArrows(root, origin) {
-    const blocks = [...root.querySelectorAll('.course-block[data-course-id]')];
-    return blocks.filter(b => b.classList.contains('ghost')).flatMap(ghost => {
-        const target = blocks.find(b => !b.classList.contains('ghost') && !b.classList.contains('deleted') && b.dataset.courseId === ghost.dataset.courseId);
-        if (!target) return [];
-        const [a, b] = [ghost, target].map(e => { const r = e.getBoundingClientRect(); return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, w: r.width, h: r.height }; });
-        const edge = (from, to) => {
-            const dx = to.x - from.x, dy = to.y - from.y;
-            const k = Math.min(dx ? from.w / 2 / Math.abs(dx) : Infinity, dy ? from.h / 2 / Math.abs(dy) : Infinity, 1);
-            return { x: from.x + dx * k, y: from.y + dy * k };
-        };
-        const start = edge(a, b), end = edge(b, a);
-        const dx = end.x - start.x, dy = end.y - start.y, length = Math.hypot(dx, dy) || 1, bow = Math.min(46, length * 0.22);
-        const control = { x: (start.x + end.x) / 2 - dy / length * bow, y: (start.y + end.y) / 2 + dx / length * bow };
-        return [{ type: 'arrow', start, end, control, angle: Math.atan2(end.y - control.y, end.x - control.x), stroke: '#8a94a6', lineWidth: 1.6, dash: [6, 4], opacity: 1 }];
-    });
+    const table = root.querySelector('.curriculum-table');
+    if (!table) return [];
+    return routeMoveLines(table, (x, y) => ({ x: x - origin.left, y: y - origin.top })).map(line => ({ type: 'arrow', path: getMoveLinePath(line), head: getMoveHeadPath(line), start: line.points[0], stroke: '#6f88c4', lineWidth: 1.4, opacity: 1 }));
 }
 
 /* ---------- 3. SVG와 그림 ---------- */
@@ -214,7 +222,7 @@ function shapesToSvg({ shapes, size, page }) {
         if (s.type === 'rect') return `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}"${s.r > 0 ? ` rx="${n(s.r)}"` : ''} fill="${s.fill}"${s.stroke ? ` ${stroke(s)}` : ''}${fade(s)}/>`;
         if (s.type === 'line') return `<path d="M${n(s.x1)} ${n(s.y1)}L${n(s.x2)} ${n(s.y2)}" fill="none" ${stroke(s)}${fade(s)}/>`;
         if (s.type === 'dot') return `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${n(s.r - (s.half ? 0.5 : 0))}" fill="${s.half ? 'none' : s.fill}"${s.half ? ` stroke="${s.fill}"` : ''}${fade(s)}/>${s.half ? `<path d="M${n(s.x)} ${n(s.y - s.r)}a${n(s.r)} ${n(s.r)} 0 0 0 0 ${n(s.r * 2)}z" fill="${s.fill}"${fade(s)}/>` : ''}`;
-        if (s.type === 'arrow') return `<path d="M${n(s.start.x)} ${n(s.start.y)}Q${n(s.control.x)} ${n(s.control.y)} ${n(s.end.x)} ${n(s.end.y)}" fill="none" ${stroke(s)}/><path d="M0 0L-8 -3.6L-8 3.6Z" fill="${s.stroke}" transform="translate(${n(s.end.x)} ${n(s.end.y)}) rotate(${n(s.angle * 180 / Math.PI)})"/>`;
+        if (s.type === 'arrow') return `<path d="${s.path}" fill="none" stroke="#fff" stroke-width="3.4"/><path d="${s.path}" fill="none" ${stroke(s)}/><circle cx="${n(s.start.x)}" cy="${n(s.start.y)}" r="2.2" fill="${s.stroke}"/><path d="${s.head}" fill="${s.stroke}"/>`;
         return `<text class="${fontClass(s.style)}" x="${n(s.x)}" y="${n(s.y)}" textLength="${n(s.w)}" lengthAdjust="spacingAndGlyphs" fill="${s.fill}" xml:space="preserve"${fade(s)}>${escapeHtml(s.text)}</text>`;
     }).join('');
     const scale = (page.w - page.margin * 2) / size.w; // 1px이 차지하는 mm
@@ -266,20 +274,12 @@ function shapesToCanvas({ shapes, size, page }) {
             ctx.lineTo(s.x2, s.y2);
             ctx.stroke();
         } else {
-            ctx.moveTo(s.start.x, s.start.y);
-            ctx.quadraticCurveTo(s.control.x, s.control.y, s.end.x, s.end.y);
-            ctx.stroke();
-            ctx.save();
-            ctx.translate(s.end.x, s.end.y);
-            ctx.rotate(s.angle);
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(-8, -3.6);
-            ctx.lineTo(-8, 3.6);
-            ctx.closePath();
-            ctx.fillStyle = s.stroke;
+            const path = new Path2D(s.path);
+            ctx.lineWidth = 3.4; ctx.strokeStyle = '#fff'; ctx.stroke(path);
+            ctx.lineWidth = s.lineWidth; ctx.strokeStyle = ctx.fillStyle = s.stroke; ctx.stroke(path);
+            ctx.arc(s.start.x, s.start.y, 2.2, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
+            ctx.fill(new Path2D(s.head));
         }
     });
     return canvas;
@@ -290,7 +290,7 @@ const drawExport = (source, options) => withoutFit(() => drawExportSheet(source,
 function drawExportSheet(source, options) {
     const stage = buildExportStage(source, options);
     try {
-        return { shapes: readShapes(stage.root), size: stage.size, page: stage.page };
+        return { shapes: readShapes(stage.root), size: stage.size, page: stage.page, tooBig: stage.tooBig, points: stage.points };
     } finally {
         stage.host.remove();
     }
@@ -332,6 +332,14 @@ function printExport(drawing, name) {
     document.body.appendChild(frame);
 }
 
+// 여백을 모두 줄였을 때 A3 한 장에 들어가는 가장 큰 글자
+function findLargestPoints(source) {
+    const fits = points => { const stage = buildExportStage(source, { points }); stage.host.remove(); return !stage.tooBig; };
+    let low = 4, high = 24;
+    while (high - low > 0.1) { const mid = (low + high) / 2; if (fits(mid)) low = mid; else high = mid; }
+    return Math.floor(low * 10) / 10;
+}
+
 /* ---------- 내보내기 창 ---------- */
 function openExportDialog(source, name) {
     document.getElementById('exportDialog')?.remove();
@@ -355,10 +363,10 @@ function openExportDialog(source, name) {
         </div>`;
     document.body.appendChild(dialog);
     const preview = dialog.querySelector('.export-preview');
-    const options = { fontSize: null };
+    const options = { points: null };
+    let largest = 0;
     let drawing = null;
     const update = () => {
-        dialog.querySelector('output').textContent = options.fontSize ? `${options.fontSize}px` : '화면 그대로';
         try {
             drawing = drawExport(source, options);
             preview.innerHTML = shapesToSvg(drawing);
@@ -367,10 +375,20 @@ function openExportDialog(source, name) {
             drawing = null;
             preview.innerHTML = `<p>미리보기를 만들지 못했습니다.<br>${escapeHtml(error.message)}</p>`;
         }
+        const shown = drawing ? Math.round(drawing.points * 10) / 10 : 0;
+        dialog.querySelector('output').textContent = drawing ? `${shown}pt${options.points ? (options.points === largest ? ' (최대)' : '') : ' (화면 그대로)'}` : '';
+        dialog.querySelector('[data-font="1"]').disabled = !!largest && options.points === largest;
+        dialog.querySelector('[data-font="-1"]').disabled = shown <= 4;
         dialog.querySelectorAll('[data-save]').forEach(b => { b.disabled = !drawing; });
     };
     dialog.querySelectorAll('[data-font]').forEach(b => {
-        b.onclick = () => { options.fontSize = Math.max(8, Math.min(28, (options.fontSize || 14) + Number(b.dataset.font))); update(); };
+        b.onclick = () => {
+            if (!largest) largest = findLargestPoints(source);
+            const now = drawing.points, step = Number(b.dataset.font);
+            const next = step > 0 ? Math.floor(now * 2 + 1.2) / 2 : Math.ceil(now * 2 - 1.2) / 2;
+            options.points = Math.max(4, Math.min(largest, next));
+            update();
+        };
     });
     dialog.querySelector('[data-save=pdf]').onclick = () => printExport(drawing, name);
     dialog.querySelector('[data-save=png]').onclick = () => {

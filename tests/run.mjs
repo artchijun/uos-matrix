@@ -483,7 +483,7 @@ test('지우기 전에 앱의 확인창으로 묻고, 취소하면 그대로 둔
 
 test('한 화면 맞춤은 화면 아래에 빈 자리를 남기지 않는다', async () => {
     const page = await openApp();
-    for (const [width, height] of [[1366, 768], [1744, 900]]) {
+    for (const [width, height] of [[1366, 768], [1744, 900], [1932, 1210]]) {
         await page.setViewportSize({ width, height });
         for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
             await page.evaluate(t => showTab(t), tab);
@@ -502,7 +502,7 @@ test('필터와 범례 줄의 높이와 글자가 탭마다 같다', async () =>
             await page.evaluate(t => showTab(t), tab);
             await page.waitForTimeout(400);
             const row = await page.evaluate(() => { const r = document.querySelector('.content.active > :is(.filters, .matrix-controls, .draft-bar)'), last = r.lastElementChild; return [r.offsetHeight, last.getBoundingClientRect().right <= innerWidth, [...new Set([...r.querySelectorAll('label, .color-legend-item, .filter-label span')].filter(e => e.offsetParent).map(e => getComputedStyle(e).fontSize))]]; });
-            same(row, [34, true, ['12px']], `${width} ${tab}`);
+            same(row, [30, true, ['11px']], `${width} ${tab}`);
         }
     }
 });
@@ -520,6 +520,61 @@ test('전체 화면은 브라우저 껍데기만 숨기고 우리 화면은 그�
         await page.waitForTimeout(700);
         same([await state(), await page.innerText(id)], [[false, false, true, true], '전체 화면'], `${tab} 끄기`);
     }
+    same(page.failed, [], '오류');
+});
+
+test('매트릭스의 두 표가 한 표처럼 이어진다', async () => {
+    const page = await openApp();
+    for (const [width, height, font] of [[1366, 768, 0], [1533, 960, 11], [1932, 1210, 0]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(f => { fitManual = f ? { matrix: f } : {}; showTab('matrix'); }, font);
+        await page.waitForTimeout(900);
+        const bad = await page.evaluate(() => {
+            const a = matrixTable.getBoundingClientRect(), x = document.querySelector('.matrix-extra-table'), b = x.getBoundingClientRect(), row = [...matrixTable.tBodies[0].rows].at(-1);
+            const lines = [...row.cells, ...matrixTable.querySelectorAll('thead th')].map(c => c.getBoundingClientRect().left);
+            const off = [...x.querySelectorAll('td')].map(c => c.getBoundingClientRect().left).filter(l => !lines.some(m => Math.abs(m - l) <= 1.5) && Math.abs(l - b.left) > 1.5);
+            const bars = [...document.querySelectorAll('#matrix, #matrix *')].filter(e => e.offsetWidth - e.clientWidth > 8 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length;
+            return { gap: Math.abs(b.top - a.bottom) > 1.5, sides: Math.abs(a.left - b.left) + Math.abs(a.right - b.right) > 1, off: off.length, bars };
+        });
+        same(bad, { gap: false, sides: false, off: 0, bars: 0 }, `${width} ${font}`);
+    }
+});
+
+test('내보내기에서 글자를 키우면 종이 위에서 실제로 커지고 A3를 벗어나지 않는다', async () => {
+    const page = await openApp();
+    for (const [tab, run] of [['matrix', 'exportMatrixAsPDF'], ['curriculum', 'exportCurriculumAsPDF'], ['commonValues', 'exportCommonValuesAsPDF']]) {
+        await page.evaluate(([t, f]) => { showTab(t); window[f](); }, [tab, run]);
+        const read = () => page.evaluate(() => { const svg = document.querySelector('.export-preview svg'), v = svg.viewBox.baseVal, sizes = [...svg.querySelectorAll('text')].map(t => parseFloat(getComputedStyle(t).fontSize)).sort((a, b) => a - b); return [sizes[Math.floor(sizes.length / 2)] / v.width, v.width / v.height]; });
+        const [before] = await read();
+        for (let i = 0; i < 40 && !await page.isDisabled('[data-font="1"]'); i++) await page.click('[data-font="1"]');
+        const [after, ratio] = await read();
+        yes(after > before * 1.25, `${tab} 글자 ${(after / before).toFixed(2)}배`);
+        yes(Math.abs(ratio - 420 / 297) < 0.02, `${tab} 비율 ${ratio}`);
+        await page.click('#exportDialog .close-btn');
+    }
+    same(page.failed, [], '오류');
+});
+
+test('옮긴 과목의 선이 과목 이름을 지나지 않고, 가리키면 그 선만 또렷하다', async () => {
+    const page = await openApp();
+    for (const [width, height] of [[1366, 768], [1932, 1210]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => showTab('curriculum'));
+        await page.waitForTimeout(900);
+        const found = await page.evaluate(() => {
+            const svg = document.getElementById('moveArrowsCanvas'), blocks = [...document.querySelectorAll('#curriculum .course-block')], o = svg.getBoundingClientRect();
+            const hit = [...svg.querySelectorAll('.line')].flatMap(path => { const n = path.getTotalLength(), over = new Set(); for (let i = 0; i <= n; i += 2) { const q = path.getPointAtLength(i), x = q.x + o.left, y = q.y + o.top; blocks.forEach(b => { const r = b.getBoundingClientRect(); if (x > r.left + 3 && x < r.right - 3 && y > r.top + 3 && y < r.bottom - 3) over.add(b.textContent); }); } return [...over]; });
+            const moved = blocks.filter(b => b.classList.contains('ghost') && blocks.some(c => !c.classList.contains('ghost') && !c.classList.contains('deleted') && c.dataset.courseId === b.dataset.courseId && c.closest('td') !== b.closest('td'))).length;
+            return { hit, lines: svg.querySelectorAll('g').length, moved };
+        });
+        yes(found.moved > 0, '옮긴 과목이 없다');
+        same(found, { hit: [], lines: found.moved, moved: found.moved }, `${width}`);
+    }
+    const count = await page.evaluate(async () => { let n = 0; const real = drawMoveArrows; drawMoveArrows = () => { n++; real(); }; await new Promise(r => setTimeout(r, 1000)); drawMoveArrows = real; return n; });
+    yes(count <= 1, `가만히 있는데 ${count}번 다시 그린다`);
+    await page.hover('#curriculum .course-block.ghost');
+    await page.waitForTimeout(400);
+    same(await page.locator('#moveArrowsCanvas.focus g.on').count(), 1, '강조');
     same(page.failed, [], '오류');
 });
 

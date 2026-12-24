@@ -78,6 +78,7 @@ function fitPage() {
     // 이수모형의 화살표 그림판은 앞서 맞춘 크기로 남아 있어 상자 높이로는 잴 수 없다. 표와 점검 상자의 끝으로 잰다
     const ends = tab.id === 'analysis' ? [...tables, ...tab.querySelectorAll('.coverage-unmarked, .check-item:last-child')] : tables;
     const fits = () => {
+        if (tab.id === 'matrix') joinMatrixTables(tab);
         const top = box.getBoundingClientRect().top;
         return ends.every(e => e.getBoundingClientRect().bottom - top <= room) && tables.every(t => t.offsetWidth <= t.parentElement.clientWidth + 2);
     };
@@ -90,6 +91,7 @@ function fitPage() {
         return low;
     };
     tab.querySelectorAll('.fit-grow').forEach(t => t.classList.remove('fit-grow'));
+    if (tab.id === 'curriculum') clearMoveArrows(); // 앞서 그린 그림판이 높이를 떠받치지 않게
     body.classList.add('fit-measuring'); // 크기가 부드럽게 바뀌는 효과를 끄고 잰다
     body.style.setProperty('--fit-room', `${room}px`);
     // 지난번 값이 아직도 꼭 맞으면 그대로 쓴다
@@ -101,13 +103,13 @@ function fitPage() {
         next = fitLast[tab.id] = { font, pad: font > FIT_FONT.min ? largest(FIT_PAD, 0.02, v => works(font, v)) : FIT_PAD.min };
     }
     const manual = fitManual[tab.id];
-    if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(FIT_PAD, 0.02, v => works(manual, v)) : 0.15 };
+    if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(FIT_PAD, 0.02, v => works(manual, v)) : FIT_PAD.min };
     apply(next.font, next.pad);
     body.classList.toggle('fit-over', !fits());
     // 줄 높이가 정수로 떨어지고 남은 자투리는 가장 큰 표의 줄들에 나눠 준다
     const spare = Math.floor(room - Math.max(...ends.map(e => e.getBoundingClientRect().bottom - box.getBoundingClientRect().top)));
     const main = tables.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a), tables[0]);
-    if (main && tab.id !== 'analysis' && spare > 0 && spare < 90) {
+    if (main && tab.id !== 'analysis' && spare > 0 && spare < main.offsetHeight * 0.6) {
         body.style.setProperty('--fit-grow', `${main.offsetHeight + spare}px`);
         main.classList.add('fit-grow');
     }
@@ -115,8 +117,7 @@ function fitPage() {
     void body.offsetHeight;
     body.classList.remove('fit-measuring');
     if (tab.id === 'curriculum') {
-        document.querySelectorAll('#moveArrowsCanvas, #moveArrowsHoverCanvas').forEach(c => { c.width = c.height = 1; });
-        drawMoveArrows(getMovedCoursesForGhost());
+        drawMoveArrows();
     }
 }
 
@@ -137,7 +138,9 @@ function toggleFitPage() {
 window.addEventListener('DOMContentLoaded', () => {
     // 표를 다시 그리거나 창 크기, 탭, 전체 화면이 바뀌면 다시 맞춘다. 글자 크기를 바꾸는 일은 여기에 걸리지 않는다
     const watch = new MutationObserver(list => {
-        if (list.some(m => !m.target.closest?.('.bubble-graph'))) scheduleFit();
+        // 그래프와, 맞춤이 스스로 그리는 이수모형의 선은 뺀다. 넣으면 끝없이 다시 그린다
+        const isLine = m => m.target.closest?.('#moveArrowsCanvas') || [...m.addedNodes, ...m.removedNodes].every(n => n.id === 'moveArrowsCanvas');
+        if (list.some(m => !m.target.closest?.('.bubble-graph') && !isLine(m))) scheduleFit();
     });
     document.querySelectorAll('.content').forEach(c => {
         watch.observe(c, { childList: true, subtree: true });

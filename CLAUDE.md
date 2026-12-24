@@ -25,7 +25,7 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/26-browser-fullscreen.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/27-joined-tables.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -43,7 +43,10 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Legend focus** (`js/21-legend-focus.js`): hovering or clicking a color-legend item dims every other course through one generated CSS rule that matches `data-field` / `data-category` on `.course-block` and `.bubble`. New kinds of course blocks need those attributes.
 - **Draft views** (`js/22-draft-views.js`, `#drafts`): a temporary, read-only tab with three alternative views of the live data. Editing goes through the existing course dialog. The header of the file says how to remove it.
 - **Assigning values by drag** (`js/23-value-drag.js`): in 학년별 흐름, dropping a course chip on a value row adds that value, Shift moves it, the '배정 안 됨' row removes it. The term never changes. All writes go through `toggleCourseValue()`. 분야별 흐름 shows assigned courses only.
-- **Buttons**: every button stays visible with its own color and name. On desktop `js/25-tab-tools.js` moves the active tab's buttons into the right side of the tab row next to font size and 한 화면 맞춤, and back for full screen and narrow widths. The owner tried a merged top bar with menus and a bottom-right corner and rejected both. 전체 화면 on desktop hides only the browser's own bars and keeps the whole app interface (`js/26-browser-fullscreen.js`). Default table font is 12px everywhere. The filter/legend row under the tabs is 34px high with 12px text on every tab.
+- **Buttons**: every button stays visible with its own color and name. On desktop `js/25-tab-tools.js` moves the active tab's buttons into the right side of the tab row next to font size and 한 화면 맞춤, and back for full screen and narrow widths. The owner tried a merged top bar with menus and a bottom-right corner and rejected both. 전체 화면 on desktop hides only the browser's own bars and keeps the whole app interface (`js/26-browser-fullscreen.js`). Default table font is 12px everywhere. The filter/legend row under the tabs is 30px high with 11px text on every tab.
+- **Joined matrix tables** (`js/27-joined-tables.js`): the matrix and the table under it must read as one table: no gap, shared vertical lines, also in exports. No version label on the page (tooltip of the title) and no visible scrollbar or empty strip at the bottom in fit mode.
+- **Export font size** is in points on paper. `buildExportStage({ points })` narrows the sheet and tightens cell padding; `findLargestPoints()` is the limit for the + button.
+- **Move lines** (`js/07-curriculum-arrows.js`): `routeMoveLines()` connects each ghost to its moved course through the gaps between term columns and along row borders, never across course names. Screen and export share it. Pairs come from the DOM.
 - **Fit lens** (`js/24-fit-lens.js`): overlays drawn on top of the table while hovering in fit mode; it never touches the table and has `pointer-events: none`.
 - **Messages**: never call `alert()` / `confirm()`. Use `await askUser(text, { yes, danger })`, `tellUser(text)` or `showToast()` (`js/01-base.js`). First line is the title. All popups share one style block at the end of `style.css`.
 - **Mobile** (`js/11-mobile.js`): view only. Wide tables sit in a pan/zoom stage with headings that follow; courses, coverage and comparison become card lists in CSS.

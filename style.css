@@ -6190,7 +6190,6 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
     body .version-info-line #currentVersion { display: block; overflow: hidden; font-size: 13px !important; text-overflow: ellipsis; white-space: nowrap; }
     body .version-buttons-line { display: flex !important; flex: 0 0 auto !important; width: auto !important; gap: 6px !important; }
     body .version-buttons-line .btn-sm { height: 40px !important; padding: 0 11px !important; font-size: 13px !important; color: #2f3742 !important; background: #fff !important; border: 1px solid #d5dbe3 !important; border-radius: 8px !important; }
-    #appVersionBadge { display: none; }
 
     /* 탭: 손가락 크기, 옆으로 넘기기 */
     body .tabs { display: flex !important; flex-wrap: nowrap !important; justify-content: flex-start !important; gap: 2px !important; padding: 0 !important; overflow-x: auto !important; background: #fff !important; border-radius: 0 !important; border-bottom: 1px solid #d5dbe3; box-shadow: none !important; scrollbar-width: none; }
@@ -6882,7 +6881,6 @@ body.fit #matrixTable tbody tr:has(+ tr > td[rowspan]) > td { padding-bottom: 1.
 
 /* 한 화면 맞춤: 표를 화면 끝까지 쓰고, 버전 표시는 제목 옆에 */
 body.fit .container { padding-bottom: 0 !important; }
-.main-header-content #appVersionBadge { position: static !important; margin-left: -6px; white-space: nowrap; }
 @media (min-width: 1024px) and (max-width: 1339px) and (hover: hover) and (pointer: fine) {
     .tabs .tab { padding-inline: 6px !important; font-size: 13px !important; }
     .tab-tools { gap: 3px; margin-right: 3px !important; }
@@ -6892,23 +6890,67 @@ body.fit .container { padding-bottom: 0 !important; }
 }
 body.fit .content.active table.fit-grow { height: var(--fit-grow) !important; }
 
-/* ===== 셋째 줄: 필터와 분야 범례. 모든 탭에서 높이 34px, 글자 12px로 같다 ===== */
+/* ===== 셋째 줄: 필터와 분야 범례. 모든 탭에서 높이 30px, 글자 11px로 같다 ===== */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-    body .content.active:not(.fullscreen-active) > :is(.filters, .matrix-controls, .draft-bar) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 6px 14px; height: 34px; min-height: 0; margin: 0 0 8px !important; padding: 0 4px !important; box-sizing: border-box; background: none; border: 0; box-shadow: none; }
+    body .content.active:not(.fullscreen-active) > :is(.filters, .matrix-controls, .draft-bar) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 6px 12px; height: 30px; min-height: 0; margin: 0 0 6px !important; padding: 0 4px !important; box-sizing: border-box; background: none; border: 0; box-shadow: none; }
     .content.active:not(.fullscreen-active) > .draft-bar { justify-content: space-between; }
     .content:not(.fullscreen-active) > .matrix-controls .matrix-filters { flex-wrap: nowrap; gap: 14px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
     .content:not(.fullscreen-active) > .matrix-controls .filter-section, .content > .filters :is(.filter-group, .checkbox-group), .content:not(.fullscreen-active) > .matrix-controls .checkbox-group { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 5px; width: auto; min-width: 0; margin: 0; padding: 0; }
-    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls, .draft-bar) :is(label, span, small, input, select, button, .filter-label, .color-legend-item) { font-size: 12px !important; line-height: 1.4; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls, .draft-bar) :is(label, span, small, input, select, button, .filter-label, .color-legend-item) { font-size: 11px !important; line-height: 1.4; }
     .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) :is(.filter-label, .filter-label *, .filter-group > label:first-child, .change-status-filter > label:first-child) { width: auto; min-width: 0; margin: 0; font-weight: 600; color: #3b4452; white-space: nowrap; }
-    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) :is(.checkbox-group > label, .filter-dropdown-btn, .btn-reset, input[type=text]) { height: 26px !important; min-height: 0; margin: 0; padding: 0 7px !important; box-sizing: border-box; border-radius: 7px; white-space: nowrap; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) :is(.checkbox-group > label, .filter-dropdown-btn, .btn-reset, input[type=text]) { height: 23px !important; min-height: 0; margin: 0; padding: 0 6px !important; box-sizing: border-box; border-radius: 7px; white-space: nowrap; }
     .content > .filters .checkbox-filter-dropdown { width: auto; min-width: 0; }
     .content > .filters .filter-dropdown-btn { width: 78px; min-width: 0; }
     .content > .filters input[type=text] { width: 140px; min-width: 0; }
-    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) input[type=checkbox] { width: 13px !important; height: 13px !important; margin: 0; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) input[type=checkbox] { width: 12px !important; height: 12px !important; margin: 0; }
     .content:not(.fullscreen-active) > .matrix-controls .color-mode-switch { gap: 6px !important; margin: 0 !important; }
     .content:not(.fullscreen-active) > :is(.matrix-controls, .draft-bar) .color-legend-item { font-weight: 600; }
-    .content:not(.fullscreen-active) > .matrix-controls :is(.toggle-switch, .toggle-switch-curriculum) { zoom: .8; }
-    .content:not(.fullscreen-active) > .matrix-controls :is(.toggle-switch, .toggle-switch-curriculum) span { font-size: 14px !important; }
-    .content > .draft-bar button { height: 26px !important; min-height: 0 !important; padding: 0 10px !important; border-radius: 7px; }
-    .content > .filters .change-status-filter > label:first-child { align-self: center; line-height: 26px; }
+    .content:not(.fullscreen-active) > .matrix-controls :is(.toggle-switch, .toggle-switch-curriculum) { zoom: .7; }
+    .content:not(.fullscreen-active) > .matrix-controls :is(.toggle-switch, .toggle-switch-curriculum) span { font-size: 15px !important; }
+    .content > .draft-bar button { height: 23px !important; min-height: 0 !important; padding: 0 9px !important; border-radius: 7px; }
+    .content > .filters .change-status-filter > label:first-child { align-self: center; line-height: 23px; }
+    /* 색 표시와 네모도 글자에 맞춰 작게 */
+    .content:not(.fullscreen-active) > :is(.matrix-controls, .draft-bar) .color-legend-item > :first-child:empty { width: 13px !important; height: 13px !important; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) .checkmark { width: 13px !important; height: 13px !important; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) .color-indicator { width: 11px !important; height: 11px !important; }
 }
+
+/* ===== 매트릭스의 두 표를 한 표처럼 (js/27-joined-tables.js) ===== */
+.matrix-joined .matrix-extra-table { table-layout: fixed; width: 100% !important; }
+.matrix-joined .matrix-extra-table td { width: auto !important; min-width: 0 !important; border-color: #bbb !important; }
+#exportRoot .matrix-joined { margin-top: -1px !important; }
+@media (min-width: 769px) and (pointer: fine) {
+    #matrix .matrix-joined, body.fit #matrix.active > .table-container > .matrix-joined { margin: -1px 0 0 !important; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible !important; }
+    #matrix > .table-container > div:has(> .matrix-table) { margin-bottom: 0 !important; border-radius: 0; }
+    #matrix #matrixTable { margin-bottom: 0 !important; }
+}
+/* 글자를 키워 한 화면을 넘어도 스크롤 막대는 보이지 않게 (휠로 움직인다) */
+body.fit .content.active .table-container { scrollbar-width: none; }
+body.fit .content.active .table-container::-webkit-scrollbar { display: none; }
+
+/* ===== 내보내기 글자 크기: 종이 위의 크기(pt)로 정하고 여백을 줄여 맞춘다 ===== */
+#exportRoot.export-font :is(th, td) { height: auto !important; min-height: 0 !important; min-width: 0 !important; padding: var(--export-pad) min(.4em, 5px) !important; line-height: var(--export-line) !important; }
+#exportRoot.export-font :is(.block-wrap) { min-height: 0 !important; gap: calc(var(--export-pad) * .5) .25em !important; }
+#exportRoot.export-font .course-block { min-width: 0 !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: calc(var(--export-pad) * .4) .3em !important; line-height: var(--export-line) !important; }
+#exportRoot.export-font .course-block * { margin: 0 !important; line-height: inherit !important; }
+#exportRoot.export-font .matrix-mark { width: auto !important; height: 1em !important; font-size: 1.1em !important; line-height: 1em !important; margin-block: -.1em; }
+#exportRoot.export-font td p { margin: 0 !important; }
+.export-size button:disabled { opacity: .35; cursor: default; }
+#exportRoot.export-font .matrix-table tbody td:nth-child(-n+5) { white-space: nowrap !important; }
+#exportRoot.export-font :is(th, td) { word-break: keep-all !important; }
+#exportRoot.export-font .curriculum-table .block-wrap { gap: max(.14em, calc(var(--export-pad) * .5)) !important; }
+
+/* ===== 옮긴 과목을 잇는 선 (js/07-curriculum-arrows.js) ===== */
+#moveArrowsCanvas { position: absolute; z-index: 1; overflow: visible; pointer-events: none; }
+#moveArrowsCanvas path { fill: none; stroke-linecap: round; }
+#moveArrowsCanvas .halo { stroke: #fff; stroke-width: 3.4; stroke-opacity: .9; }
+#moveArrowsCanvas .line { stroke: #7c93c9; stroke-width: 1.5; }
+#moveArrowsCanvas :is(.head, circle) { fill: #7c93c9; }
+#moveArrowsCanvas.focus g:not(.on) { opacity: .25; }
+#moveArrowsCanvas .on .line { stroke: #1f5fbf; stroke-width: 2.2; }
+#moveArrowsCanvas .on :is(.head, circle) { fill: #1f5fbf; }
+/* 내보내기 글자를 키워도 왼쪽 제목 칸이 찌그러지지 않게 */
+#exportRoot.export-font .curriculum-table { table-layout: auto !important; }
+#exportRoot.export-font :is(th, td) { max-width: none !important; }
+#exportRoot.export-font .curriculum-table :is(th, td):last-child { width: auto !important; }
+body.fit .analysis-fit { min-height: calc(var(--fit-room) + 13px); }
