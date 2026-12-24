@@ -412,8 +412,7 @@ test('편집을 시작하면 매트릭스와 이수모형을 바로 고칠 수 �
     const old = await marks();
     await mark();
     yes(await marks() !== old, '매트릭스 누르기');
-    await page.click('.top-bar [data-menu=view]');
-    await page.click('#topMenu button:has-text("표 수정")');
+    await page.click('.top-view button:has-text("표 수정")');
     await page.evaluate(() => { showTab('curriculum'); showTab('matrix'); });
     same(await page.evaluate(() => isEditModeMatrix), false, '직접 끈 탭');
 });
@@ -430,6 +429,13 @@ test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => 
 
 test('윗줄 단추와 메뉴가 원래 기능을 부른다', async () => {
     const page = await openApp();
+    // 잠긴 채로도 저장과 변경 이력이 보이고, 저장을 누르면 비밀번호를 묻는다
+    await page.click('.top-history');
+    yes(await page.isVisible('#changeHistoryPanel'), '변경 이력');
+    await page.click('.top-history');
+    same(await page.isVisible('#changeHistoryPanel'), false, '변경 이력 닫기');
+    await page.click('.top-bar .btn-save');
+    yes(await page.isVisible('#editLockDialog'), '잠긴 채 저장');
     await unlock(page);
     for (const width of [1024, 1280, 1366, 1920]) {
         await page.setViewportSize({ width, height: 800 });
@@ -448,7 +454,10 @@ test('윗줄 단추와 메뉴가 원래 기능을 부른다', async () => {
     await menu('version', '새 버전으로 저장');
     yes(await page.isVisible('#versionSaveForm'), '새 버전 창');
     await page.keyboard.press('Escape');
-    await menu('view', '전체 화면');
+    const press = async name => { await page.click(`.top-view button:has-text("${name}")`); await page.waitForTimeout(300); return page.getAttribute(`.top-view button:has-text("${name}")`, 'aria-pressed'); };
+    same([await press('변경 표시'), await press('변경 표시')], ['false', 'true'], '변경 표시');
+    same([await press('표 수정'), await press('표 수정')], ['false', 'true'], '표 수정');
+    await press('전체 화면');
     yes(await page.evaluate(() => !!document.querySelector('#matrix.fullscreen-active')), '전체 화면');
     await page.keyboard.press('Escape');
     await page.click('#fitToggle');

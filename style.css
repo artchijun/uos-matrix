@@ -6927,3 +6927,20 @@ body.fit #coursesTable tbody tr:first-child td { padding-top: 2px !important; }
 @media print { .lens-row, .lens-column, .lens-note { display: none; } }
 body.fit #matrixTable tbody tr:has(+ tr > td[rowspan]) > td { padding-bottom: 1.5px !important; }
 body.fit #matrixTable tbody td.course-modified { color: #0277bd !important; } /* 작은 글자에서 하늘색은 흐려 보인다 */
+
+/* 둘째 줄의 보기 단추: 켜진 것은 옅은 파랑 */
+.top-view { display: contents; }
+.top-view button { height: 32px; padding: 0 11px; font: inherit; font-size: 14px; color: #2f3742; background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.top-view button:hover { background: #e6ebf2; }
+.top-view button[aria-pressed=true] { color: #1d4f95; font-weight: 600; background: #e5eefb; border-color: #bcd2f0; }
+.top-view button:focus-visible { outline: 2px solid #2563b8; outline-offset: 1px; }
+@media (max-width: 1599px) { .top-view button, .top-tools > button:not(.btn-add) { padding: 0 8px; font-size: 13.5px; } .top-tools { gap: 2px; } }
+.top-save .top-history[aria-pressed=true] { color: #1d4f95; background: #e5eefb !important; border-color: #bcd2f0 !important; }
+@media (max-width: 1439px) {
+    #topFilters .matrix-filters, #topFilters .matrix-filters * { font-size: 13px; }
+    #topFilters .matrix-filters { gap: 4px 8px !important; }
+    #topFilters .matrix-filters :is(label, button) { padding-inline: 6px !important; }
+}
+@media (max-width: 1279px) { .top-on .top-tabs .tab { padding: 0 6px !important; font-size: 13.5px; } .top-on .top-save .btn { padding: 0 8px; font-size: 13px; } .top-on .top-save .undo-buttons .btn { min-width: 26px; padding: 0 4px !important; } .top-on .current-version-display { max-width: 150px; font-size: 13px; padding-inline: 6px; } .top-save, .top-line { gap: 3px; } }
+.top-view button[aria-pressed=false] { background: #fff; border-color: #d5dbe3; }
+body.top-on:not(.is-editor) .top-save .btn-save { display: inline-block !important; }

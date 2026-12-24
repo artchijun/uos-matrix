@@ -8,22 +8,31 @@ const pressOld = s => document.querySelector(s)?.click();
 const TOP_MENUS = {
     version: () => [
         { icon: 'M4 6h16M4 12h16M4 18h10', name: '버전 고르기·관리', note: '다른 버전 열기, 비교, 이름 바꾸기', run: showVersionManager },
-        { icon: 'M12 7v5l3 2M12 3a9 9 0 1 0 .01 0', name: '변경 이력', note: '무엇이 바뀌었는지 목록으로', run: toggleChangeHistoryPanel },
         { icon: 'M5 4h11l3 3v13H5zM9 13h6M12 10v6', name: '새 버전으로 저장', note: '지금 버전은 두고 따로 남기기', run: saveVersion, off: !isEditor && '편집 중에' }],
-    view: () => {
-        const t = topTab(), v = TOP_VIEW[t], edit = EDIT_TABS[t] || (t === 'courses' && { on: () => isEditMode, toggle: toggleEditModeCourses }), items = [];
-        if (v) {
-            items.push({ icon: 'M5 21V4h11l-2 4 2 4H5', name: '변경 표시', note: '추가·수정·삭제한 과목 표시', on: /끄기/.test(document.querySelector(v[0]).textContent), run: () => pressOld(v[0]) });
-            if (v[2]) items.push({ icon: 'M12 3a9 9 0 1 0 0 18c2 0 1-3 2-4s5 0 5-5a9 9 0 0 0-7-9M8 10h.01M12 8h.01M16 11h.01', name: `색상 기준: ${document.querySelector(v[3]).textContent.trim()}`, note: '누르면 분야와 구분을 바꿈', run: () => pressOld(v[2]) });
-            items.push({ icon: 'M3 5h18v12H3zM8 21h8', name: '전체 화면', note: 'Esc로 돌아오기', run: () => document.querySelector(v[1]).closest('button').click() });
-        }
-        if (edit) items.push({ icon: 'M4 20h4L19 9l-4-4L4 16z', name: '표 수정', note: '마우스로 표를 바로 고치기', on: edit.on(), off: !isEditor && '편집 중에', run: () => (EDIT_TABS[t] ? pressOld('#' + edit.button) : edit.toggle()) });
-        return items;
-    },
     report: () => [
         { icon: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', name: '보고서', note: 'PDF·이미지, A3 가로', run: openPlanReport },
         { icon: 'M4 5h16v14H4zM4 10h16M10 5v14', name: '엑셀', note: '표를 엑셀 파일로 받기', run: exportPlanExcel }]
 };
+
+// 둘째 줄의 보기 단추. on이 있으면 켜고 끄는 단추다
+function getViewButtons() {
+    const t = topTab(), v = TOP_VIEW[t], edit = EDIT_TABS[t] || (t === 'courses' && { on: () => isEditMode, toggle: toggleEditModeCourses }), items = [];
+    if (v) {
+        if (v[2]) items.push({ name: `색상: ${document.querySelector(v[3]).textContent.trim()}`, note: '누르면 색상 기준을 분야와 구분 사이에서 바꿉니다', run: () => pressOld(v[2]) });
+        items.push({ name: '변경 표시', note: '추가·수정·삭제한 과목을 색으로 표시합니다', on: /끄기/.test(document.querySelector(v[0]).textContent), run: () => pressOld(v[0]) });
+    }
+    if (edit && isEditor) items.push({ name: '표 수정', note: '마우스로 표를 바로 고칩니다', on: edit.on(), run: () => (EDIT_TABS[t] ? pressOld('#' + edit.button) : edit.toggle()) });
+    if (v) items.push({ name: '전체 화면', note: 'Esc로 돌아옵니다', run: () => document.querySelector(v[1]).closest('button').click() });
+    return items;
+}
+function drawViewButtons() {
+    const box = document.querySelector('.top-view');
+    box.replaceChildren(...getViewButtons().map(i => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: i.name, title: i.note, onclick: i.run });
+        if (i.on !== undefined) b.setAttribute('aria-pressed', i.on);
+        return b;
+    }));
+}
 
 // 맞춤을 껐을 때도 같은 단추로 탭의 글자 크기를 바꾼다
 const PLAIN_FONT = { matrix: '#font-size-display', curriculum: '#curriculum-font-size-display', commonValues: '#commonValues-font-size-display' };
@@ -63,9 +72,11 @@ function syncTopBar() {
     document.querySelectorAll('#topFilters > [data-tab]').forEach(e => { e.hidden = e.dataset.tab !== t; });
     show('.second', t !== 'drafts');
     show('[data-menu=report]', t === 'analysis'); show('[data-act=export]', !!TOP_VIEW[t]);
-    show('[data-act=add]', isEditor && ['courses', 'curriculum'].includes(t)); show('[data-menu=view]', !!TOP_VIEW[t] || t === 'courses');
+    show('[data-act=add]', isEditor && ['courses', 'curriculum'].includes(t)); drawViewButtons();
     showPlainFont();
-    show('.btn-save', isEditor); show('.undo-buttons', isEditor);
+    show('.undo-buttons', isEditor);
+    document.querySelector('.top-bar .btn-save').title = isEditor ? '지금 보고 있는 버전에 덮어씁니다 (Ctrl+S)' : '편집을 시작하면 저장할 수 있습니다';
+    document.querySelector('.top-history').setAttribute('aria-pressed', getComputedStyle(document.getElementById('changeHistoryPanel')).display !== 'none');
     document.getElementById('editLockButton').textContent = isEditor ? '편집 끝' : '편집 시작';
 }
 
@@ -74,7 +85,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('top-on');
     const $ = s => document.querySelector(s), bar = document.createElement('div'); bar.className = 'top-bar';
     const tools = `<button type="button" data-act="add" class="btn btn-add">+ 과목</button>
-        <button type="button" data-menu="view" aria-expanded="false">보기</button><button type="button" data-act="export">내보내기</button><button type="button" data-menu="report" aria-expanded="false">내보내기</button>`;
+        <span class="top-view"></span><button type="button" data-act="export">내보내기</button><button type="button" data-menu="report" aria-expanded="false">내보내기</button>`;
     bar.innerHTML = `<div class="top-line"><div class="top-tabs"></div><div class="top-space"></div><div class="top-version"></div><div class="top-save"></div></div>
         <div class="top-line second"><div class="top-host"></div><div class="top-space"></div><div class="top-tools">${tools}</div></div>`;
     $('.container').prepend(bar);
@@ -83,8 +94,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const corner = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'corner-tools' }));
     corner.append($('.fit-font'), $('#fitToggle'));
     const version = bar.querySelector('.top-version'); version.append($('.version-info-line'));
-    const name = $('.current-version-display'); name.onclick = null; name.removeAttribute('onclick'); name.dataset.menu = 'version'; name.title = '버전 고르기, 변경 이력, 새 버전으로 저장';
-    bar.querySelector('.top-save').append($('.undo-buttons'), $('.btn-save'), $('#editLockButton'));
+    const name = $('.current-version-display'); name.onclick = null; name.removeAttribute('onclick'); name.dataset.menu = 'version'; name.title = '버전 고르기, 새 버전으로 저장';
+    bar.querySelector('.top-save').append(Object.assign(document.createElement('button'), { type: 'button', className: 'btn top-history', textContent: '변경 이력', title: '무엇이 바뀌었는지 목록으로 봅니다', onclick: toggleChangeHistoryPanel }), $('.undo-buttons'), $('.btn-save'), $('#editLockButton'));
     $('.header-section').hidden = true;
     const filters = document.createElement('div'); filters.id = 'topFilters';
     const add = (tab, el) => { const d = document.createElement('div'); d.dataset.tab = tab; d.append(el); filters.append(d); };
