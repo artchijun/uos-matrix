@@ -82,7 +82,7 @@ function getMovedCoursesForMatrix() {
    curve     과목 뒤로 지나는 부드러운 곡선
    straight  과목 뒤로 지나는 곧은 선
    grid      칸 사이 길로만 다니는 꺾은선 */
-let moveLineStyle = 'dashed';
+let moveLineStyle = 'side';
 const MOVE_LINE = { side: 3, lane: 2.4, round: 6, head: 6 }; // side: 칸 테두리에서 비켜나는 거리, lane: 나란한 선 사이
 
 // 표 안의 ghost와 옮긴 과목을 짝지어 선이 지나갈 점들을 돌려준다. toLocal은 화면 좌표를 그림 좌표로 바꾼다

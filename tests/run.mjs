@@ -525,7 +525,7 @@ test('전체 화면은 브라우저 껍데기만 숨기고 우리 화면은 그�
 
 test('매트릭스의 두 표가 한 표처럼 이어진다', async () => {
     const page = await openApp();
-    for (const [width, height, font] of [[1366, 768, 0], [1533, 960, 11], [1932, 1210, 0]]) {
+    for (const [width, height, font] of [[1153, 800, 11], [1366, 768, 0], [1365, 768, 12], [1533, 960, 11], [1932, 1210, 0]]) {
         await page.setViewportSize({ width, height });
         await page.evaluate(f => { fitManual = f ? { matrix: f } : {}; showTab('matrix'); }, font);
         await page.waitForTimeout(900);
@@ -559,9 +559,9 @@ test('옮긴 과목마다 선이 하나씩 있고, 꺾은선은 과목을 지나
     const page = await openApp();
     for (const [width, height] of [[1366, 768], [1932, 1210]]) {
         await page.setViewportSize({ width, height });
-        await page.evaluate(() => { moveLineStyle = 'dashed'; showTab('curriculum'); drawMoveArrows(); });
+        await page.evaluate(() => { moveLineStyle = 'side'; showTab('curriculum'); drawMoveArrows(); });
         await page.waitForTimeout(900);
-        yes(await page.evaluate(() => document.querySelectorAll('#moveArrowsCanvas.style-dashed g .line').length > 0), '기본 모양');
+        yes(await page.evaluate(() => document.querySelectorAll('#moveArrowsCanvas.style-side g .line').length > 0), '기본 모양');
         await page.evaluate(() => { moveLineStyle = 'grid'; drawMoveArrows(); });
         const found = await page.evaluate(() => {
             const svg = document.getElementById('moveArrowsCanvas'), blocks = [...document.querySelectorAll('#curriculum .course-block')], o = svg.getBoundingClientRect();

@@ -8,6 +8,8 @@
 const FIT_FONT = { min: 5, max: 12 }; // 기본은 12px, 들어가지 않을 때만 줄인다
 const FIT_MANUAL = { min: 5, max: 22 };
 const FIT_PAD = { min: 0.01, max: 0.75 };
+// 이수모형은 줄이 적어 자리가 남는다. 칸 여백 대신 글자를 키워서 채운다
+const FIT_ROOMY = { curriculum: { font: { min: 5, max: 14 }, pad: { min: 0.01, max: 0.3 } } };
 const fitScreen = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
 let fitOn = true;
 let fitTimer = 0;
@@ -95,16 +97,23 @@ function fitPage() {
     body.classList.add('fit-measuring'); // 크기가 부드럽게 바뀌는 효과를 끄고 잰다
     body.style.setProperty('--fit-room', `${room}px`);
     // 지난번 값이 아직도 꼭 맞으면 그대로 쓴다
+    const fontRange = FIT_ROOMY[tab.id]?.font || FIT_FONT, padRange = FIT_ROOMY[tab.id]?.pad || FIT_PAD, snug = FIT_ROOMY[tab.id] ? 0.16 : FIT_PAD.min;
     const last = fitLast[tab.id];
     let next = last;
-    const stillBest = last && works(last.font, last.pad) && (last.pad < FIT_PAD.max ? !works(last.font, last.pad + 0.05) : last.font === FIT_FONT.max);
+    const stillBest = last && works(last.font, last.pad) && (last.pad < padRange.max ? !works(last.font, last.pad + 0.05) : last.font === fontRange.max);
     if (!stillBest) {
-        const font = largest(FIT_FONT, 0.15, v => works(v, FIT_PAD.min));
-        next = fitLast[tab.id] = { font, pad: font > FIT_FONT.min ? largest(FIT_PAD, 0.02, v => works(font, v)) : FIT_PAD.min };
+        const roomy = largest(fontRange, 0.15, v => works(v, snug)), font = Math.max(roomy, Math.min(FIT_FONT.max, largest(fontRange, 0.15, v => works(v, FIT_PAD.min))));
+        next = fitLast[tab.id] = { font, pad: font > FIT_FONT.min ? largest(padRange, 0.02, v => works(font, v)) : FIT_PAD.min };
     }
     const manual = fitManual[tab.id];
     if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(FIT_PAD, 0.02, v => works(manual, v)) : FIT_PAD.min };
     apply(next.font, next.pad);
+    // 브라우저는 앞서 잰 글자 폭을 다시 써서 실제보다 한 줄 적게 잴 때가 있다. 표를 새로 배치해 확인하고, 넘치면 조금씩 줄인다
+    const settle = () => { tables.forEach(t => { t.style.display = 'none'; }); void body.offsetHeight; tables.forEach(t => { t.style.display = ''; }); return fits(); };
+    for (let i = 0; !manual && !settle() && i < 8 && next.font > FIT_FONT.min; i++) {
+        next = fitLast[tab.id] = { font: Math.max(FIT_FONT.min, next.font - 0.15), pad: next.pad };
+        apply(next.font, next.pad);
+    }
     body.classList.toggle('fit-over', !fits());
     // 줄 높이가 정수로 떨어지고 남은 자투리는 가장 큰 표의 줄들에 나눠 준다
     const spare = Math.floor(room - Math.max(...ends.map(e => e.getBoundingClientRect().bottom - box.getBoundingClientRect().top)));
@@ -112,6 +121,10 @@ function fitPage() {
     if (main && tab.id !== 'analysis' && spare > 0 && spare < main.offsetHeight * 0.6) {
         body.style.setProperty('--fit-grow', `${main.offsetHeight + spare}px`);
         main.classList.add('fit-grow');
+        // 줄을 늘리면서 다시 넘치면 그만큼 덜 늘린다
+        if (tab.id === 'matrix') joinMatrixTables(tab);
+        const over = Math.ceil(Math.max(...ends.map(e => e.getBoundingClientRect().bottom)) - box.getBoundingClientRect().top - room);
+        if (over > 0) body.style.setProperty('--fit-grow', `${main.offsetHeight - over}px`);
     }
     showFitFont(tab.id, next.font);
     void body.offsetHeight;

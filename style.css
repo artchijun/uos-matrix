@@ -6916,7 +6916,8 @@ body.fit .content.active table.fit-grow { height: var(--fit-grow) !important; }
 }
 
 /* ===== 매트릭스의 두 표를 한 표처럼 (js/27-joined-tables.js) ===== */
-.matrix-joined .matrix-extra-table { table-layout: fixed; width: 100% !important; }
+.matrix-joined .matrix-extra-table { table-layout: fixed !important; }
+.matrix-joined .matrix-extra-table td { overflow-wrap: anywhere; }
 .matrix-joined .matrix-extra-table td { width: auto !important; min-width: 0 !important; border-color: #bbb !important; }
 #exportRoot .matrix-joined { margin-top: -1px !important; }
 @media (min-width: 769px) and (pointer: fine) {
@@ -6970,7 +6971,7 @@ body.fit .analysis-fit { min-height: calc(var(--fit-room) + 13px); }
 #moveArrowsCanvas.style-side .line { stroke: #9aa3b0; stroke-width: 1.3; }
 #moveArrowsCanvas.style-side .head { fill: #7d8796; }
 #moveArrowsCanvas.style-side circle { display: inline; fill: #7d8796; }
-#moveArrowsCanvas.style-side .on .line { stroke: #1f5fbf; stroke-width: 2; }
+#moveArrowsCanvas.style-side .on .line { stroke: #1f5fbf; stroke-width: 1.2; stroke-dasharray: none; }
 #moveArrowsCanvas.style-side .on :is(.head, circle) { fill: #1f5fbf; }
 #moveArrowsCanvas.style-side.focus { z-index: 2; }
 #moveArrowsCanvas.style-side.focus g:not(.on) { opacity: .35; }
