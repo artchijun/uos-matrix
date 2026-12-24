@@ -6978,3 +6978,10 @@ body.fit .analysis-fit { min-height: calc(var(--fit-room) + 13px); }
 
 /* 한 화면 맞춤에서는 탭이 떠오르는 움직임을 뺀다. 그동안 화면이 몇 px 길어져 스크롤바가 깜박인다 */
 body.fit .content.active { animation: none !important; }
+
+/* 화살표가 떠나는 옛 자리(ghost)는 화살표와 같은 모양: 평소 흐린 점선, 가리키면 진한 검은 점선.
+   굵은 테두리는 outline으로 그려 가리킬 때 줄 높이가 바뀌지 않는다 */
+#curriculum .course-block.ghost { opacity: 1 !important; filter: none !important; box-shadow: none !important; border: 1px dashed #bdbdbd !important; background: #fafafa !important; }
+#curriculum .course-block.ghost :is(.course-block-title, .course-block-info) { color: #999 !important; }
+#curriculum .course-block.ghost:is(:hover, .arrow-hover) { border-color: transparent !important; outline: 2px dashed #000; outline-offset: -2px; background: #fff !important; }
+#curriculum .course-block.ghost:is(:hover, .arrow-hover) :is(.course-block-title, .course-block-info) { color: #111 !important; }
