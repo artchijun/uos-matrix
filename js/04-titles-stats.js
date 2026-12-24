@@ -505,16 +505,16 @@ function showToast(msg, type = 'info') {
     // 타입에 따른 스타일 설정
     switch(type) {
         case 'success':
-            toast.style.background = 'linear-gradient(135deg, #27ae60 0%, #2ecc71 100%)';
+            toast.style.background = '#1f8a4c';
             break;
         case 'error':
-            toast.style.background = 'linear-gradient(135deg, #c0392b 0%, #e74c3c 100%)';
+            toast.style.background = '#c0392b';
             break;
         case 'warning':
-            toast.style.background = 'linear-gradient(135deg, #d35400 0%, #e67e22 100%)';
+            toast.style.background = '#b45309';
             break;
         default: // info
-            toast.style.background = 'linear-gradient(135deg, #2c3e50 0%, #34495e 100%)';
+            toast.style.background = '#2c3a4d';
     }
     
     // 긴 메시지의 경우 줄바꿈을 유지

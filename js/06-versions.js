@@ -118,7 +118,7 @@ function loadAllVersions() {
         
         updateCurrentVersionDisplay();
     } catch (error) {
-        alert('버전 데이터 로드 중 오류가 발생했습니다.');
+        tellUser('버전 데이터 로드 중 오류가 발생했습니다.');
     }
 }
 
@@ -207,7 +207,7 @@ async function saveVersionData(event) {
     
     const nameError = getVersionNameError(versionName);
     if (nameError) {
-        alert(nameError);
+        tellUser(nameError);
         return;
     }
     if (await writeVersion(versionName, versionDescription, true)) closeVersionSaveModal();
@@ -251,10 +251,10 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
             const warning = changedByOther
                 ? `'${versionName}' 버전은 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 그 내용은 이 버전의 '기록'으로 옮겨집니다. 덮어쓰시겠습니까?`
                 : `'${versionName}' 버전이 이미 있습니다. 덮어쓰시겠습니까?\n(전 내용은 '기록'에 남습니다)`;
-            if ((changedByOther || confirmOverwrite) && !confirm(warning)) return false;
+            if ((changedByOther || confirmOverwrite) && !await askUser(warning, { yes: '덮어쓰기', danger: changedByOther })) return false;
         }
     } catch (error) {
-        alert(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
+        tellUser(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
         return false;
     }
     
@@ -419,7 +419,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
                 currentVersion: versionName
             });
         } catch (error) {
-            alert(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
+            tellUser(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
             return false;
         }
         versions[versionName] = savedVersion;
@@ -452,7 +452,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         
     } catch (error) {
         console.error('버전 저장 오류:', error);
-        alert(`버전 저장 중 오류가 발생했습니다.\n${error.message}`);
+        tellUser(`버전 저장 중 오류가 발생했습니다.\n${error.message}`);
         return false;
     }
     
@@ -462,8 +462,8 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
 // 전체 데이터를 현재 버전으로 저장 (임시 저장소에서 실제 저장소로 이동)
 
 // 버전 복원 (임시 저장소 초기화 포함)
-function restoreVersion(versionName) {
-    if (hasUnsavedChanges() && !confirm(`저장하지 않은 수정 내용이 있습니다.\n'${versionName}' 버전을 열면 그 내용이 사라집니다. 계속하시겠습니까?`)) {
+async function restoreVersion(versionName) {
+    if (hasUnsavedChanges() && !await askUser(`저장하지 않은 수정 내용이 있습니다.\n'${versionName}' 버전을 열면 그 내용이 사라집니다. 계속하시겠습니까?`, { yes: '버리고 열기', danger: true })) {
         return;
     }
     
@@ -473,12 +473,12 @@ function restoreVersion(versionName) {
         versionData = JSON.parse(JSON.stringify(versions[versionName]));
     } catch (parseError) {
         console.error('버전 데이터 파싱 오류:', parseError);
-        alert('버전 데이터를 파싱하는 중 오류가 발생했습니다.');
+        tellUser('버전 데이터를 파싱하는 중 오류가 발생했습니다.');
         return;
     }
     
     if (!versionData) {
-        alert('버전 데이터를 찾을 수 없습니다.');
+        tellUser('버전 데이터를 찾을 수 없습니다.');
         return;
     }
     
@@ -680,14 +680,14 @@ function restoreVersion(versionName) {
         resetUndo();
     } catch (e) {
         console.error('버전 복원 오류:', e);
-        alert(`버전 복원 중 오류가 발생했습니다.\n\n오류 내용: ${e.message}\n\n자세한 내용은 개발자 콘솔을 확인하세요.`);
+        tellUser(`버전 복원 중 오류가 발생했습니다.\n\n오류 내용: ${e.message}`);
     }
 }
 
 // 버전 삭제
 async function deleteVersion(versionName) {
     if (!requireEditor()) return;
-    if (!confirm(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`)) {
+    if (!await askUser(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
         return;
     }
     
@@ -700,7 +700,7 @@ async function deleteVersion(versionName) {
             versionList: serverVersionList.filter(name => name !== versionName)
         });
     } catch (error) {
-        alert(`버전을 삭제하지 못했습니다.\n${error.message}`);
+        tellUser(`버전을 삭제하지 못했습니다.\n${error.message}`);
         return;
     }
     delete versions[versionName];

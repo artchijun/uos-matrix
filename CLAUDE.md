@@ -25,7 +25,7 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/23-value-drag.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/25-fit-lens.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -43,6 +43,9 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Legend focus** (`js/21-legend-focus.js`): hovering or clicking a color-legend item dims every other course through one generated CSS rule that matches `data-field` / `data-category` on `.course-block` and `.bubble`. New kinds of course blocks need those attributes.
 - **Draft views** (`js/22-draft-views.js`, `#drafts`): a temporary, read-only tab with three alternative views of the live data. Editing goes through the existing course dialog. The header of the file says how to remove it.
 - **Assigning values by drag** (`js/23-value-drag.js`): in 학년별 흐름, dropping a course chip on a value row adds that value, Shift moves it, the '배정 안 됨' row removes it. The term never changes. All writes go through `toggleCourseValue()`. 분야별 흐름 shows assigned courses only.
+- **Top bar** (`js/24-top-bar.js`, desktop only, `body.top-on`): two rows built at load by moving the existing tabs, filters, legends and version controls. The old buttons stay in the DOM, hidden, and the new ones click them; keep those ids. Menus are `TOP_MENUS`. Font size and 한 화면 맞춤 sit bottom right (`.corner-tools`). Default table font is 12px everywhere.
+- **Fit lens** (`js/25-fit-lens.js`): overlays drawn on top of the table while hovering in fit mode; it never touches the table and has `pointer-events: none`.
+- **Messages**: never call `alert()` / `confirm()`. Use `await askUser(text, { yes, danger })`, `tellUser(text)` or `showToast()` (`js/01-base.js`). First line is the title. All popups share one style block at the end of `style.css`.
 - **Mobile** (`js/11-mobile.js`): view only. Wide tables sit in a pan/zoom stage with headings that follow; courses, coverage and comparison become card lists in CSS.
 
 Key global state variables:

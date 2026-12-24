@@ -91,7 +91,7 @@ function closeEditModes() {
 }
 
 async function lockEditing() {
-    if (hasUnsavedChanges() && !confirm('저장하지 않은 수정 내용이 있습니다.\n편집을 끝내도 화면에는 남지만 저장되지는 않습니다. 끝내시겠습니까?')) return;
+    if (hasUnsavedChanges() && !await askUser('저장하지 않은 수정 내용이 있습니다.\n편집을 끝내도 화면에는 남지만 저장되지는 않습니다. 끝내시겠습니까?', { yes: '편집 끝내기' })) return;
     closeEditModes();
     setEditor(false);
     try {
@@ -127,7 +127,7 @@ function openEditLockDialog() {
         dialog.id = 'editLockDialog';
         dialog.innerHTML = `
             <form>
-                <div class="edit-lock-title">🔒 편집 시작</div>
+                <div class="edit-lock-title">편집 시작</div>
                 <p>보기는 누구나 할 수 있고, 수정하려면 비밀번호가 필요합니다.</p>
                 <input type="password" id="editLockPassword" maxlength="100" autocomplete="current-password" aria-label="편집 비밀번호" placeholder="비밀번호" required>
                 <input type="text" id="editLockName" maxlength="30" autocomplete="name" aria-label="이름 (선택)" placeholder="이름 (선택)">
@@ -135,7 +135,7 @@ function openEditLockDialog() {
                 <div class="edit-lock-error" role="alert"></div>
                 <div class="edit-lock-actions">
                     <button type="button" class="btn btn-secondary">취소</button>
-                    <button type="submit" class="btn btn-primary">확인</button>
+                    <button type="submit" class="btn btn-primary">편집 시작</button>
                 </div>
             </form>`;
         document.body.appendChild(dialog);
@@ -160,7 +160,7 @@ function openEditLockDialog() {
                 input.select();
             } finally {
                 submit.disabled = false;
-                submit.textContent = '확인';
+                submit.textContent = '편집 시작';
             }
         });
     }

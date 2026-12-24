@@ -90,7 +90,7 @@ async function saveExcel(name, sheets) {
         });
         saveBlob(new Blob([XLSX.write(book, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), getExportFilename(name, 'xlsx'));
     } catch (error) {
-        alert(`엑셀 파일을 만들지 못했습니다.\n${error.message}`);
+        tellUser(`엑셀 파일을 만들지 못했습니다.\n${error.message}`);
     }
 }
 

@@ -376,7 +376,7 @@ function openExportDialog(source, name) {
     dialog.querySelector('[data-save=png]').onclick = () => {
         shapesToCanvas(drawing).toBlob(blob => {
             if (blob) saveBlob(blob, getExportFilename(name, 'png'));
-            else alert('이미지를 만들지 못했습니다. PDF로 저장해주세요.');
+            else tellUser('이미지를 만들지 못했습니다. PDF로 저장해주세요.');
         }, 'image/png');
     };
     dialog.querySelector('.close-btn').onclick = () => dialog.close();

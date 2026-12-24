@@ -88,7 +88,7 @@ function importVersionsFromFile() {
                 const importData = JSON.parse(e.target.result);
                 imported = importData.versions || importData;
             } catch (error) {
-                alert('파일 형식이 올바르지 않습니다.');
+                tellUser('파일 형식이 올바르지 않습니다.');
                 return;
             }
             try {
@@ -97,11 +97,11 @@ function importVersionsFromFile() {
                 const names = Object.keys(imported || {}).filter(name => isVersion(imported[name]) && !getVersionNameError(name));
                 const newNames = names.filter(name => !serverVersionList.includes(name) && !versions[name]);
                 if (newNames.length === 0) {
-                    alert(names.length ? '파일의 버전이 모두 이미 있습니다. 바뀐 것은 없습니다.' : '파일에서 버전을 찾지 못했습니다.');
+                    tellUser(names.length ? '파일의 버전이 모두 이미 있습니다. 바뀐 것은 없습니다.' : '파일에서 버전을 찾지 못했습니다.');
                     return;
                 }
                 const skipped = names.length - newNames.length;
-                if (!confirm(`새 버전 ${newNames.length}개를 추가합니다.${skipped ? `\n이름이 같은 ${skipped}개는 건너뜁니다.` : ''}\n계속하시겠습니까?`)) return;
+                if (!await askUser(`새 버전 ${newNames.length}개를 추가합니다.${skipped ? `\n이름이 같은 ${skipped}개는 건너뜁니다.` : ''}\n계속하시겠습니까?`, { yes: '추가' })) return;
                 const changes = { versionList: [...serverVersionList, ...newNames] };
                 newNames.forEach(name => { changes[`versions/${name}`] = imported[name]; });
                 await updateFirebase(changes);
@@ -111,7 +111,7 @@ function importVersionsFromFile() {
                 updateVersionNavigationButtons();
                 showToast(`버전 ${newNames.length}개를 추가했습니다.`);
             } catch (error) {
-                alert(`버전을 추가하지 못했습니다.\n${error.message}`);
+                tellUser(`버전을 추가하지 못했습니다.\n${error.message}`);
             }
         };
         reader.readAsText(file);

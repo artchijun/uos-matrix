@@ -50,6 +50,29 @@ function initializeFirebase() {
     }
 }
 
+// 알림과 확인. 첫 줄은 제목, 나머지는 설명으로 보인다. 브라우저 기본 창 대신 쓴다.
+function openAskDialog(text, { yes = '확인', danger = false, no = '취소' } = {}) {
+    const [title, ...rest] = text.split('\n'), before = document.activeElement;
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.className = 'ask-dialog';
+    dialog.innerHTML = '<h2></h2><p></p><div class="edit-lock-actions"><button type="button" class="btn btn-secondary"></button><button type="button" class="btn btn-primary"></button></div>';
+    const [cancel, ok] = dialog.querySelectorAll('button');
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = rest.join('\n').trim();
+    cancel.textContent = no; cancel.hidden = !no; ok.textContent = yes;
+    ok.classList.toggle('danger', danger);
+    return new Promise(resolve => {
+        const done = answer => { resolve(answer); dialog.remove(); if (before?.isConnected) before.focus({ preventScroll: true }); };
+        ok.onclick = () => done(true);
+        cancel.onclick = () => done(false);
+        dialog.addEventListener('cancel', event => { event.preventDefault(); done(false); });
+        dialog.showModal();
+        (danger ? cancel : ok).focus();
+    });
+}
+const askUser = (text, options) => openAskDialog(text, options);
+const tellUser = text => openAskDialog(text, { no: '' });
+
 // 연결 문제 알림. 빈 글을 주면 숨긴다
 function showConnectionStatus(message) {
     let bar = document.getElementById('connectionStatus');
@@ -705,9 +728,9 @@ function handleChangeHistoryApply(entry) {
 }
 
 // diff 항목 삭제(되돌리기) 처리
-function handleChangeHistoryDelete(entry) {
+async function handleChangeHistoryDelete(entry) {
     if (!requireEditor()) return;
-    if (!entry || !confirm(`'${entry.course?.courseName || '이 항목'}'의 변경을 되돌리시겠습니까?`)) return;
+    if (!entry || !await askUser(`'${entry.course?.courseName || '이 항목'}'의 변경을 되돌리시겠습니까?`, { yes: '되돌리기' })) return;
     
     // 공통가치대응 표의 셀 데이터 보존
     const currentCommonValuesData = collectCommonValuesTableData();
@@ -775,9 +798,9 @@ function handleChangeHistoryDelete(entry) {
 }
 
 // 모든 변경사항 확정
-function confirmAllChanges() {
+async function confirmAllChanges() {
     if (!requireEditor()) return;
-    if (!confirm('모든 변경사항을 확정하시겠습니까?\n확정 후에는 되돌릴 수 없습니다.')) {
+    if (!await askUser('모든 변경사항을 확정하시겠습니까?\n확정 후에는 되돌릴 수 없습니다.', { yes: '확정' })) {
         return;
     }
     
@@ -862,9 +885,9 @@ function confirmAllChanges() {
 }
 
 // 모든 변경사항 초기화 (원래 상태로 되돌리기)
-function resetAllChanges() {
+async function resetAllChanges() {
     if (!requireEditor()) return;
-    if (!confirm('모든 변경사항을 초기 상태로 되돌리시겠습니까?\n현재 변경사항은 모두 사라집니다.')) {
+    if (!await askUser('모든 변경사항을 초기 상태로 되돌리시겠습니까?\n현재 변경사항은 모두 사라집니다.', { yes: '모두 되돌리기', danger: true })) {
         return;
     }
     

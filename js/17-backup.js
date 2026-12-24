@@ -63,7 +63,7 @@ async function restoreBackup(name, stamp) {
     const question = versions[name]
         ? `'${name}' 버전을 이 기록의 내용으로 되돌립니다.\n지금 저장되어 있는 내용도 기록에 남습니다.${open && hasUnsavedChanges() ? '\n\n저장하지 않은 수정 내용은 사라집니다.' : ''}\n계속하시겠습니까?`
         : `지운 버전 '${name}'을(를) 되살리시겠습니까?`;
-    if (!confirm(question)) return false;
+    if (!await askUser(question, { yes: name in versions ? '되돌리기' : '되살리기' })) return false;
     try {
         const data = await loadDataFromFirebase(`settings/backups/${name}/${stamp}`);
         if (!data) throw new Error('이 기록은 이미 정리되었습니다. 창을 닫고 다시 열어주세요.');
@@ -79,7 +79,7 @@ async function restoreBackup(name, stamp) {
         versions[name] = JSON.parse(JSON.stringify(restored));
         ['coursesTab', 'matrixTab', 'curriculumTab', 'commonValuesTab', 'settings', 'metadata'].forEach(tab => { versions[name][tab] = versions[name][tab] || {}; });
     } catch (error) {
-        alert(`되살리지 못했습니다.\n${error.message}`);
+        tellUser(`되살리지 못했습니다.\n${error.message}`);
         return false;
     }
     if (open) {
@@ -95,11 +95,11 @@ async function restoreBackup(name, stamp) {
 // 지운 버전의 기록을 남김없이 지운다
 async function purgeBackups(name) {
     if (!requireEditor()) return;
-    if (!confirm(`지운 버전 '${name}'의 기록을 모두 없앱니다.\n이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?`)) return;
+    if (!await askUser(`지운 버전 '${name}'의 기록을 모두 없앱니다.\n이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?`, { yes: '모두 없애기', danger: true })) return;
     try {
         await updateFirebase({ [`settings/backups/${name}`]: null, [`settings/backupIndex/${name}`]: null });
     } catch (error) {
-        alert(`없애지 못했습니다.\n${error.message}`);
+        tellUser(`없애지 못했습니다.\n${error.message}`);
         return;
     }
     renderVersionList();
@@ -157,7 +157,7 @@ async function openVersionHistory(name) {
                 const saved = list.find(([stamp]) => stamp === b.dataset.compare)[1].savedAt;
                 openVersionCompare(addCompareExtra(`${name} (${formatSavedTime(saved)} 기록)`, data));
             } catch (error) {
-                alert(`비교하지 못했습니다.\n${error.message}`);
+                tellUser(`비교하지 못했습니다.\n${error.message}`);
             }
             b.disabled = false;
         };

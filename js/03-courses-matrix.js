@@ -806,7 +806,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
             const credits = parseInt(newValue);
             if (isNaN(credits) || credits < 1) {
                 cell.innerHTML = originalContent;
-                alert('학점은 1 이상의 숫자여야 합니다.');
+                showToast('학점은 1 이상의 숫자여야 합니다.', 'warning');
                 return;
             }
             courses[originalIndex].credits = credits;
@@ -814,7 +814,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
         case 5: // 구분 (카테고리)
             if (!['건축적사고', '설계', '기술', '실무', '기타'].includes(newValue)) {
                 cell.innerHTML = originalContent;
-                alert('구분은 건축적사고, 설계, 기술, 실무, 기타 중 하나여야 합니다.');
+                showToast('구분은 건축적사고, 설계, 기술, 실무, 기타 중 하나여야 합니다.', 'warning');
                 return;
             }
             courses[originalIndex].category = newValue;
@@ -822,7 +822,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
         case 6: // 필수여부
             if (!['필수', '선택'].includes(newValue)) {
                 cell.innerHTML = originalContent;
-                alert('필수여부는 필수 또는 선택이어야 합니다.');
+                showToast('필수여부는 필수 또는 선택이어야 합니다.', 'warning');
                 return;
             }
             courses[originalIndex].isRequired = newValue;
@@ -1010,8 +1010,8 @@ function applyDesignSettings() {
 }
 
 // 디자인 설정 초기화
-function resetDesignSettings() {
-    if (confirm('기본 디자인으로 복원하시겠습니까?')) {
+async function resetDesignSettings() {
+    if (await askUser('기본 디자인으로 복원하시겠습니까?', { yes: '복원' })) {
         designSettings = {
             tableBgColor: '#ffffff',
             headerBgColor: '#2c3e50',
@@ -1026,7 +1026,7 @@ function resetDesignSettings() {
         };
         applyDesignSettings();
         // localStorage.removeItem('designSettings'); // localStorage 사용하지 않음
-        alert('기본 디자인으로 복원되었습니다.');
+        showToast('기본 디자인으로 복원되었습니다.', 'success');
     }
 }
 
@@ -1056,9 +1056,9 @@ function importDesignSettings() {
                     const settings = JSON.parse(e.target.result);
                     designSettings = settings;
                     applyDesignSettings();
-                    alert('디자인 설정을 가져왔습니다.');
+                    showToast('디자인 설정을 가져왔습니다.', 'success');
                 } catch (error) {
-                    alert('파일 형식이 올바르지 않습니다.');
+                    tellUser('파일 형식이 올바르지 않습니다.');
                 }
             };
             reader.readAsText(file);
@@ -1493,10 +1493,10 @@ function editCourse(index) {
 }
 
 // 교과목 삭제
-function deleteCourse(index) {
+async function deleteCourse(index) {
     if (!requireEditor()) return;
     const course = courses[index];
-    if (confirm(`'${course.courseName}' 과목을 정말 삭제하시겠습니까?`)) {
+    if (await askUser(`'${course.courseName}' 과목을 삭제하시겠습니까?\n되돌리기(Ctrl+Z)로 다시 살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
         // 공통가치대응 표의 셀 데이터 보존
         const currentCommonValuesData = collectCommonValuesTableData();
         
@@ -1971,6 +1971,9 @@ function showModal(title = '교과목 추가') {
     document.getElementById('courseModal').style.display = 'block';
     document.body.classList.add('modal-open');
     document.querySelector('#courseModal .modal-header h2').textContent = title;
+    // 새 과목에는 지울 것도, 매트릭스에 표시한 기준도 없다
+    document.getElementById('deleteCourseBtn').hidden = !courses[editingIndex];
+    document.getElementById('coursePerformanceCriteria').parentElement.hidden = editingIndex === -1;
 }
 function closeModal() {
     document.getElementById('courseModal').style.display = 'none';
@@ -1985,7 +1988,7 @@ function confirmCloseModal() {
 }
 
 // 교과목 추가/수정 처리
-function handleCourseSubmit(e) {
+async function handleCourseSubmit(e) {
     e.preventDefault();
     if (!requireEditor()) return;
     const formData = new FormData(e.target);
@@ -2018,7 +2021,7 @@ function handleCourseSubmit(e) {
     course.courseName = course.courseName.trim();
     const twin = courses.find(c => c.courseName === course.courseName && c.id !== editingId);
     const nameChanged = !editingId || courses[editingIndex]?.courseName !== course.courseName;
-    if (twin && nameChanged && !confirm(`'${course.courseName}' 과목이 이미 있습니다(${twin.yearSemester}).\n같은 이름으로 따로 저장하시겠습니까?`)) return;
+    if (twin && nameChanged && !await askUser(`'${course.courseName}' 과목이 이미 있습니다(${twin.yearSemester}).\n같은 이름으로 따로 저장하시겠습니까?`, { yes: '따로 저장' })) return;
     
     // 삭제된 과목 편집 처리
     if (editingIndex === -999 && editingDeletedCourseId) {

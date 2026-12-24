@@ -142,7 +142,7 @@ async function removeFromVersionList(versionName) {
 // Firebase에서 버전 완전 삭제
 async function deleteVersionFromFirebase(versionName) {
     if (!requireEditor()) return;
-    if (!confirm(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`)) {
+    if (!await askUser(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
         return;
     }
     
@@ -169,7 +169,7 @@ async function deleteVersionFromFirebase(versionName) {
 // 버전 목록 동기화 (실제 데이터와 일치시키기)
 async function syncVersionList() {
     if (!requireEditor()) return;
-    if (!confirm('버전 목록을 실제 데이터와 동기화하시겠습니까?')) {
+    if (!await askUser('버전 목록을 실제 데이터와 동기화하시겠습니까?', { yes: '동기화' })) {
         return;
     }
     
@@ -337,8 +337,8 @@ function renderVersionList() {
         button.className = 'btn btn-sm editor-only';
         button.textContent = `이름 없는 버전 ${unnamed.length}개 보관`;
         button.title = '저장 시각이 그대로 이름인 버전을 보관함으로 옮깁니다. 지우지 않으며 언제든 꺼낼 수 있습니다.';
-        button.onclick = () => {
-            if (confirm(`저장 시각이 그대로 이름인 버전 ${unnamed.length}개를 보관함으로 옮깁니다.\n지우는 것이 아니며, 목록 아래 보관함에서 꺼낼 수 있습니다.\n\n${unnamed.join('\n')}`)) setVersionsArchived(unnamed, true);
+        button.onclick = async () => {
+            if (await askUser(`저장 시각이 그대로 이름인 버전 ${unnamed.length}개를 보관함으로 옮깁니다.\n지우는 것이 아니며, 목록 아래 보관함에서 꺼낼 수 있습니다.\n\n${unnamed.join('\n')}`, { yes: '보관' })) setVersionsArchived(unnamed, true);
         };
         tools.appendChild(button);
     }
@@ -367,7 +367,7 @@ async function setVersionsArchived(names, archived) {
     try {
         await updateFirebase(Object.fromEntries(names.map(name => [`versions/${name}/metadata/archived`, archived || null])));
     } catch (error) {
-        alert(`바꾸지 못했습니다.\n${error.message}`);
+        tellUser(`바꾸지 못했습니다.\n${error.message}`);
         return;
     }
     names.forEach(name => {

@@ -46,6 +46,15 @@ async function openApp(options = {}) {
     page.failed = [];
     page.accept = true;
     page.on('dialog', d => { page.said.push(d.message()); return page.accept ? d.accept() : d.dismiss(); });
+    // 앱의 확인창(.ask-dialog)도 기본 창처럼 바로 답한다. page.accept가 null이면 그대로 둔다
+    await page.exposeFunction('answerAsk', text => { if (page.accept !== null) page.said.push(text); return page.accept; });
+    await page.addInitScript(() => setInterval(async () => {
+        const dialog = document.querySelector('.ask-dialog:not([data-seen])');
+        if (!dialog) return;
+        dialog.dataset.seen = 1;
+        const answer = await window.answerAsk(dialog.innerText);
+        if (answer !== null) [...dialog.querySelectorAll('button')].filter(b => !b.hidden).at(answer ? -1 : 0).click();
+    }, 30));
     page.on('pageerror', e => page.failed.push(e.message));
     await page.goto(APP);
     await page.waitForSelector('#cloudLoadingOverlay', { state: 'detached', timeout: 30000 });
@@ -292,19 +301,19 @@ test('색상 범례를 가리키면 그 분야의 과목만 또렷하다', async
         await page.waitForTimeout(600);
         const clear = () => page.evaluate(t => [...document.querySelectorAll(`#${t} .course-block`)].filter(b => Number(getComputedStyle(b).opacity) > 0.5).map(b => b.dataset.field), tab);
         const all = (await clear()).length;
-        await page.hover(`#${tab} .color-legend-item[data-key="역사"]`);
+        await page.hover(`#topFilters [data-tab="${tab}"] .color-legend-item[data-key="역사"]`);
         await page.waitForTimeout(400);
         const shown = await clear();
         yes(shown.length > 2 && shown.length < all && shown.every(f => f === '역사'), `${tab} ${shown}`);
         await page.mouse.move(5, 5);
         await page.waitForTimeout(400);
         same((await clear()).length, all, `${tab} 벗어나면 되돌아온다`);
-        await page.click(`#${tab} .color-legend-item[data-key="도시"]`);
+        await page.click(`#topFilters [data-tab="${tab}"] .color-legend-item[data-key="도시"]`);
         await page.mouse.move(5, 5);
         await page.evaluate(t => (t === 'curriculum' ? renderCurriculumTable() : renderCommonValuesTable()), tab);
         await page.waitForTimeout(400);
         yes((await clear()).every(f => f === '도시'), `${tab} 고정`);
-        await page.click(`#${tab} .color-legend-item[data-key="도시"]`);
+        await page.click(`#topFilters [data-tab="${tab}"] .color-legend-item[data-key="도시"]`);
         await page.mouse.move(5, 5);
         await page.waitForTimeout(400);
         same((await clear()).length, all, `${tab} 고정 풀기`);
@@ -403,7 +412,8 @@ test('편집을 시작하면 매트릭스와 이수모형을 바로 고칠 수 �
     const old = await marks();
     await mark();
     yes(await marks() !== old, '매트릭스 누르기');
-    await page.click('#editModeToggle');
+    await page.click('.top-bar [data-menu=view]');
+    await page.click('#topMenu button:has-text("표 수정")');
     await page.evaluate(() => { showTab('curriculum'); showTab('matrix'); });
     same(await page.evaluate(() => isEditModeMatrix), false, '직접 끈 탭');
 });
@@ -416,6 +426,73 @@ test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => 
     const place = () => page.evaluate(() => { const r = document.querySelector('.value-course').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), scroll: Math.round(scrollY), stage: !!document.querySelector('.value-table-side > .map-stage') }; });
     for (let i = 0; i < 25 && (await place()).bottom > 845; i++) await page.waitForTimeout(200); // 휴대폰 배치는 조금 늦게 끝난다
     yes((await place()).bottom <= 845, `설명이 화면 밖 ${JSON.stringify(await place())}`);
+});
+
+test('윗줄 단추와 메뉴가 원래 기능을 부른다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    for (const width of [1024, 1280, 1366, 1920]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis', 'drafts']) {
+            await page.evaluate(t => showTab(t), tab);
+            await page.waitForTimeout(250);
+            const bad = await page.evaluate(() => [...document.querySelectorAll('.top-bar button')].filter(b => b.offsetParent && (b.getBoundingClientRect().right > innerWidth || b.offsetHeight > 48)).map(b => b.textContent.trim()));
+            same(bad, [], `${width}px ${tab} 넘치거나 꺾인 단추`);
+        }
+    }
+    await page.evaluate(() => showTab('matrix'));
+    const menu = async (name, item) => { await page.click(`.top-bar [data-menu=${name}]`); await page.click(`#topMenu button:has-text("${item}")`); await page.waitForTimeout(300); };
+    await menu('version', '버전 고르기');
+    same(await page.innerText('#versionManagerModal h2'), '버전 관리', '버전 창');
+    await page.keyboard.press('Escape');
+    await menu('version', '새 버전으로 저장');
+    yes(await page.isVisible('#versionSaveForm'), '새 버전 창');
+    await page.keyboard.press('Escape');
+    await menu('view', '전체 화면');
+    yes(await page.evaluate(() => !!document.querySelector('#matrix.fullscreen-active')), '전체 화면');
+    await page.keyboard.press('Escape');
+    await page.click('#fitToggle');
+    await page.waitForTimeout(300);
+    same(await page.evaluate(() => getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize), '12px', '맞춤을 끈 글자');
+    same(page.failed, [], '오류');
+});
+
+test('지우기 전에 앱의 확인창으로 묻고, 취소하면 그대로 둔다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    const count = () => page.evaluate(() => courses.length);
+    const first = await count();
+    page.accept = null;
+    await page.evaluate(() => { showTab('courses'); deleteCourse(0); });
+    yes(await page.isVisible('.ask-dialog'), '확인창');
+    await page.keyboard.press('Escape');
+    same([await count(), await page.locator('.ask-dialog').count()], [first, 0], '취소');
+    await page.evaluate(() => { deleteCourse(0); });
+    await page.click('.ask-dialog .danger');
+    await page.waitForTimeout(300);
+    same(await count(), first - 1, '삭제');
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(300);
+    same(await count(), first, '되돌리기');
+    await page.evaluate(() => showModal());
+    same(await page.isVisible('#deleteCourseBtn'), false, '새 과목 창의 삭제 단추');
+});
+
+test('한 화면 맞춤에서 가리킨 칸을 큰 글자로 보여 준다', async () => {
+    const page = await openApp();
+    await page.evaluate(() => showTab('matrix'));
+    await page.waitForTimeout(700);
+    const cell = page.locator('#matrixTableBody td[data-current-value="1"]').first();
+    const want = await cell.evaluate(c => [c.dataset.courseName, `${+c.dataset.colIndex + 1}. `]);
+    await cell.hover();
+    const note = await page.innerText('.lens-note');
+    yes(want.every(t => note.includes(t)) && note.includes('●'), note);
+    yes(await cell.evaluate(c => { const r = c.getBoundingClientRect(); return c.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), '쪽지가 누르기를 막는다');
+    await page.click('#fitToggle');
+    await page.waitForTimeout(300);
+    await cell.hover();
+    same(await page.isVisible('.lens-note'), false, '맞춤을 끄면 사라진다');
+    same(page.failed, [], '오류');
 });
 
 /* ---------- 실행 ---------- */

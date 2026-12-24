@@ -852,19 +852,19 @@ function editCourseBlock(course) {
         if (fallbackIndex !== -1) {
             editCourse(fallbackIndex);
         } else {
-            alert('교과목을 찾을 수 없습니다.');
+            tellUser('교과목을 찾을 수 없습니다.');
         }
     }
 }
 
 // 모달에서 교과목 삭제
-function deleteCourseFromModal() {
+async function deleteCourseFromModal() {
     if (!requireEditor()) return;
     const courseIndex = editingIndex;
     const courseName = courses[courseIndex]?.courseName;
     
     if (courseName) {
-        if (confirm(`"${courseName}" 교과목을 삭제하시겠습니까?`)) {
+        if (await askUser(`'${courseName}' 과목을 삭제하시겠습니까?\n되돌리기(Ctrl+Z)로 다시 살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
             // 공통가치대응 표의 셀 데이터 보존
             const currentCommonValuesData = collectCommonValuesTableData();
             
@@ -896,7 +896,7 @@ function deleteCourseFromModal() {
             }, 10);
         }
     } else {
-        alert('삭제할 교과목을 찾을 수 없습니다.');
+        tellUser('삭제할 교과목을 찾을 수 없습니다.');
     }
 }
 
