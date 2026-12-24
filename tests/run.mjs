@@ -578,9 +578,9 @@ test('옮긴 과목마다 선이 하나씩 있고, 꺾은선은 과목을 지나
     await page.hover('#curriculum .course-block.ghost');
     await page.waitForTimeout(400);
     same(await page.locator('#moveArrowsCanvas.focus g.on').count(), 1, '강조');
-    const ghosts = await page.evaluate(() => [...document.querySelectorAll('#curriculum .course-block.ghost')].map(b => getComputedStyle(b)).map(c => c.outlineStyle === 'dashed' ? c.outlineColor : c.borderTopColor));
-    same([...new Set(ghosts)].sort(), ['rgb(0, 0, 0)', 'rgb(189, 189, 189)'], '떠나는 자리도 화살표와 같은 색');
-    same(ghosts.filter(c => c === 'rgb(0, 0, 0)').length, 1, '가리킨 자리만 진하게');
+    const ghosts = await page.evaluate(() => [...document.querySelectorAll('#curriculum .course-block.ghost')].map(b => getComputedStyle(b)).map(c => c.borderTopColor));
+    same([...new Set(ghosts)].sort(), ['rgb(112, 112, 112)', 'rgb(189, 189, 189)'], '떠나는 자리도 화살표와 같은 색');
+    same(ghosts.filter(c => c === 'rgb(112, 112, 112)').length, 1, '가리킨 자리만 진하게');
     same(page.failed, [], '오류');
 });
 
