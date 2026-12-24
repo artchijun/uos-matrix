@@ -16,7 +16,7 @@ let fitManual = {}; // 탭마다 사용자가 정한 글자 크기
 try { fitManual = JSON.parse(localStorage.getItem('fitFont')) || {}; } catch (e) { /* 모두 자동 */ }
 try { fitOn = localStorage.getItem('fitPage') !== 'off'; } catch (e) { /* 처음 값 */ }
 
-const isFitActive = () => fitOn && fitScreen.matches && !document.fullscreenElement && !document.querySelector('.fullscreen-active');
+const isFitActive = () => fitOn && fitScreen.matches && !document.querySelector('.fullscreen-active');
 
 // 내보내기처럼 원래 모양이 필요한 일은 맞춤을 잠깐 풀고 한다
 function withoutFit(work) {

@@ -447,7 +447,9 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
         }
     }
     await page.evaluate(() => showTab('matrix'));
+    await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new Error('거절')); });
     await page.click('#fullscreen-text');
+    await page.waitForTimeout(200);
     yes(await page.locator('#matrix > .matrix-controls #fullscreen-text').isVisible(), '전체 화면에서 단추가 제자리');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
@@ -505,23 +507,18 @@ test('필터와 범례 줄의 높이와 글자가 탭마다 같다', async () =>
     }
 });
 
-test('전체 화면은 브라우저 화면까지 채우고 함께 돌아온다', async () => {
+test('전체 화면은 브라우저 껍데기만 숨기고 우리 화면은 그대로 둔다', async () => {
     const page = await openApp();
-    const state = () => page.evaluate(() => [!!document.fullscreenElement, !!document.querySelector('.content.fullscreen-active')]);
+    const state = () => page.evaluate(() => [!!document.fullscreenElement, !!document.querySelector('.content.fullscreen-active'), document.body.classList.contains('fit'), document.querySelector('.tabs').offsetHeight > 0]);
     for (const [tab, id] of [['matrix', '#fullscreen-text'], ['curriculum', '#curriculum-fullscreen-text'], ['commonValues', '#commonValues-fullscreen-text']]) {
         await page.evaluate(t => showTab(t), tab);
         await page.waitForTimeout(300);
         await page.click(id);
         await page.waitForTimeout(700);
-        same(await state(), [true, true], `${tab} 켜기`);
+        same([await state(), await page.innerText(id)], [[true, false, true, true], '전체 화면 끝'], `${tab} 켜기`);
         await page.click(id);
         await page.waitForTimeout(700);
-        same(await state(), [false, false], `${tab} 화면 축소`);
-        await page.click(id);
-        await page.waitForTimeout(700);
-        await page.evaluate(() => document.exitFullscreen()); // 브라우저가 Esc로 끝낸 경우
-        await page.waitForTimeout(700);
-        same(await state(), [false, false], `${tab} Esc`);
+        same([await state(), await page.innerText(id)], [[false, false, true, true], '전체 화면'], `${tab} 끄기`);
     }
     same(page.failed, [], '오류');
 });
