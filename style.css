@@ -6975,3 +6975,6 @@ body.fit .analysis-fit { min-height: calc(var(--fit-room) + 13px); }
 #moveArrowsCanvas.style-side .on :is(.head, circle) { fill: #000; }
 #moveArrowsCanvas.style-side.focus { z-index: 2; }
 #moveArrowsCanvas.style-side.focus g:not(.on) { opacity: .6; }
+
+/* 한 화면 맞춤에서는 탭이 떠오르는 움직임을 뺀다. 그동안 화면이 몇 px 길어져 스크롤바가 깜박인다 */
+body.fit .content.active { animation: none !important; }
