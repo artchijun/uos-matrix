@@ -4787,11 +4787,6 @@ body.dragging-course .common-values-table td[id^="commonValues-cell-"] {
         width: 100% !important;
         min-width: 0 !important;
     }
-    /* 캔버스는 JS(drawChart)가 컨테이너 폭에 맞춰 크기를 계산하므로
-       가로 넘침만 방지하고 비율은 건드리지 않는다 */
-    .chart-wrapper canvas {
-        max-width: 100% !important;
-    }
 
     /* 표는 가로 스크롤(기존 유지) — 스크롤 가능 힌트 */
     .table-container {
@@ -6660,7 +6655,12 @@ body.fit .analysis-fit > .table-container:has(#yearDistribution) { grid-area: 2 
 body.fit .analysis-fit > .charts-container { grid-area: 3 / 3; flex-direction: column !important; gap: 10px !important; margin: 0; min-height: 0; }
 body.fit .charts-container > .chart-wrapper { position: relative; flex: 1 1 0 !important; width: 100% !important; min-width: 0; min-height: 0; margin: 0; }
 body.fit .charts-container .table-container { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden !important; }
-body.fit .charts-container canvas { flex: 1; min-height: 0; width: 100% !important; height: 0 !important; padding: 4px 10px !important; box-sizing: border-box; object-fit: contain; }
+body.fit .charts-container > .chart-wrapper:first-child { flex-grow: 7 !important; }
+body.fit .charts-container > .chart-wrapper:last-child { flex-grow: 11 !important; }
+body.fit .charts-container .dist { flex: 1; min-height: 0; justify-content: space-evenly; gap: 1px; padding: 5px 12px; font-size: calc(var(--fit) + .5px); }
+body.fit .charts-container .dist-row { flex: 0 1 26px; min-height: 0; }
+body.fit .charts-container .dist-bar { height: 82%; }
+body.fit .charts-container .dist-key { font-size: .92em; }
 body.fit #planCheck :is(p, li, b, summary), body.fit #criteriaCoverage .coverage-unmarked { font-size: calc(var(--fit) + .5px) !important; }
 body.fit #planCheck .check-item { margin: 0 12px; padding: 5px 0; }
 body.fit #planCheck .check-summary { padding: 0 12px 6px; }
@@ -6763,4 +6763,49 @@ button.knot:hover { transform: scale(1.25); }
 .weave-foot em { min-height: 18px; font-style: normal; font-size: 12px; color: #a63c39; }
 .weave-key { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 12px; }
 .weave-key .knot:not(:first-child) { margin-left: 12px; }
+.weave-key { flex-wrap: wrap; }
+.key-line { width: 5px; height: 18px; margin-left: 12px; background: #5b6577; opacity: .5; }
+.key-line.across { width: 22px; height: 4px; background: #2563b8; opacity: 1; }
 @media (max-width: 1000px) { .draft-body { grid-template-columns: minmax(0, 1fr); } .draft-detail { border-left: 0; border-top: 1px solid #dde2e9; } }
+
+/* ===== 학년별 흐름에서 끌어 배정하기 (js/23-value-drag.js) ===== */
+.value-years .value-chip small { display: block; overflow-wrap: anywhere; }
+.value-years.names-only .value-chip small { display: none !important; }
+.value-years.can-drag .value-chip { cursor: grab; }
+.value-years .drop-row { box-shadow: 0 0 0 2px #2563b8; background: #eaf1fc; }
+.value-years .drop-cell { background: #c9ddf8; }
+.value-chip.dragged { opacity: .35; }
+body.value-dragging, body.value-dragging * { cursor: grabbing !important; user-select: none !important; }
+.value-ghost { position: fixed; top: 0; left: 0; z-index: 3000; font-family: inherit; pointer-events: none; box-shadow: 0 6px 18px rgba(30, 45, 70, .3) !important; }
+/* 한 화면 맞춤: 학기표가 주인공이라 폭을 더 준다 */
+body.fit #commonValues.active > .table-container:has(.value-years.wide) { grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); }
+body.fit #commonValuesNetworkGraph:has(.value-years.wide) { height: var(--fit-room); }
+body.fit .value-years.wide { grid-template-columns: 104px repeat(10, minmax(0, 1fr)); gap: 3px; }
+body.fit .value-years.wide .value-row-head { padding: 4px 4px 0 7px; font-size: 12px; }
+body.fit .value-years.wide .value-cell { gap: 2px; min-height: 40px; padding: 2px; }
+body.fit .value-years.wide .value-chip { padding: 2px 4px; font-size: var(--chip, 12px) !important; line-height: 1.22; border-radius: 5px; }
+body.fit .value-years.wide .value-chip small { display: block; margin: 0; font-size: .86em; line-height: 1.2; }
+body.fit #commonValuesNetworkGraph:has(.value-years.wide) .value-detail { min-height: 0; padding: 5px 0 0; }
+body.fit #commonValuesNetworkGraph:has(.value-years.wide) .value-detail > p { font-size: 12px; line-height: 1.45; }
+
+/* ===== 분석 탭의 분포 막대 ===== */
+.dist { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px 20px; font-size: 14px; color: #2f3742; }
+.dist-key { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: #56606e; }
+.dist-key i { width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; }
+.dist-key .elective { margin-left: 8px; }
+.dist-key span { margin-left: auto; }
+.dist-row { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) 3.8em 3.8em; align-items: center; gap: 10px; min-height: 26px; }
+.dist-name { text-align: right; font-weight: 600; white-space: nowrap; }
+.dist-row.minor .dist-name { font-weight: 400; color: #56606e; }
+.dist-bar { display: flex; gap: 2px; height: 22px; border-left: 1px solid #aeb7c3; }
+.dist-part { display: flex; align-items: center; justify-content: center; min-width: 0; box-sizing: border-box; font-size: .88em; font-weight: 600; line-height: 1; overflow: hidden; }
+.dist-part:last-child { border-radius: 0 4px 4px 0; }
+.dist .required { color: #fff; background: #3f74b5; }
+.dist .elective { color: #234a7d; background: #cfdff3; border: 1px solid #7ea3d2; }
+.dist-row.minor .required { background: #76808d; }
+.dist-row.minor .elective { color: #434c58; background: #e3e7ec; border-color: #a7b0bc; }
+.dist-part:is(:hover, :focus-visible) { filter: brightness(.93); outline: 2px solid #2f3742; outline-offset: 1px; }
+.dist-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: #56606e; }
+.dist-value b { color: #2f3742; }
+#distTip { position: fixed; z-index: 3000; max-width: min(380px, calc(100vw - 16px)); padding: 9px 12px; color: #fff; background: #2c3643; border-radius: 8px; font-size: 13px; line-height: 1.55; pointer-events: none; box-shadow: 0 6px 18px rgba(30, 45, 70, .28); }
+#distTip b { display: block; }

@@ -57,6 +57,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/19-report.js` | 점검·비교 보고서 (PDF·이미지·엑셀) |
 | `js/20-fit-page.js` | 컴퓨터에서 탭마다 한 화면에 맞추기, 공통가치 표 끌기 안내 |
 | `js/21-legend-focus.js` | 색상 범례를 가리키면 해당 과목만 강조 |
+| `js/23-value-drag.js` | 학년별 흐름에서 과목을 끌어 공통가치 배정 |
 | `js/22-draft-views.js` | 임시 탭 '새 보기': 입면도, 과목 색인, 기준 직조 |
 | `image-export.js` | A3 가로 PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |

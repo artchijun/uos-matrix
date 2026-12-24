@@ -64,7 +64,7 @@ function drawWeave(room) {
         <div class="weave-body"><div class="weave-terms">${terms.map(t => `<b style="height:${row}px">${escapeHtml(t)}</b>`).join('')}</div>
         <div class="weave-lanes" style="background-size:100% ${row}px">${own.length > 1 ? `<u style="top:${y(chosen.yearSemester)}px;left:${(Math.min(...own) + 0.5) / 18 * 100}%;right:${100 - (Math.max(...own) + 0.5) / 18 * 100}%"></u>` : ''}${columns.map(c => c.lane).join('')}</div></div>
         <div class="weave-foot"><span>과목 수</span>${columns.map(c => c.foot).join('')}</div></div></div>
-        <p class="weave-key"><span class="knot" style="--c:#5b6577"></span>필수 <span class="knot elective" style="--c:#5b6577"></span>선택 <span class="knot half" style="--c:#5b6577"></span>보조로 담당</p>`;
+        <p class="weave-key"><span class="knot" style="--c:#5b6577"></span>필수 <span class="knot elective" style="--c:#5b6577"></span>선택 <span class="knot half" style="--c:#5b6577"></span>보조로 담당 <i class="key-line"></i>세로선: 한 기준을 처음 다루는 학기부터 마지막 학기까지. 굵을수록 과목이 많음 <i class="key-line across"></i>가로선: 누른 과목 하나가 함께 담당하는 기준</p>`;
 }
 
 /* ---------- 오른쪽 설명 ---------- */

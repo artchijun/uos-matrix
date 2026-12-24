@@ -1938,201 +1938,40 @@ function renderMatrix() {
     }
 }
 
-// 차트 그리기
-// 캔버스 폭에 맞춰 막대 배치를 계산한다.
-// 데스크톱처럼 넉넉한 폭에서는 기존 값(baseMargin/minBar 등)을 그대로 사용하고,
-// 모바일처럼 좁아 막대 전체 폭이 캔버스를 넘치는 경우에만 비율을 축소하여 잘림을 방지한다.
-function computeBarLayout(canvasWidth, n, baseMargin, spacingRatio, minSpacing, minBar) {
-    const sideMargin = baseMargin;
-    const availableWidth = canvasWidth - sideMargin * 2;
-    let barSpacing = Math.max(minSpacing, availableWidth * spacingRatio);
-    let barWidth = Math.max(minBar, (availableWidth - (n - 1) * barSpacing) / n);
-    let totalWidth = n * barWidth + (n - 1) * barSpacing;
-    const minEdge = 14; // 좁은 화면에서 좌우 최소 여백
-    const maxTotal = canvasWidth - minEdge * 2;
-    if (totalWidth > maxTotal) {
-        const scale = maxTotal / totalWidth; // 전체를 균일 축소해 캔버스 안에 맞춤
-        barWidth *= scale;
-        barSpacing *= scale;
-        totalWidth = n * barWidth + (n - 1) * barSpacing;
-    }
-    const startX = (canvasWidth - totalWidth) / 2;
-    // 라벨 폰트도 좁은 화면에서 축소(데스크톱 폭에서는 16px 유지)
-    const labelFont = Math.max(10, Math.round(16 * Math.min(1, canvasWidth / 620)));
-    return { startX, barWidth, barSpacing, totalWidth, labelFont };
+/* 분포 막대: 항목마다 필수와 선택을 이어 한 줄로 그린다. 많은 순서이고 교양과 미분류는 끝에 둔다.
+   그림이 아니라 글자와 상자라서 어떤 크기에서도 또렷하고, 막대를 가리키면 과목명이 나온다. */
+function drawDistribution(id, keyOf) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    const last = key => (key === '미분류' ? 2 : key === '교양' ? 1 : 0);
+    const groups = [...groupCourses(courses.filter(c => !c.isDeleted && !c.isGhost), keyOf)]
+        .sort(([a, x], [b, y]) => last(a) - last(b) || y.length - x.length || a.localeCompare(b, 'ko'));
+    const max = Math.max(1, ...groups.map(([, list]) => list.length));
+    const credits = list => list.reduce((n, c) => n + (parseInt(c.credits) || 0), 0);
+    const part = (key, list, name) => list.length ? `<span class="dist-part ${name === '필수' ? 'required' : 'elective'}" style="width:${list.length / max * 100}%" tabindex="0" role="img" aria-label="${escapeHtml(`${key} ${name} ${list.length}과목 ${credits(list)}학점: ${list.map(c => c.courseName).join(', ')}`)}">${list.length}</span>` : '';
+    box.innerHTML = `<p class="dist-key"><i class="required"></i>필수 <i class="elective"></i>선택 <span>막대 안은 과목 수</span></p>`
+        + groups.map(([key, list]) => {
+            const required = list.filter(c => c.isRequired === '필수');
+            return `<div class="dist-row${last(key) ? ' minor' : ''}"><span class="dist-name">${escapeHtml(key)}</span><span class="dist-bar">${part(key, required, '필수')}${part(key, list.filter(c => c.isRequired !== '필수'), '선택')}</span><span class="dist-value"><b>${list.length}</b>과목</span><span class="dist-value">${credits(list)}학점</span></div>`;
+        }).join('');
 }
 
-function drawChart() {
-    const canvas = document.getElementById('chartCanvas');
-    if (!canvas) return;
-    
-    // 캔버스 크기 동적 조절 - 지연 실행으로 컨테이너 크기 확정 후 계산
-    const container = canvas.parentElement;
-    if (!container) return;
-    
-    // 보이지 않으면 그리지 않는다 (분석 탭을 열 때 다시 그린다)
-    if (container.offsetWidth === 0) {
-        return;
-    }
-    
-    const containerWidth = container.clientWidth - 40; // 패딩 고려
-    canvas.width = containerWidth;
-    canvas.height = 400;
-    
-    const ctx = canvas.getContext('2d');
-    const categories = ['건축적사고', '설계', '기술', '실무', '기타'];
-    
-    // 삭제된 교과목과 고스트 블록을 제외한 활성 교과목만 필터링
-    const activeCourses = courses.filter(course => {
-        const isDeleted = course.isDeleted === true;
-        const isGhost = course.isGhost === true;
-        return !isDeleted && !isGhost;
-    });
-    
-    // 과목수와 학점수 계산
-    const data = [
-        activeCourses.filter(c => c.category === '건축적사고').length,
-        activeCourses.filter(c => c.category === '설계').length,
-        activeCourses.filter(c => c.category === '기술').length,
-        activeCourses.filter(c => c.category === '실무').length,
-        activeCourses.filter(c => c.category === '기타').length
-    ];
-    
-    const creditsData = [
-        activeCourses.filter(c => c.category === '건축적사고').reduce((sum, c) => sum + (parseInt(c.credits) || 0), 0),
-        activeCourses.filter(c => c.category === '설계').reduce((sum, c) => sum + (parseInt(c.credits) || 0), 0),
-        activeCourses.filter(c => c.category === '기술').reduce((sum, c) => sum + (parseInt(c.credits) || 0), 0),
-        activeCourses.filter(c => c.category === '실무').reduce((sum, c) => sum + (parseInt(c.credits) || 0), 0),
-        activeCourses.filter(c => c.category === '기타').reduce((sum, c) => sum + (parseInt(c.credits) || 0), 0)
-    ];
-    
-    const colors = ['#1976d2', '#d32f2f', '#f57c00', '#388e3c', '#7b1fa2'];
-    const layout = computeBarLayout(canvas.width, data.length, 100, 0.05, 20, 60);
-    const { startX, barWidth, barSpacing, labelFont } = layout;
-    const valueFont = `bold ${labelFont}px "Noto Sans KR", sans-serif`;
-    const maxHeight = 250;
-    const maxValue = Math.max(...data, 1);
+const drawChart = () => drawDistribution('categoryDistribution', c => c.category || '미분류');
+const drawSubjectTypeChart = () => drawDistribution('subjectTypeDistribution', c => (c.category === '교양' ? '교양' : c.subjectType || '미분류'));
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    data.forEach((value, index) => {
-        const barHeight = (value / maxValue) * maxHeight;
-        const x = startX + index * (barWidth + barSpacing);
-        const y = canvas.height - 100 - barHeight;
-
-        ctx.fillStyle = colors[index];
-        ctx.fillRect(x, y, barWidth, barHeight);
-
-        ctx.fillStyle = '#2c3e50';
-        ctx.font = valueFont;
-        // 과목수와 학점수를 줄바꿈해서 표시
-        const subjectText = `${value}과목`;
-        const creditText = `(${creditsData[index]}학점)`;
-        const subjectTextWidth = ctx.measureText(subjectText).width;
-        const creditTextWidth = ctx.measureText(creditText).width;
-
-        ctx.fillText(subjectText, x + barWidth/2 - subjectTextWidth/2, y - 25);
-        ctx.fillText(creditText, x + barWidth/2 - creditTextWidth/2, y - 8);
-
-        ctx.font = valueFont;
-        const categoryText = categories[index];
-        const categoryTextWidth = ctx.measureText(categoryText).width;
-        ctx.fillText(categoryText, x + barWidth/2 - categoryTextWidth/2, canvas.height - 75);
-    });
-}
-
-// 과목별분류 차트 그리기
-function drawSubjectTypeChart() {
-    const canvas = document.getElementById('subjectTypeChartCanvas');
-    if (!canvas) return;
-    
-    // 캔버스 크기 동적 조절 - 지연 실행으로 컨테이너 크기 확정 후 계산
-    const container = canvas.parentElement;
-    if (!container) return;
-    
-    // 보이지 않으면 그리지 않는다 (분석 탭을 열 때 다시 그린다)
-    if (container.offsetWidth === 0) {
-        return;
-    }
-    
-    const containerWidth = container.clientWidth - 40; // 패딩 고려
-    canvas.width = containerWidth;
-    canvas.height = 400;
-    
-    const ctx = canvas.getContext('2d');
-    
-    // 삭제된 교과목과 고스트 블록을 제외한 활성 교과목만 필터링
-    const activeCourses = courses.filter(course => {
-        const isDeleted = course.isDeleted === true;
-        const isGhost = course.isGhost === true;
-        return !isDeleted && !isGhost;
-    });
-    
-    // 과목별분류 목록 (실제 데이터에서 추출)
-    const subjectTypes = [...new Set(activeCourses.map(c => c.subjectType))].filter(type => type && type.trim() !== '');
-    const categories = subjectTypes.length > 0 ? subjectTypes : ['이론', '설계', '기술', '디지털', '역사', '사회', '도시', '실무'];
-    
-    // 과목수와 학점수 계산
-    const data = categories.map(type => 
-        activeCourses.filter(c => c.subjectType === type).length
-    );
-    
-    const creditsData = categories.map(type => 
-        activeCourses.filter(c => c.subjectType === type).reduce((sum, c) => sum + (parseInt(c.credits) || 0), 0)
-    );
-    
-    const colors = ['#1976d2', '#d32f2f', '#f57c00', '#388e3c', '#7b1fa2', '#c2185b', '#ff6f00', '#2e7d32', '#1565c0', '#d84315'];
-    const layout = computeBarLayout(canvas.width, categories.length, 100, 0.03, 15, 50);
-    const { startX, barWidth, barSpacing, labelFont } = layout;
-    const valueFont = `bold ${labelFont}px "Noto Sans KR", sans-serif`;
-    const maxHeight = 250;
-    const maxValue = Math.max(...data, 1);
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    data.forEach((value, index) => {
-        const barHeight = (value / maxValue) * maxHeight;
-        const x = startX + index * (barWidth + barSpacing);
-        const y = canvas.height - 100 - barHeight;
-
-        ctx.fillStyle = colors[index % colors.length];
-        ctx.fillRect(x, y, barWidth, barHeight);
-
-        ctx.fillStyle = '#2c3e50';
-        ctx.font = valueFont;
-        // 과목수와 학점수를 줄바꿈해서 표시
-        const subjectText = `${value}과목`;
-        const creditText = `(${creditsData[index]}학점)`;
-        const subjectTextWidth = ctx.measureText(subjectText).width;
-        const creditTextWidth = ctx.measureText(creditText).width;
-
-        ctx.fillText(subjectText, x + barWidth/2 - subjectTextWidth/2, y - 25);
-        ctx.fillText(creditText, x + barWidth/2 - creditTextWidth/2, y - 8);
-
-        ctx.font = valueFont;
-        // 긴 텍스트는 줄바꿈 처리
-        const categoryText = categories[index];
-        if (categoryText.length > 4) {
-            const midPoint = Math.ceil(categoryText.length / 2);
-            const firstLine = categoryText.substring(0, midPoint);
-            const secondLine = categoryText.substring(midPoint);
-            const firstLineWidth = ctx.measureText(firstLine).width;
-            const secondLineWidth = ctx.measureText(secondLine).width;
-            ctx.fillText(firstLine, x + barWidth/2 - firstLineWidth/2, canvas.height - 75);
-            ctx.fillText(secondLine, x + barWidth/2 - secondLineWidth/2, canvas.height - 60);
-        } else {
-            const categoryTextWidth = ctx.measureText(categoryText).width;
-            ctx.fillText(categoryText, x + barWidth/2 - categoryTextWidth/2, canvas.height - 75);
-        }
-    });
-
-    ctx.strokeStyle = '#ddd';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(Math.min(50, startX), canvas.height - 100);
-    ctx.lineTo(canvas.width - Math.min(50, startX), canvas.height - 100);
-    ctx.stroke();
-}
+// 막대를 가리키거나 탭으로 옮겨 가면 과목명을 보인다
+['pointerover', 'focusin'].forEach(type => document.addEventListener(type, e => {
+    const part = e.target.closest?.('.dist-part');
+    let tip = document.getElementById('distTip');
+    if (!part) return tip?.remove();
+    if (!tip) { tip = document.createElement('div'); tip.id = 'distTip'; document.body.appendChild(tip); }
+    const [head, names] = part.getAttribute('aria-label').split(/: (.*)/s);
+    tip.innerHTML = `<b>${escapeHtml(head)}</b>${escapeHtml(names)}`;
+    const r = part.getBoundingClientRect(), up = r.top > tip.offsetHeight + 16;
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left))}px`;
+    tip.style.top = `${up ? r.top - tip.offsetHeight - 6 : r.bottom + 6}px`;
+}));
+document.addEventListener('focusout', () => document.getElementById('distTip')?.remove());
 
 // 모달 관련 함수
 function showModal(title = '교과목 추가') {

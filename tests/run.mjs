@@ -327,6 +327,53 @@ test('새 보기 세 가지가 모든 과목을 보여 준다', async () => {
     same(page.failed, [], '오류');
 });
 
+test('학년별 흐름에서 끌어 배정하고, 분야별 흐름은 배정한 과목만 보인다', async () => {
+    const page = await openApp(DESKTOP);
+    await page.evaluate(() => { valueView.mode = 'years'; showTab('commonValues'); });
+    await unlock(page);
+    await page.waitForTimeout(500);
+    const values = () => page.evaluate(() => getValueCourses().find(i => i.course.courseName === '건축설계I').values.join());
+    const drag = async (from, to, shift) => {
+        const a = await page.locator(`.value-cell[data-row="${from}"] .value-chip`, { hasText: /^건축설계I(?!I)/ }).first().boundingBox();
+        const b = await page.locator(`.value-cell[data-row="${to}"]`).nth(6).boundingBox();
+        await page.mouse.move(a.x + 20, a.y + 6); await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2, b.y + 12, { steps: 5 });
+        if (shift) await page.keyboard.down('Shift');
+        await page.mouse.up();
+        if (shift) await page.keyboard.up('Shift');
+        await page.waitForTimeout(250);
+    };
+    const none = await page.evaluate(() => VALUE_NONE);
+    await drag(none, 'value1');
+    same(await values(), 'value1', '배정');
+    await drag('value1', 'value3');
+    same(await values(), 'value1,value3', '가치 더하기');
+    await drag('value1', 'value2', true);
+    same(await values(), 'value2,value3', 'Shift로 옮기기');
+    await drag('value3', none);
+    same(await values(), 'value2', '빼기');
+    await page.click('[data-view="fields"]');
+    await page.waitForTimeout(300);
+    same(await page.locator('.value-fields g[data-course]').count(), 1, '분야별 흐름의 과목 수');
+    await page.click('#undoButton');
+    await page.waitForTimeout(300);
+    same(await values(), 'value2,value3', '되돌리기');
+});
+
+test('분포 막대가 모든 과목을 한 번씩 세고 교양을 따로 둔다', async () => {
+    const page = await openApp(DESKTOP);
+    await page.evaluate(() => showTab('analysis'));
+    await page.waitForTimeout(500);
+    const total = await page.evaluate(() => courses.length);
+    for (const id of ['categoryDistribution', 'subjectTypeDistribution']) {
+        const rows = await page.evaluate(i => [...document.querySelectorAll(`#${i} .dist-row`)].map(r => [r.querySelector('.dist-name').textContent, Number(r.querySelector('b').textContent), [...r.querySelectorAll('.dist-part')].reduce((n, p) => n + Number(p.textContent), 0)]), id);
+        same(rows.reduce((n, r) => n + r[1], 0), total, id);
+        yes(rows.every(r => r[1] === r[2]) && rows.some(r => r[0] === '교양'), `${id} ${JSON.stringify(rows)}`);
+    }
+    await page.hover('#categoryDistribution .dist-part');
+    yes((await page.textContent('#distTip')).length > 20, '과목명 설명');
+});
+
 test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => {
     const page = await openApp(PHONE);
     await page.evaluate(() => { valueView.mode = 'map'; showTab('commonValues'); });

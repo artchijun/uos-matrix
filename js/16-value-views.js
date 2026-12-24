@@ -1,8 +1,8 @@
 /* 공통가치 보기 네 가지
 
    map     버블 그래프  소속이 겹치는 모습과 과목 사이의 연결 (12-value-graph.js)
-   years   학년별 흐름  어느 가치가 어느 학기에 비어 있는지
-   fields  분야별 흐름  어느 분야가 어느 가치를 받치는지
+   years   학년별 흐름  어느 가치가 어느 학기에 비어 있는지. 편집 중이면 끌어서 배정한다 (23-value-drag.js)
+   fields  분야별 흐름  어느 분야가 어느 가치를 받치는지. 배정한 과목만 보인다
    assign  눌러서 배정  과목마다 가치를 눌러 켜고 끈다 (편집 중일 때만)
 
    고른 과목은 graphState.node에 두어 네 보기가 함께 쓴다.
@@ -113,7 +113,7 @@ function drawValueView() {
     box.innerHTML = draw(items, box.clientWidth || 1000);
     if (valueView.mode === 'map') mountValueGraph(box, items);
     if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
-    if (valueView.mode === 'years') linkSelectedCourse(box);
+    if (valueView.mode === 'years') { fitValueChips(box); linkSelectedCourse(box); }
     applyGraphState();
 }
 
@@ -123,7 +123,7 @@ function getPickedItems(items) {
     return items.filter(i => (type === 'value' || (type === 'term' ? i.term : i.field) === name) && hasValue(i, key));
 }
 
-const courseChip = (item, key, options) => `<button type="button" class="value-chip${item.course.isRequired === '필수' ? ' required' : ''}" data-course="${escapeHtml(item.course.id)}" data-focus="c|${escapeHtml(item.course.id)}|${key}" aria-pressed="${graphState.node === item.course.id}" style="--value:${valueColor(key)}">${escapeHtml(item.course.courseName)}${valueView.detail ? `<small>${escapeHtml(describeItem(item, options))}</small>` : ''}</button>`;
+const courseChip = (item, key, options) => `<button type="button" class="value-chip${item.course.isRequired === '필수' ? ' required' : ''}" data-course="${escapeHtml(item.course.id)}" data-focus="c|${escapeHtml(item.course.id)}|${key}" aria-pressed="${graphState.node === item.course.id}" title="${escapeHtml(describeItem(item))}" style="--value:${valueColor(key)}">${escapeHtml(item.course.courseName)}${valueView.detail ? `<small>${escapeHtml(describeItem(item, options))}</small>` : ''}</button>`;
 
 // 고른 과목의 모든 항목
 function courseDetail(item) {
@@ -151,25 +151,26 @@ function valueDetail(items, hint) {
 
 /* ---------- 학년별 흐름 ---------- */
 function drawValueYears(items, width) {
-    if (valueView.detail && width < 900) return drawValueTermList(items);
-    const wide = width >= 900; // 넓으면 칸에 과목명을, 좁으면 점을 놓고 누르면 아래에 과목명을 보인다
+    const wide = width >= (isTouchLayout() ? 900 : 480);
+    if (valueView.detail && !wide) return drawValueTermList(items);
+    const canDrag = canDragValues();
     const rows = [...VALUE_KEYS, VALUE_NONE].map(key => {
         const members = items.filter(i => hasValue(i, key));
-        if (key === VALUE_NONE && !members.length) return '';
+        if (key === VALUE_NONE && !members.length && !canDrag) return ''; // 편집 중에는 빼는 자리로 남겨 둔다
         const cells = VALUE_TERMS.map(term => {
             const list = members.filter(i => i.term === term);
-            if (wide) return `<div class="value-cell${list.length ? '' : ' empty'}">${list.map(i => courseChip(i, key, { term: i.course.yearSemester.includes('계절') })).join('')}</div>`;
+            if (wide) return `<div class="value-cell${list.length ? '' : ' empty'}" data-row="${key}" data-term="${term}">${list.map(i => courseChip(i, key, { term: i.course.yearSemester.includes('계절') })).join('')}</div>`;
             const pick = `term|${term}|${key}`;
             return `<button type="button" class="value-cell${list.length ? '' : ' empty'}" data-pick="${pick}" data-focus="${pick}" aria-pressed="${valueView.pick === pick}" aria-label="${term} ${valueName(key)} ${list.length}과목">${list.map(i => `<i class="${i.course.isRequired === '필수' ? 'required' : ''}${graphState.node === i.course.id ? ' selected' : ''}" data-dot="${escapeHtml(i.course.id)}" style="--value:${valueColor(key)}"></i>`).join('')}</button>`;
         }).join('');
-        return `<div class="value-row-head" style="--value:${valueColor(key)}"><b>${valueName(key)}</b> <span>${members.length}과목 · ${sumCredits(members)}학점</span></div>${cells}`;
+        return `<div class="value-row-head" data-row="${key}" style="--value:${valueColor(key)}"><b>${valueName(key)}</b> <span>${members.length}과목 · ${sumCredits(members)}학점</span></div>${cells}`;
     }).join('');
     const other = items.filter(i => !VALUE_TERMS.includes(i.term));
-    return `<div class="value-years${wide ? ' wide' : ''}${graphState.node ? ' has-selection' : ''}">
+    return `<div class="value-years${wide ? ' wide' : ''}${canDrag ? ' can-drag' : ''}${graphState.node ? ' has-selection' : ''}">
             <div class="value-row-head"></div>${VALUE_TERMS.map(t => `<div class="value-term">${t}</div>`).join('')}${rows}
             <svg class="value-link" aria-hidden="true"></svg>
         </div>
-        ${valueDetail(items, `${wide ? '과목을 누르면 같은 과목이 함께 밝아집니다.' : '칸을 누르면 과목이 나옵니다.'} 채운 것은 필수, 빈 것은 선택이고 계절학기는 2학기에 넣었습니다.`)}
+        ${valueDetail(items, `${!wide ? '칸을 누르면 과목이 나옵니다.' : canDrag ? "과목을 끌어 가치 줄에 놓으면 배정되고, '배정 안 됨' 줄에 놓으면 빠집니다. Shift를 누른 채 놓으면 옮깁니다." : '과목을 누르면 같은 과목이 함께 밝아집니다.'} 채운 것은 필수, 빈 것은 선택이고 계절학기는 2학기에 넣었습니다.`)}
         ${other.length ? `<p class="value-note">학기를 정하지 못해 빠진 과목: ${other.map(i => escapeHtml(i.course.courseName)).join(', ')}</p>` : ''}`;
 }
 
@@ -188,6 +189,23 @@ function drawValueTermList(items) {
                 </button>${on ? courseDetail(i) : ''}`;
             }).join('')}</section>`;
     }).join('')}</div>`;
+}
+
+// 한 화면 맞춤이면 학기표가 스크롤 없이 들어갈 때까지 과목 글자를 줄인다.
+// 자세한 줄까지 넣어 10px보다 작아지면 과목명만 남긴다(가리키거나 누르면 자세히 나온다)
+function fitValueChips(box) {
+    const grid = box.querySelector('.value-years.wide'), view = document.getElementById('commonValuesNetworkGraph');
+    if (!grid || !isFitActive()) return;
+    const works = lowest => {
+        for (let size = 12; size >= lowest; size -= 0.5) {
+            grid.style.setProperty('--chip', `${size}px`);
+            if (view.scrollHeight <= view.clientHeight + 1) return true;
+        }
+        return false;
+    };
+    if (works(10)) return;
+    grid.classList.add('names-only');
+    works(8);
 }
 
 // 여러 가치에 속한 과목을 선으로 잇는다
@@ -211,7 +229,11 @@ function getValueFields(items) {
 function drawValueCourseFlow(items, boxWidth) {
     const narrow = boxWidth < 700;
     const W = narrow ? boxWidth : Math.min(900, boxWidth - (boxWidth > 1050 ? 330 : 0));
-    const row = narrow ? 42 : 36, gap = 14, xField = narrow ? 0 : 94, xCourse = narrow ? 12 : 110, xValue = W - (narrow ? 62 : 150), courseW = narrow ? xValue - xCourse - 34 : Math.min(360, (xValue - xCourse) * 0.62);
+    // 한 화면 맞춤이면 줄을 낮춰 모두 담는다. 줄이 낮으면 과목명 아래의 작은 글은 생략한다(누르면 나온다)
+    const fieldCount = getValueFields(items).length, room = parseFloat(document.body.style.getPropertyValue('--fit-room')) - 150;
+    const tight = isFitActive() && room > 0, gap = tight ? 6 : 14;
+    const row = tight ? Math.max(14, Math.min(36, Math.floor((room - gap * fieldCount) / items.length - (narrow ? 22 * fieldCount / items.length : 0)))) : narrow ? 42 : 36, slim = row < 32;
+    const xField = narrow ? 0 : 94, xCourse = narrow ? 12 : 110, xValue = W - (narrow ? 62 : 150), courseW = narrow ? xValue - xCourse - 34 : Math.min(360, (xValue - xCourse) * 0.62);
     const chosen = graphState.node, pickedKey = valueView.pick?.split('|')[2];
     let y = 0;
     const rows = [], heads = [];
@@ -222,7 +244,7 @@ function drawValueCourseFlow(items, boxWidth) {
         list.forEach(item => { rows.push({ item, y }); y += row; });
         y += gap;
     });
-    const H = Math.max(y - gap, 260);
+    const H = Math.max(y - gap, 260), pad = slim ? 1 : 2;
     const lit = r => chosen ? r.item.course.id === chosen : pickedKey ? hasValue(r.item, pickedKey) : null;
     const nodes = {};
     VALUE_KEYS.forEach((k, i) => { nodes[k] = { y: H * (i + 0.5) / 3, n: items.filter(it => it.values.includes(k)) }; nodes[k].h = Math.max(24, Math.min(H / 4, nodes[k].n.length * 9)); nodes[k].at = nodes[k].y - nodes[k].h / 2; });
@@ -237,9 +259,9 @@ function drawValueCourseFlow(items, boxWidth) {
         const { item } = r, id = escapeHtml(item.course.id), on = lit(r), color = SUBJECT_BORDER[item.field] || '#757575';
         const dots = VALUE_KEYS.map((k, i) => `<circle cx="${xCourse + courseW - 42 + i * 14}" cy="${r.y + row / 2}" r="4.5" fill="${item.values.includes(k) ? valueColor(k) : 'none'}" stroke="${item.values.includes(k) ? valueColor(k) : '#c3cad3'}" stroke-width="1.5"/>`).join('');
         return `<g role="button" tabindex="0" data-course="${id}" data-focus="g|${id}" aria-pressed="${chosen === item.course.id}" aria-label="${escapeHtml(`${item.course.courseName}, ${item.values.map(valueName).join(', ') || '배정 안 됨'}`)}" opacity="${on === false ? 0.35 : 1}">
-            <rect x="${xCourse}" y="${r.y + 2}" width="${courseW}" height="${row - 4}" rx="6" fill="${chosen === item.course.id ? '#e5eefb' : '#fff'}" stroke="${chosen === item.course.id ? '#2563b8' : '#dbe0e7'}"/>
-            <text class="value-name" x="${xCourse + 9}" y="${r.y + row / 2 - 2}">${escapeHtml(fit(item.course.courseName, (courseW - 60) / 11.5))}</text>
-            <text class="value-meta" x="${xCourse + 9}" y="${r.y + row / 2 + 12}">${escapeHtml(fit(describeItem(item), (courseW - 56) / 6.6))}</text>${dots}</g>
+            <rect x="${xCourse}" y="${r.y + pad}" width="${courseW}" height="${row - pad * 2}" rx="${slim ? 4 : 6}" fill="${chosen === item.course.id ? '#e5eefb' : '#fff'}" stroke="${chosen === item.course.id ? '#2563b8' : '#dbe0e7'}"/>
+            <text class="value-name" x="${xCourse + 9}" y="${r.y + row / 2 + (slim ? 4 : -2)}"${slim ? ` style="font-size:${Math.min(13, row - 4)}px"` : ''}>${escapeHtml(fit(item.course.courseName, (courseW - 60) / 11.5))}</text>
+            ${slim ? `<title>${escapeHtml(describeItem(item))}</title>` : `<text class="value-meta" x="${xCourse + 9}" y="${r.y + row / 2 + 12}">${escapeHtml(fit(describeItem(item), (courseW - 56) / 6.6))}</text>`}${dots}</g>
             ${narrow ? '' : `<rect x="${xCourse - 6}" y="${r.y + 2}" width="3" height="${row - 4}" fill="${color}"/>`}`;
     }).join('');
     const labels = heads.map(h => narrow
@@ -254,21 +276,27 @@ function drawValueCourseFlow(items, boxWidth) {
         ${valueDetail(items, '과목을 누르면 모든 항목이, 가치를 누르면 속한 과목이 나옵니다.')}</div>`;
 }
 
-function drawValueFields(items, boxWidth) {
-    if (valueView.detail) return drawValueCourseFlow(items, boxWidth);
+// 배정한 과목만 보인다. 아직 배정하지 않은 과목은 몇 과목인지만 알린다
+function drawValueFields(allItems, boxWidth) {
+    const items = allItems.filter(i => i.values.length), left = allItems.length - items.length;
+    if (!items.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${isTouchLayout() ? '컴퓨터에서 배정하면 여기에 나타납니다.' : "'학년별 흐름'에서 과목을 끌거나 '눌러서 배정'에서 배정하면 여기에 나타납니다."}</div>`;
+    const note = left ? `<p class="value-note">아직 배정하지 않은 ${left}과목은 넣지 않았습니다.</p>` : '';
+    return (valueView.detail ? drawValueCourseFlow(items, boxWidth) : drawValueFieldFlow(items, boxWidth)) + note;
+}
+
+function drawValueFieldFlow(items, boxWidth) {
     const W = Math.min(820, Math.max(300, boxWidth)), H = 460, narrow = W < 560;
     const x1 = narrow ? 62 : 110, x2 = W - (narrow ? 96 : 190), bar = 8;
-    const fields = getValueFields(items), keys = [...VALUE_KEYS, VALUE_NONE];
+    const fields = getValueFields(items), keys = VALUE_KEYS;
     const links = fields.flatMap(field => keys.map(key => ({ field, key, n: items.filter(i => i.field === field && hasValue(i, key)).length }))).filter(l => l.n);
     const total = links.reduce((n, l) => n + l.n, 0) || 1;
     const count = test => links.filter(test).reduce((n, l) => n + l.n, 0);
-    const shownKeys = keys.filter(key => key !== VALUE_NONE || count(l => l.key === key));
-    const leftScale = (H - (fields.length - 1) * 14) / total, rightScale = (H - (shownKeys.length - 1) * 24) / total;
+    const leftScale = (H - (fields.length - 1) * 14) / total, rightScale = (H - (keys.length - 1) * 24) / total;
     const left = {}, right = {};
     let y = 0;
     fields.forEach(f => { left[f] = { y, at: y, h: count(l => l.field === f) * leftScale }; y += left[f].h + 14; });
     y = 0;
-    shownKeys.forEach(k => { right[k] = { y, at: y, h: count(l => l.key === k) * rightScale }; y += right[k].h + 24; });
+    keys.forEach(k => { right[k] = { y, at: y, h: count(l => l.key === k) * rightScale }; y += right[k].h + 24; });
     const chosen = items.find(i => i.course.id === graphState.node);
     const active = l => valueView.pick === `field|${l.field}|${l.key}` || (chosen && chosen.field === l.field && hasValue(chosen, l.key));
     const dimmed = valueView.pick || chosen;
@@ -281,8 +309,8 @@ function drawValueFields(items, boxWidth) {
             <path d="M${x1 + bar} ${a}C${m} ${a} ${m} ${b} ${x2} ${b}V${b + g}C${m} ${b + g} ${m} ${a + h} ${x1 + bar} ${a + h}Z" fill="${valueColor(l.key)}" fill-opacity="${active(l) ? 0.75 : dimmed ? 0.12 : 0.34}"/></g>`;
     }).join('');
     const labels = fields.map(f => `<rect x="${x1}" y="${left[f].y}" width="${bar}" height="${left[f].h}" fill="#56606e"/><text x="${x1 - 7}" y="${left[f].y + left[f].h / 2 + 4}" text-anchor="end">${escapeHtml(f)} ${items.filter(i => i.field === f).length}</text>`).join('')
-        + shownKeys.filter(k => right[k].h || k !== VALUE_NONE).map(k => {
-            const lines = narrow && k !== VALUE_NONE ? valueName(k).split(' ') : [valueName(k)];
+        + keys.map(k => {
+            const lines = narrow ? valueName(k).split(' ') : [valueName(k)];
             const mid = right[k].y + right[k].h / 2 - (lines.length - 1) * 8;
             return `<rect x="${x2}" y="${right[k].y}" width="${bar}" height="${Math.max(2, right[k].h)}" fill="${valueColor(k)}"/>` +
                 lines.map((t, i) => `<text class="value-name" x="${x2 + bar + 7}" y="${mid + i * 16}">${t}</text>`).join('') +
