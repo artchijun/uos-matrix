@@ -492,6 +492,19 @@ test('한 화면 맞춤은 화면 아래에 빈 자리를 남기지 않는다', 
     }
 });
 
+test('필터와 범례 줄의 높이와 글자가 탭마다 같다', async () => {
+    const page = await openApp();
+    for (const width of [1280, 1744]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'drafts']) {
+            await page.evaluate(t => showTab(t), tab);
+            await page.waitForTimeout(400);
+            const row = await page.evaluate(() => { const r = document.querySelector('.content.active > :is(.filters, .matrix-controls, .draft-bar)'), last = r.lastElementChild; return [r.offsetHeight, last.getBoundingClientRect().right <= innerWidth, [...new Set([...r.querySelectorAll('label, .color-legend-item, .filter-label span')].filter(e => e.offsetParent).map(e => getComputedStyle(e).fontSize))]]; });
+            same(row, [34, true, ['12px']], `${width} ${tab}`);
+        }
+    }
+});
+
 test('한 화면 맞춤에서 가리킨 칸을 큰 글자로 보여 준다', async () => {
     const page = await openApp();
     await page.evaluate(() => showTab('matrix'));

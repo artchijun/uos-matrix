@@ -6891,3 +6891,24 @@ body.fit .container { padding-bottom: 0 !important; }
     body.fit .tabs .fit-font button { padding-inline: 4px; }
 }
 body.fit .content.active table.fit-grow { height: var(--fit-grow) !important; }
+
+/* ===== 셋째 줄: 필터와 분야 범례. 모든 탭에서 높이 34px, 글자 12px로 같다 ===== */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    body .content.active:not(.fullscreen-active) > :is(.filters, .matrix-controls, .draft-bar) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 6px 14px; height: 34px; min-height: 0; margin: 0 0 8px !important; padding: 0 4px !important; box-sizing: border-box; background: none; border: 0; box-shadow: none; }
+    .content.active:not(.fullscreen-active) > .draft-bar { justify-content: space-between; }
+    .content:not(.fullscreen-active) > .matrix-controls .matrix-filters { flex-wrap: nowrap; gap: 14px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+    .content:not(.fullscreen-active) > .matrix-controls .filter-section, .content > .filters :is(.filter-group, .checkbox-group), .content:not(.fullscreen-active) > .matrix-controls .checkbox-group { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 5px; width: auto; min-width: 0; margin: 0; padding: 0; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls, .draft-bar) :is(label, span, small, input, select, button, .filter-label, .color-legend-item) { font-size: 12px !important; line-height: 1.4; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) :is(.filter-label, .filter-label *, .filter-group > label:first-child, .change-status-filter > label:first-child) { width: auto; min-width: 0; margin: 0; font-weight: 600; color: #3b4452; white-space: nowrap; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) :is(.checkbox-group > label, .filter-dropdown-btn, .btn-reset, input[type=text]) { height: 26px !important; min-height: 0; margin: 0; padding: 0 7px !important; box-sizing: border-box; border-radius: 7px; white-space: nowrap; }
+    .content > .filters .checkbox-filter-dropdown { width: auto; min-width: 0; }
+    .content > .filters .filter-dropdown-btn { width: 78px; min-width: 0; }
+    .content > .filters input[type=text] { width: 140px; min-width: 0; }
+    .content:not(.fullscreen-active) > :is(.filters, .matrix-controls) input[type=checkbox] { width: 13px !important; height: 13px !important; margin: 0; }
+    .content:not(.fullscreen-active) > .matrix-controls .color-mode-switch { gap: 6px !important; margin: 0 !important; }
+    .content:not(.fullscreen-active) > :is(.matrix-controls, .draft-bar) .color-legend-item { font-weight: 600; }
+    .content:not(.fullscreen-active) > .matrix-controls :is(.toggle-switch, .toggle-switch-curriculum) { zoom: .8; }
+    .content:not(.fullscreen-active) > .matrix-controls :is(.toggle-switch, .toggle-switch-curriculum) span { font-size: 14px !important; }
+    .content > .draft-bar button { height: 26px !important; min-height: 0 !important; padding: 0 10px !important; border-radius: 7px; }
+    .content > .filters .change-status-filter > label:first-child { align-self: center; line-height: 26px; }
+}
