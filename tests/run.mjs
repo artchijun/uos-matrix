@@ -995,6 +995,75 @@ test('공통가치의 오른쪽은 표와 눌러서 배정을 오가고, 두 영
     same(page.failed, [], '오류');
 });
 
+test('변경 이력은 시작한 확정본이 기준이고, 시작 버전을 직접 정할 수 있다', async () => {
+    // A에는 옛 기준(7학점)이 저장돼 있다
+    const a = JSON.parse(JSON.stringify(FIXTURE.versions[VERSION])), clone = x => JSON.parse(JSON.stringify(x));
+    a.coursesTab.initialCourses = clone(a.coursesTab.courses);
+    a.matrixTab.initialMatrixData = clone(a.matrixTab.matrixData);
+    Object.values(a.coursesTab.initialCourses)[0].credits = 7;
+    const b = clone(a); Object.values(b.coursesTab.courses)[1].credits = 8;
+    for (const [i, [name, data]] of [['A안', a], ['B안', b]].entries()) await api('PUT', `versions/${name}`, { ...data, metadata: { status: 'final', timestamp: 1.7e12 + i } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), 'A안', 'B안']);
+    const kept = await api('GET', 'versions/A안');
+    const page = await openApp();
+    await unlock(page);
+    const changes = () => page.evaluate(() => listPendingChanges().flatMap(x => (x.changes || []).map(c => `${c[1]}→${c[2]}`)));
+    const first = () => page.evaluate(() => document.querySelector('#baselineBar option').textContent);
+    await page.evaluate(() => { restoreVersion('A안'); toggleChangeHistoryPanel(); });
+    await page.waitForTimeout(400);
+    same([await changes(), await first(), await page.evaluate(() => hasUnsavedChanges())], [[], '시작 버전 (A안)', false], '확정본을 열면');
+    await page.selectOption('#baselineBar select', '@stored');
+    same((await changes())[0].slice(0, 2), '7→', '옛 기준도 볼 수 있다');
+    await page.selectOption('#baselineBar select', '');
+    const old = await page.evaluate(() => String(courses[2].credits));
+    await page.evaluate(() => { courses[2].credits = 5; });
+    await page.evaluate(() => saveCurrentVersion());
+    same([await changes(), await first()], [[`${old}→5`], '시작 버전 (A안)'], '고친 것만');
+    same(await api('GET', 'versions/A안'), kept, 'A안은 그대로');
+    // 시작 버전을 B로
+    await page.selectOption('#baselineBar select', 'B안');
+    await page.click('#adoptBaseline');
+    const wanted = await changes();
+    same([wanted.length, await first(), await page.evaluate(() => hasUnsavedChanges())], [2, '시작 버전 (B안)', true], '바꾼 뒤');
+    await page.evaluate(() => saveCurrentVersion());
+    const name = await page.evaluate(() => currentVersion);
+    same((await api('GET', `versions/${name}/metadata`)).startedFrom, 'B안', '저장');
+    await page.reload(); await page.waitForTimeout(2500);
+    await page.evaluate(v => { restoreVersion(v); toggleChangeHistoryPanel(); }, name);
+    await page.waitForTimeout(400);
+    same([await changes(), await first()], [wanted, '시작 버전 (B안)'], '다시 열어도');
+    same(page.failed, [], '오류');
+});
+
+test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과의 차이가 따라온다', async () => {
+    const at = (n, credits) => { const v = JSON.parse(JSON.stringify(FIXTURE.versions[VERSION])); Object.values(v.coursesTab.courses)[0].credits = credits[0]; Object.values(v.coursesTab.courses)[1].credits = credits[1]; v.metadata = { status: n ? 'draft' : 'final', timestamp: Date.now() - 60000 + n }; return v; };
+    const names = ['A안', '20270101_10:00:00 수정중', '20270102_10:00:00 수정중', '20270103_10:00:00 수정중'];
+    for (const [i, credits] of [[1, 1], [7, 1], [7, 8], [9, 8]].entries()) await api('PUT', `versions/${names[i]}`, at(i, credits));
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), ...names]);
+    const page = await openApp();
+    await unlock(page);
+    const changes = () => page.evaluate(() => listPendingChanges().flatMap(x => (x.changes || []).map(c => `${c[1]}→${c[2]}`)));
+    const settle = () => page.waitForTimeout(500);
+    await page.evaluate(v => restoreVersion(v), names[3]);
+    await settle();
+    await page.evaluate(() => toggleChangeHistoryPanel());
+    await page.selectOption('#baselineBar select', '@previous');
+    same(await changes(), ['7→9'], '바로 앞 기록');
+    await page.click('#baselineBar [data-step="1"]'); await settle();
+    same([await page.evaluate(() => currentVersion), await changes()], [names[2], ['1→8']], '넘기면 따라온다');
+    // 고쳐서 새 기록이 생기면 방금 보던 기록이 바로 앞이 되는 것은 맨 위 기록일 때다
+    await page.click('#baselineBar [data-step="-1"]'); await settle();
+    await page.evaluate(() => { courses[0].credits = 4; });
+    await page.evaluate(() => saveCurrentVersion()); await settle();
+    same(await changes(), ['9→4'], '새 기록');
+    // 기록 창에서 골라 비교
+    await page.click('#draftRecordButton');
+    await page.click(`#draftRecords [data-compare="${names[1]}"]`); await settle();
+    same([(await changes()).sort(), await page.isVisible('#draftRecords'), await page.isVisible('#changeHistoryPanel')], [['1→8', '7→4'], false, true], '골라서 비교');
+    same(await page.evaluate(() => hasUnsavedChanges()), false, '비교는 수정이 아니다');
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;

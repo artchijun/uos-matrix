@@ -26,16 +26,18 @@ function getVersionContent(name) {
 
 const criteriaMark = value => value === 0.5 ? '◐' : value > 0 ? '●' : '';
 
-// 뒤 과목 → 앞 과목 짝. id가 같은 것부터, 나머지는 이름으로
+// 뒤 과목 → 앞 과목 짝. 이름이 같은 과목을 먼저(그중에서도 id나 학기가 같은 것), 이름이 바뀐 과목은 id로 찾는다.
+// 파일에서 옮긴 버전은 id가 추정이라 id만 믿으면 이름이 같은 과목을 두고 다른 과목과 짝지어진다
 function pairCourses(beforeList, afterList) {
     const partner = new Map();
     const left = new Map(beforeList.map(c => [c.id, c]));
     const pair = (course, match) => { if (match) { partner.set(course, match); left.delete(match.id); } };
-    afterList.forEach(c => pair(c, left.get(c.id)));
-    afterList.filter(c => !partner.has(c)).forEach(c => {
-        pair(c, [...left.values()].find(o => o.courseName === c.courseName && o.yearSemester === c.yearSemester)
-             || [...left.values()].find(o => o.courseName === c.courseName));
-    });
+    const rest = find => afterList.filter(c => !partner.has(c)).forEach(c => pair(c, find(c)));
+    const same = (c, test) => [...left.values()].find(o => o.courseName === c.courseName && test(o));
+    rest(c => left.get(c.id)?.courseName === c.courseName ? left.get(c.id) : null);
+    rest(c => same(c, o => o.yearSemester === c.yearSemester));
+    rest(c => same(c, () => true));
+    rest(c => left.get(c.id));
     return partner;
 }
 

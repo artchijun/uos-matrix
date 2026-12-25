@@ -18,6 +18,7 @@ const getConfirmedAs = name => { const final = versions[name]?.metadata?.confirm
 
 // 이 수정중 기록이 어느 확정본에서 시작했는가. 기록에서 이어 고치면 그 기록이 시작한 버전을 물려받는다
 function getStartVersion(name) {
+    if (startOverride) return startOverride;
     if (versions[name]) return versions[name].metadata?.startedFrom || ''; // 같은 기록을 다시 쓸 때
     if (!versions[currentVersion]) return '';
     return isDraftVersion(currentVersion) ? versions[currentVersion].metadata?.startedFrom || currentVersion : currentVersion;
@@ -49,7 +50,7 @@ function renderDraftRecords() {
             <button type="button" data-step="-1" ${at <= 0 ? 'disabled' : ''}>다음 ▶</button></header>
         <ol>${names.map((name, i) => {
             const { description, savedBy, auto } = versions[name].metadata || {}, plain = /^\d{8}_\d{2}:\d{2}(:\d{2})?( 수정중)?$/.test(name), time = getSaveTime(name);
-            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${describeStart(name) ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button></li>`;
+            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${describeStart(name) ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button>${i === at ? '' : `<button type="button" class="record-compare" data-compare="${escapeHtml(name)}" title="지금 보는 기록이 이 기록에서 무엇이 달라졌는지 봅니다">비교</button>`}</li>`;
         }).join('')}</ol>`;
     const list = panel.querySelector('ol');
     list.scrollTop = scroll;
@@ -74,6 +75,11 @@ window.addEventListener('DOMContentLoaded', () => {
     panel.onclick = event => {
         const target = event.target.closest('button'), names = getCurrentGroup()?.names || [];
         if (!target) return;
+        if (target.dataset.compare) {
+            toggleDraftRecords(false);
+            if (document.getElementById('changeHistoryPanel').style.display !== 'block') toggleChangeHistoryPanel();
+            return setBaselineVersion(target.dataset.compare);
+        }
         const name = target.dataset.name || names[names.indexOf(currentVersion) + Number(target.dataset.step)];
         if (name && name !== currentVersion) restoreVersion(name); // 열어 두어 이어서 넘겨 볼 수 있다
     };

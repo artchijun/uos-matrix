@@ -1,8 +1,16 @@
-/* 변경 이력의 기준 버전 고르기
-   보통은 그 버전의 마지막 확정과 견준다. 창에서 다른 버전을 고르면 목록, 표의 색, 화살표가 모두 그 버전과의 차이로 바뀐다.
+/* 변경 이력의 기준
+   확정본은 고정된 것이고 수정은 확정본에서 시작한다. 그래서 보통의 기준은 '시작 버전'이다.
+   확정본을 열면 그 내용이 곧 기준이고(startFromHere), 거기서 생긴 수정중 기록은 그 기준을 물려받는다.
+   옛 버전에는 더 옛날 기준이 저장돼 있다. 지우지 않고 storedBaseline으로 남겨 골라 볼 수 있게 한다.
+   창에서 다른 버전을 고르면 목록, 표의 색, 화살표가 모두 그 버전과의 차이로 바뀐다. '시작 버전으로 삼기'를 누르면 그 버전이 이 수정중의 기준이 된다.
    화면을 그리는 코드는 initialCourses·initialMatrixData만 보므로 이 둘을 잠시 바꿔 끼우고, 원래 것은 ownBaseline에 둔다.
    저장, 되돌리기, '저장 안 한 수정' 검사는 언제나 원래 기준으로 한다 (withOwnBaseline, leaveBaselineVersion). */
-let baselineVersion = ''; // 비어 있으면 이 버전의 마지막 확정
+let baselineVersion = ''; // 비어 있으면 시작 버전
+const STORED_BASELINE = '@stored';
+const PREVIOUS_RECORD = '@previous';
+let stepCompare = false; // '바로 앞 기록'과 견주는 중. 기록을 넘기면 기준도 따라간다
+let storedBaseline = null; // 옛 버전에 저장돼 있던 기준. 지금 내용과 같으면 null
+let startOverride = '';    // 사용자가 직접 정한 시작 버전
 let ownBaseline = null;   // { initialCourses, initialMatrixData, deletedCoursesData }
 
 function swapBaseline(next) {
@@ -24,6 +32,21 @@ function forgetBaselineVersion() {
     ownBaseline = null;
 }
 
+const copyData = data => JSON.parse(JSON.stringify(data));
+
+// 확정본을 열었을 때: 지금 내용을 기준으로 삼는다. 수정중 기록은 물려받은 기준을 그대로 쓴다
+function startFromHere(name) {
+    storedBaseline = null;
+    startOverride = '';
+    if (isDraftVersion(name)) return;
+    if (listPendingChanges().length) storedBaseline = { initialCourses, initialMatrixData, deletedCoursesData };
+    initialCourses = copyData(courses);
+    initialMatrixData = copyData(matrixData);
+    deletedCoursesData = {};
+    tempMatrixChangeHistory = [];
+    localStorage.removeItem('deletedCoursesData');
+}
+
 function leaveBaselineVersion() {
     if (!ownBaseline) return;
     const view = swapBaseline(ownBaseline), present = new Set(courses.map(c => c.id));
@@ -31,7 +54,11 @@ function leaveBaselineVersion() {
     initialCourses.forEach(c => { if (!present.has(c.id) && !deletedCoursesData[c.id] && view.deletedCoursesData[c.id]) deletedCoursesData[c.id] = view.deletedCoursesData[c.id]; });
     localStorage.setItem('deletedCoursesData', JSON.stringify(deletedCoursesData));
     forgetBaselineVersion();
-    // 견주는 동안 고친 점은 다른 기준으로 적혔으므로 원래 기준에서 다시 만든다
+    rebuildMatrixChanges(); // 견주는 동안 고친 점은 다른 기준으로 적혔다
+}
+
+// 매트릭스에서 바뀐 점을 지금 기준에서 다시 적는다
+function rebuildMatrixChanges() {
     const text = v => v === 0.5 ? '◐' : v > 0 ? '●' : '없음';
     tempMatrixChangeHistory = courses.map(c => {
         const marks = tempMatrixData[c.id] || matrixData[c.id] || emptyMarks(), old = initialMatrixData[c.id] || emptyMarks();
@@ -40,9 +67,26 @@ function leaveBaselineVersion() {
     }).filter(x => x.changes.length && initialCourses.some(c => c.id === x.courseId));
 }
 
-function setBaselineVersion(name) {
+// 이 수정중 안의 기록들. 최신이 앞
+const getSiblings = () => { const group = getCurrentGroup(); return group?.draft ? group.names : []; };
+const getPreviousRecord = () => { const names = getSiblings(); return names[names.indexOf(currentVersion) + 1] || ''; };
+const describeRecord = name => { const names = getSiblings(), i = names.indexOf(name); return i < 0 ? name : `기록 ${names.length - i} · ${getSaveTime(name) || name}`; };
+
+// 기록을 넘기거나 새 기록이 생긴 뒤, 그 바로 앞 기록을 다시 기준으로. 첫 기록이면 시작 버전과 견준다
+function followPreviousRecord() {
+    if (!stepCompare) return;
+    if (getSiblings().length < 2) stepCompare = false;
+    else setBaselineVersion(PREVIOUS_RECORD);
+}
+
+function setBaselineVersion(choice) {
     leaveBaselineVersion();
-    if (name && versions[name]) {
+    stepCompare = choice === PREVIOUS_RECORD;
+    const name = stepCompare ? getPreviousRecord() : choice;
+    if (name === STORED_BASELINE && storedBaseline) {
+        ownBaseline = swapBaseline(copyData(storedBaseline));
+        baselineVersion = name;
+    } else if (name && versions[name]) {
         const base = getVersionContent(name), partner = pairCourses(base.courses, courses);
         const newId = new Map([...partner].map(([course, old]) => [old.id, course.id]));
         const at = CRITERIA_NAMES.map(label => base.names.indexOf(label));
@@ -61,8 +105,27 @@ function setBaselineVersion(name) {
     document.getElementById('changeHistoryPanelList').parentElement.scrollTop = 0;
 }
 
+// 고른 버전을 이 수정중의 시작 버전으로 삼는다. 이미 그 기준으로 바꿔 끼워 둔 상태라 원래 기준을 잊기만 하면 된다
+function adoptBaseline() {
+    if (!requireEditor() || !versions[baselineVersion] || !ownBaseline) return;
+    startOverride = baselineVersion;
+    forgetBaselineVersion();
+    rebuildMatrixChanges();
+    redrawBaseline();
+    recordUndo(); // 되돌릴 수 있고, 자동 저장된다
+    showToast(`이제 변경 이력은 '${startOverride}'에서 달라진 점을 보여 줍니다.`);
+}
+
+// 지금 보는 것이 시작한 확정본. 모르면 ''
+function getKnownStart() {
+    const from = isDraftVersion(currentVersion) ? startOverride || versions[currentVersion]?.metadata?.startedFrom : currentVersion;
+    return versions[from] && !isDraftVersion(from) ? from : '';
+}
+
+const getBaselineName = () => baselineVersion === STORED_BASELINE ? '저장돼 있던 옛 기준' : describeRecord(baselineVersion);
+
 function redrawBaseline() {
-    const label = `${currentVersion}${baselineVersion ? ` · 기준: ${baselineVersion}` : ''}`;
+    const label = `${currentVersion}${baselineVersion ? ` · 기준: ${getBaselineName()}` : ''}`;
     ['matrixVersionText', 'curriculumVersionText'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = label; });
     filterCourses();
     renderMatrix();
@@ -79,18 +142,34 @@ function renderBaselinePanel() {
         bar = Object.assign(document.createElement('div'), { id: 'baselineBar' });
         list.before(bar);
         bar.addEventListener('change', event => setBaselineVersion(event.target.value));
+        bar.addEventListener('click', event => {
+            const step = event.target.closest('[data-step]')?.dataset.step, names = getSiblings();
+            if (step) restoreVersion(names[names.indexOf(currentVersion) + Number(step)]);
+        });
     }
     const names = getVersionOrder().filter(name => name !== currentVersion && (!isArchived(name) || name === baselineVersion));
-    const option = name => `<option value="${escapeHtml(name)}"${name === baselineVersion ? ' selected' : ''}>${escapeHtml(name)}</option>`;
-    const group = (label, items) => items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
-    bar.innerHTML = `<label>기준 <select><option value="">이 버전의 마지막 확정</option>${group('확정', names.filter(n => !isDraftVersion(n)))}${group('수정중', names.filter(isDraftVersion))}</select></label>`;
+    const option = (name, label = name) => `<option value="${escapeHtml(name)}"${!stepCompare && name === baselineVersion ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    const group = (label, items) => items.length ? `<optgroup label="${label}">${items.join('')}</optgroup>` : '';
+    const siblings = getSiblings(), others = siblings.filter(name => name !== currentVersion), previous = getPreviousRecord();
+    const at = siblings.indexOf(currentVersion);
+    bar.innerHTML = `<label>기준 <select>
+        <option value="">${getKnownStart() ? `시작 버전 (${escapeHtml(getKnownStart())})` : '처음 기준 (시작 버전 기록 없음)'}</option>
+        ${storedBaseline ? option(STORED_BASELINE, '저장돼 있던 옛 기준') : ''}
+        ${group('이 수정중 안에서', others.length ? [`<option value="${PREVIOUS_RECORD}"${stepCompare ? ' selected' : ''}>바로 앞 기록${previous ? '' : ' (첫 기록이라 없음)'}</option>`, ...others.map(name => option(name, describeRecord(name)))] : [])}
+        ${group('확정본', names.filter(n => !isDraftVersion(n)).map(n => option(n)))}
+        ${group('다른 수정중 기록', names.filter(n => isDraftVersion(n) && !siblings.includes(n)).map(n => option(n)))}</select></label>
+        ${others.length ? `<div class="record-steps">지금 보는 것: <b>${escapeHtml(describeRecord(currentVersion))}</b><button type="button" data-step="1" ${previous ? '' : 'disabled'}>◀ 이전</button><button type="button" data-step="-1" ${at > 0 ? '' : 'disabled'}>다음 ▶</button></div>` : ''}`;
     const log = document.getElementById('confirmLog');
     if (!baselineVersion) {
         renderConfirmLog();
         return false;
     }
-    const items = listPendingChanges(), base = (CRITERIA_SETS[versions[baselineVersion]?.matrixTab?.criteriaSet] || CRITERIA_SETS[2024]).names;
-    bar.insertAdjacentHTML('beforeend', `<p>'${escapeHtml(baselineVersion)}'에서 <b>${describeChanges(items) || '달라진 것 없음'}</b>${base === CRITERIA_NAMES ? '' : `<br>평가기준이 달라(${base.length}개 → ${CRITERIA_NAMES.length}개) 이름이 같은 기준만 비교했습니다.`}</p>`);
+    const items = listPendingChanges(), base = baselineVersion === STORED_BASELINE ? CRITERIA_NAMES : (CRITERIA_SETS[versions[baselineVersion]?.matrixTab?.criteriaSet] || CRITERIA_SETS[2024]).names;
+    bar.insertAdjacentHTML('beforeend', `<p>${escapeHtml(getBaselineName())}에서 <b>${describeChanges(items) || '달라진 것 없음'}</b>${base === CRITERIA_NAMES ? '' : `<br>평가기준이 달라(${base.length}개 → ${CRITERIA_NAMES.length}개) 이름이 같은 기준만 비교했습니다.`}</p>`);
+    if (isDraftVersion(currentVersion) && versions[baselineVersion] && !isDraftVersion(baselineVersion)) {
+        const adopt = Object.assign(document.createElement('button'), { type: 'button', id: 'adoptBaseline', className: 'editor-only', textContent: '이 버전을 시작 버전으로 삼기', title: '앞으로 이 수정중의 변경 이력을 이 버전과의 차이로 남깁니다', onclick: adoptBaseline });
+        bar.append(adopt);
+    }
     list.innerHTML = items.map(renderChangeLine).join('');
     list.classList.add('comparing');
     if (log) log.hidden = true;

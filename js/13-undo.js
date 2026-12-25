@@ -23,7 +23,7 @@ function readEditState() {
         curriculumCellTexts, tempCurriculumCellTexts,
         commonValuesCellTexts, tempCommonValuesCellTexts, commonValuesCopiedBlocks,
         extracurricularTexts, extracurricularBlocks, extracurricularMergedTexts,
-        matrixExtraTableData, tempMatrixExtraTableData, changeHistory, confirmLog,
+        matrixExtraTableData, tempMatrixExtraTableData, changeHistory, confirmLog, startOverride,
         titles: {
             matrix: version.matrixTab?.matrixTitleText,
             curriculum: version.curriculumTab?.curriculumTitleText,
@@ -33,7 +33,7 @@ function readEditState() {
 }
 
 function restoreEditState(json) {
-    const compared = baselineVersion;
+    const compared = stepCompare ? PREVIOUS_RECORD : baselineVersion;
     forgetBaselineVersion();
     const s = JSON.parse(json);
     ({
@@ -42,7 +42,7 @@ function restoreEditState(json) {
         curriculumCellTexts, tempCurriculumCellTexts,
         commonValuesCellTexts, tempCommonValuesCellTexts, commonValuesCopiedBlocks,
         extracurricularTexts, extracurricularBlocks, extracurricularMergedTexts,
-        matrixExtraTableData, tempMatrixExtraTableData, changeHistory, confirmLog
+        matrixExtraTableData, tempMatrixExtraTableData, changeHistory, confirmLog, startOverride
     } = s);
     renderConfirmLog();
 

@@ -106,6 +106,7 @@ function restoreSelectedVersionData() {
             // 변경이력 복원 추가 (레거시)
             changeHistory = v.changeHistory || [];
         }
+        startFromHere(currentVersion);
         
     } else {
     }

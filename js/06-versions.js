@@ -253,7 +253,7 @@ async function saveCurrentVersion() {
 async function writeVersion(...args) {
     if (autoSaving) await autoSaving; // 두 저장이 겹치지 않게. 자동 저장 자신은 아직 적히기 전에 부른다
     pauseUndo();
-    const compared = baselineVersion; // 다른 버전과 견주는 중이어도 원래 기준으로 저장한다
+    const compared = stepCompare ? PREVIOUS_RECORD : baselineVersion; // 다른 버전과 견주는 중이어도 원래 기준으로 저장한다
     leaveBaselineVersion();
     try {
         return await writeVersionData(...args);
@@ -463,6 +463,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         versions[versionName] = savedVersion;
         if (versions[lastRecord]) versions[lastRecord].metadata.confirmedAs = versionName;
         currentVersion = versionName;
+        if (!isDraftVersion(versionName)) startFromHere(versionName); // 여기서부터 고치는 것은 이 버전에서 시작한다
         
         // UI 업데이트
         renderCourses();
@@ -654,6 +655,7 @@ async function restoreVersion(versionName) {
         
         // 현재 버전 업데이트
         currentVersion = versionName;
+        startFromHere(versionName);
         
         // 제목들을 즉시 업데이트
         const matrixTitle = document.getElementById('matrixTitle');
@@ -715,6 +717,7 @@ async function restoreVersion(versionName) {
         
         markDataSaved();
         resetUndo();
+        followPreviousRecord();
     } catch (e) {
         console.error('버전 복원 오류:', e);
         tellUser(`버전 복원 중 오류가 발생했습니다.\n\n오류 내용: ${e.message}`);
