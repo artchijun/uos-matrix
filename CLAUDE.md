@@ -116,7 +116,7 @@ Each tab has independent edit mode controls:
   - Curriculum placements
   - Common values assignments
 - Version navigation: `previousVersion()` / `nextVersion()`
-- 저장 = `saveCurrentVersion()`: always a new version named `<date>_<time> 수정중` (`metadata.status: 'draft'`), baseline and change marks kept. 확정 = `confirmAllChanges()`: leaves the draft and adds a separate `<date>_<time> 확정` version (`'final'`) with a new baseline. Neither overwrites. `saveVersion()` opens the dialog for a custom name (may overwrite after asking). Both go through `writeVersion()`.
+- 저장 = `saveCurrentVersion()`: always a new version named `<date>_<time> 수정중` (`metadata.status: 'draft'`), baseline and change marks kept. 확정 = `confirmAllChanges()`: makes sure the newest draft record equals the current state (`metadata.confirmedAs` names the final version), then adds a separate `<date>_<time> 확정` version (`'final'`) with a new baseline. Neither overwrites. `saveVersion()` opens the dialog for a custom name (may overwrite after asking). Both go through `writeVersion()`.
 - `getVersionOrder()` is newest first
 
 ### Export System (`image-export.js`)

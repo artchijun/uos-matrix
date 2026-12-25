@@ -13,6 +13,9 @@ function getVersionGroups(names = getVisibleVersionOrder()) {
     return groups;
 }
 
+// 이 기록이 그대로 확정본이 되었으면 그 이름
+const getConfirmedAs = name => { const final = versions[name]?.metadata?.confirmedAs; return versions[final] ? final : ''; };
+
 const getCurrentGroup = () => getVersionGroups().find(group => group.names.includes(currentVersion));
 
 function getSaveTime(name, options) {
@@ -37,7 +40,7 @@ function renderDraftRecords() {
             <button type="button" data-step="-1" ${at <= 0 ? 'disabled' : ''}>다음 ▶</button></header>
         <ol>${names.map((name, i) => {
             const { description, savedBy } = versions[name].metadata || {}, plain = /^\d{8}_\d{2}:\d{2}(:\d{2})?( 수정중)?$/.test(name), time = getSaveTime(name);
-            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small></div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button></li>`;
+            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button></li>`;
         }).join('')}</ol>`;
     const list = panel.querySelector('ol');
     list.scrollTop = scroll;

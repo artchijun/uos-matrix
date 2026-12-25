@@ -255,7 +255,8 @@ async function writeVersion(...args) {
     }
 }
 
-async function writeVersionData(versionName, versionDescription, confirmOverwrite, status) {
+// lastRecord: 이 확정본과 내용이 같은 수정중 기록. 그 기록에 확정본의 이름을 적어 둔다
+async function writeVersionData(versionName, versionDescription, confirmOverwrite, status, lastRecord) {
     
     // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
     let serverVersionList;
@@ -436,6 +437,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
             await updateFirebase({
                 ...await getBackupChanges(versionName, 'overwrite'),
                 [`versions/${versionName}`]: savedVersion,
+                ...(lastRecord ? { [`versions/${lastRecord}/metadata/confirmedAs`]: versionName } : {}),
                 versionList: serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName],
                 currentVersion: versionName
             });
@@ -444,6 +446,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
             return false;
         }
         versions[versionName] = savedVersion;
+        if (versions[lastRecord]) versions[lastRecord].metadata.confirmedAs = versionName;
         currentVersion = versionName;
         
         // UI 업데이트

@@ -688,6 +688,7 @@ test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async (
     same(await page.evaluate(() => [currentVersion.endsWith('확정'), listPendingChanges().length, hasUnsavedChanges()]), [true, 0, false], '확정 뒤');
     const draft = await api('GET', `versions/${made[0]}`), final = await api('GET', `versions/${made[1]}`);
     same([draft.metadata.status, final.metadata.status, draft.metadata.description], ['draft', 'final', '수정 1 · 삭제 1'], '상태');
+    same([draft.metadata.confirmedAs, JSON.stringify(draft.coursesTab.courses) === JSON.stringify(final.coursesTab.courses)], [made[1], true], '마지막 기록은 확정본과 같은 내용');
     const log = Object.values(final.settings.confirmLog);
     same(log.length, 1, '기록 수');
     // 수정중 버전을 다시 열면 변경 표시가 살아 있다
@@ -830,6 +831,29 @@ test('두 확정본 사이의 저장은 수정중 하나로 묶이고 그 안에
     await page.click('[onclick="previousVersion()"]');
     await settle();
     same(await now(), 'A 확정', '앞 확정본');
+    same(page.failed, [], '오류');
+});
+
+test('옛 기록이나 저장 안 한 수정에서 확정해도 마지막 기록이 확정본과 같다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    const credits = name => page.evaluate(v => Number(versions[v].coursesTab.courses[0].credits), name);
+    const edit = async n => { await page.evaluate(k => { courses[0].credits = k; }, n); };
+    const newest = () => page.evaluate(() => getVersionOrder().slice(0, 5));
+    for (const n of [7, 8]) { await edit(n); await page.evaluate(() => saveCurrentVersion()); await page.waitForTimeout(1100); }
+    const old = (await newest())[1];
+    same(await credits(old), 7, '옛 기록');
+    await page.evaluate(v => restoreVersion(v), old);
+    await page.evaluate(() => confirmAllChanges());
+    await page.waitForTimeout(1100);
+    let [final, last] = await newest();
+    same([await credits(final), await credits(last), await page.evaluate(v => getConfirmedAs(v), last)], [7, 7, final], '옛 기록에서 확정');
+    await edit(9);
+    await page.evaluate(() => confirmAllChanges());
+    [final, last] = await newest();
+    same([await credits(final), await credits(last), (await api('GET', `versions/${last}/metadata`)).confirmedAs], [9, 9, final], '저장 안 하고 확정');
+    await page.evaluate(v => renameVersion(v, '2027 최종', ''), final);
+    same((await api('GET', `versions/${last}/metadata`)).confirmedAs, '2027 최종', '확정본 이름을 바꾸면 따라간다');
     same(page.failed, [], '오류');
 });
 

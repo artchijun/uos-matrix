@@ -316,7 +316,7 @@ function createVersionItem(name) {
         <div class="version-item-info">
             <div class="version-item-name">${escapeHtml(name)}${VERSION_STATUS[metadata.status] && !name.includes(VERSION_STATUS[metadata.status]) ? ` <span class="version-status ${metadata.status}">${VERSION_STATUS[metadata.status]}</span>` : ''}${isCurrent ? ' <span class="badge bg-success">현재</span>' : ''}</div>
             ${metadata.description ? `<div class="version-item-description">${escapeHtml(metadata.description)}</div>` : ''}
-            <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}${metadata.savedBy ? ` · ${escapeHtml(metadata.savedBy)}` : ''}</div>
+            <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}${metadata.savedBy ? ` · ${escapeHtml(metadata.savedBy)}` : ''}${getConfirmedAs(name) ? ` · <b class="confirmed-as">'${escapeHtml(getConfirmedAs(name))}'(으)로 확정됨</b>` : ''}</div>
         </div>
         <div class="version-item-actions">
             ${isCurrent ? '' : '<button class="btn btn-sm btn-primary" data-action="open">열기</button><button class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
@@ -421,6 +421,7 @@ async function renameVersion(oldName, newName, description) {
     if (!isOnline) throw new Error('인터넷 연결이 끊겨 있습니다.');
     
     const changes = {};
+    let records = []; // 이 확정본의 이름을 적어 둔 수정중 기록
     if (renamed) {
         // 서버에 있는 내용을 옮긴다 (다른 곳에서 저장한 내용을 덮어쓰지 않게)
         const [data, taken, versionList, order, serverCurrent] = await Promise.all([
@@ -436,6 +437,8 @@ async function renameVersion(oldName, newName, description) {
         if (Array.isArray(order)) changes.versionOrder = order.map(swap);
         if (serverCurrent === oldName) changes.currentVersion = newName;
         Object.assign(changes, await getBackupMoveChanges(oldName, newName));
+        records = Object.keys(versions).filter(name => versions[name].metadata?.confirmedAs === oldName);
+        records.forEach(name => { changes[`versions/${name}/metadata/confirmedAs`] = newName; });
     } else {
         changes[`versions/${oldName}/metadata/description`] = description;
     }
@@ -446,6 +449,7 @@ async function renameVersion(oldName, newName, description) {
     if (renamed) {
         delete versions[oldName];
         versions[newName] = version;
+        records.forEach(name => { versions[name].metadata.confirmedAs = newName; });
         if (Array.isArray(window.versionOrder)) window.versionOrder = window.versionOrder.map(name => name === oldName ? newName : name);
         if (currentVersion === oldName) currentVersion = newName;
     }

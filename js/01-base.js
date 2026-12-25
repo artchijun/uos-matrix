@@ -847,11 +847,15 @@ async function handleChangeHistoryDelete(entry) {
 async function confirmAllChanges() {
     if (!requireEditor()) return;
     if (baselineVersion) setBaselineVersion('');
-    if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 '확정' 버전을 새로 만듭니다.\n\n변경 표시가 있는 지금 모습은 ${hasUnsavedChanges() ? "'수정중' 버전으로 함께 남습니다." : `'${currentVersion}' 버전에 그대로 남아 있습니다.`}`, { yes: '확정' })) {
+    if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 '확정' 버전을 새로 만듭니다.\n\n변경 표시가 있는 지금 모습은 수정중의 마지막 기록으로 남습니다.`, { yes: '확정' })) {
         return;
     }
     const pending = listPendingChanges();
-    if (hasUnsavedChanges() && !await writeVersion(makeVersionName('draft'), describeChanges(pending), false, 'draft')) return;
+    // 수정중의 마지막 기록은 늘 확정본과 같은 내용이다. 이미 그 기록을 보고 있을 때만 새로 남기지 않는다
+    const newest = getVersionGroups()[0], isLastRecord = newest?.draft && newest.names[0] === currentVersion;
+    const needsRecord = hasUnsavedChanges() || (pending.length || isDraftVersion(currentVersion)) && !isLastRecord;
+    if (needsRecord && !await writeVersion(makeVersionName('draft'), describeChanges(pending), false, 'draft')) return;
+    const lastRecord = isDraftVersion(currentVersion) ? currentVersion : null;
     const draftState = captureEditState();
     recordConfirm(pending);
     
@@ -925,7 +929,7 @@ async function confirmAllChanges() {
     updateStats();
     
     // 확정 버전을 저장하지 못하면 변경 표시가 있던 모습으로 되돌린다
-    if (!await writeVersion(makeVersionName('final'), describeChanges(pending), false, 'final')) {
+    if (!await writeVersion(makeVersionName('final'), describeChanges(pending), false, 'final', lastRecord)) {
         restoreEditState(draftState);
         renderChangeHistoryPanel();
         return;
