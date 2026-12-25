@@ -40,7 +40,21 @@ window.addEventListener('beforeunload', function (event) {
     if (!hasUnsavedChanges()) return;
     event.preventDefault();
     event.returnValue = '';
+    // 닫는 순간의 창은 브라우저 것이라 문구도 단추도 바꿀 수 없다. 나가지 않고 남으면 우리 창으로 저장할지 묻는다
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(async () => {
+        if (document.querySelector('dialog[open]') || !hasUnsavedChanges()) return;
+        if (await askUser('수정사항을 저장할까요?\n저장하면 창을 닫아도 됩니다.', { yes: '저장', no: '계속 편집' }) && await saveCurrentVersion()) showToast('저장했습니다. 이제 창을 닫아도 됩니다.');
+    }, 400);
 });
+let leaveTimer = 0;
+
+// 저장 안 한 수정이 있으면 묻는다. 계속해도 되면(저장했거나 버리기로 했으면) true
+async function askToSave(discardNote) {
+    if (!hasUnsavedChanges()) return true;
+    const answer = await askUser(`수정사항을 저장할까요?\n${discardNote}`, { yes: '저장', other: '저장 안 함' });
+    return answer === true ? !!await saveCurrentVersion() : answer === 'other';
+}
 
 /* ---------- 편집 잠금 ---------- */
 function setEditor(on) {
@@ -97,7 +111,7 @@ function closeEditModes() {
 }
 
 async function lockEditing() {
-    if (hasUnsavedChanges() && !await askUser('저장하지 않은 수정 내용이 있습니다.\n편집을 끝내도 화면에는 남지만 저장되지는 않습니다. 끝내시겠습니까?', { yes: '편집 끝내기' })) return;
+    if (!await askToSave('저장하지 않으면 편집을 끝낸 뒤 화면을 닫을 때 사라집니다.')) return;
     closeEditModes();
     setEditor(false);
     try {

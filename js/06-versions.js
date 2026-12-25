@@ -479,7 +479,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
 
 // 버전 복원 (임시 저장소 초기화 포함)
 async function restoreVersion(versionName) {
-    if (hasUnsavedChanges() && !await askUser(`저장하지 않은 수정 내용이 있습니다.\n'${versionName}' 버전을 열면 그 내용이 사라집니다. 계속하시겠습니까?`, { yes: '버리고 열기', danger: true })) {
+    if (!await askToSave(`저장하지 않고 '${versionName}' 버전을 열면 사라집니다.`)) {
         return;
     }
     

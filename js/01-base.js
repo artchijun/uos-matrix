@@ -51,19 +51,20 @@ function initializeFirebase() {
 }
 
 // 알림과 확인. 첫 줄은 제목, 나머지는 설명으로 보인다. 브라우저 기본 창 대신 쓴다.
-function openAskDialog(text, { yes = '확인', danger = false, no = '취소' } = {}) {
+function openAskDialog(text, { yes = '확인', danger = false, no = '취소', other = '' } = {}) {
     const [title, ...rest] = text.split('\n'), before = document.activeElement;
     const dialog = document.body.appendChild(document.createElement('dialog'));
     dialog.className = 'ask-dialog';
-    dialog.innerHTML = '<h2></h2><p></p><div class="edit-lock-actions"><button type="button" class="btn btn-secondary"></button><button type="button" class="btn btn-primary"></button></div>';
-    const [cancel, ok] = dialog.querySelectorAll('button');
+    dialog.innerHTML = '<h2></h2><p></p><div class="edit-lock-actions"><button type="button" class="btn btn-secondary"></button><button type="button" class="btn btn-secondary"></button><button type="button" class="btn btn-primary"></button></div>';
+    const [cancel, second, ok] = dialog.querySelectorAll('button');
     dialog.querySelector('h2').textContent = title;
     dialog.querySelector('p').textContent = rest.join('\n').trim();
-    cancel.textContent = no; cancel.hidden = !no; ok.textContent = yes;
+    cancel.textContent = no; cancel.hidden = !no; second.textContent = other; second.hidden = !other; ok.textContent = yes;
     ok.classList.toggle('danger', danger);
     return new Promise(resolve => {
         const done = answer => { resolve(answer); dialog.remove(); if (before?.isConnected) before.focus({ preventScroll: true }); };
         ok.onclick = () => done(true);
+        second.onclick = () => done('other');
         cancel.onclick = () => done(false);
         dialog.addEventListener('cancel', event => { event.preventDefault(); done(false); });
         dialog.showModal();

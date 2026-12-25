@@ -51,7 +51,7 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Export font size** is in points on paper. `buildExportStage({ points })` narrows the sheet and tightens cell padding; `findLargestPoints()` is the limit for the + button.
 - **Move lines** (`js/07-curriculum-arrows.js`): `moveLineStyle` picks the look (default `side`: moves to another term join the middle of the facing sides, up-down moves keep the original top/bottom ends, pale gray dashed, mid gray (#707070) dashed on hover, never blue or black (too strong for the owner); the ghost box a line starts from follows the same two states; the owner rejected `grid`). `shapeMoveLine()` makes the path for screen and export. Pairs come from the DOM (each ghost and its moved course).
 - **Fit lens** (`js/24-fit-lens.js`): overlays drawn on top of the table while hovering in fit mode; it never touches the table and has `pointer-events: none`.
-- **Messages**: never call `alert()` / `confirm()`. Use `await askUser(text, { yes, danger })`, `tellUser(text)` or `showToast()` (`js/01-base.js`). First line is the title. All popups share one style block at the end of `style.css`.
+- **Messages**: never call `alert()` / `confirm()`. Use `await askUser(text, { yes, danger })`, `tellUser(text)` or `showToast()` (`js/01-base.js`). Before anything that drops unsaved edits use `askToSave(note)` (`edit-lock.js`). First line is the title. All popups share one style block at the end of `style.css`.
 - **Mobile** (`js/11-mobile.js`): view only. Wide tables sit in a pan/zoom stage with headings that follow; courses, coverage and comparison become card lists in CSS.
 
 Key global state variables:

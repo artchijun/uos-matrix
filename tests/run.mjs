@@ -747,6 +747,47 @@ test('변경 이력의 기준을 다른 버전으로 바꿔 보고, 저장에는
     same(page.failed, [], '오류');
 });
 
+test('닫거나 다른 버전을 열거나 편집을 끝내기 전에 저장할지 묻는다', async () => {
+    const other = '20260101_10:00:05 확정';
+    await api('PUT', `versions/${other}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1 } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), other]);
+    const page = await openApp();
+    await unlock(page);
+    const versionCount = async () => (await api('GET', 'versionList')).length, first = await versionCount();
+    const edit = n => page.evaluate(k => { courses[3].credits = k; }, n);
+    const press = async name => { await page.locator('.ask-dialog').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(500); };
+    page.accept = null;
+    page.removeAllListeners('dialog');
+    let native = 0;
+    page.on('dialog', d => { native++; return d.dismiss(); });
+    // 창 닫기: 브라우저 창에서 남기를 고르면 저장할지 묻는다
+    await page.mouse.click(5, 5);
+    await edit(7);
+    await page.close({ runBeforeUnload: true });
+    await page.waitForSelector('.ask-dialog');
+    same(native, 1, '브라우저 창');
+    await press('저장');
+    same([await versionCount(), await page.evaluate(() => hasUnsavedChanges())], [first + 1, false], '저장');
+    // 다른 버전 열기: 취소, 저장, 저장 안 함
+    await edit(8);
+    const now = await page.evaluate(() => currentVersion);
+    const open = async (name, answer) => { await page.evaluate(v => { restoreVersion(v); }, name); await press(answer); };
+    await open(other, '취소');
+    same(await page.evaluate(() => [currentVersion, courses[3].credits]), [now, 8], '취소');
+    await open(other, '저장');
+    same([await page.evaluate(() => currentVersion), await versionCount()], [other, first + 2], '저장하고 열기');
+    await edit(9);
+    await open(now, '저장 안 함');
+    same([await page.evaluate(() => [currentVersion, Number(courses[3].credits)]), await versionCount()], [[now, 7], first + 2], '저장 안 함');
+    // 편집 끝
+    await edit(9);
+    await page.evaluate(() => { lockEditing(); });
+    await press('저장');
+    await page.waitForTimeout(500);
+    same([await page.evaluate(() => isEditor), await versionCount()], [false, first + 3], '저장하고 편집 끝');
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;
