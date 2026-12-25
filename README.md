@@ -62,6 +62,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/25-tab-tools.js` | 탭의 기능 단추를 글자 크기·한 화면 맞춤과 함께 탭 줄 오른쪽에 둠 (컴퓨터) |
 | `js/26-browser-fullscreen.js` | '전체 화면': 우리 화면은 두고 브라우저의 제목 표시줄·주소창·탭만 숨김 |
 | `js/27-joined-tables.js` | 매트릭스 본표와 아래 표의 세로선을 맞춰 한 표처럼 이음 |
+| `js/28-import-versions.js` | `imports/`의 버전 묶음을 묻고 넣음 (주소 뒤 `#import=이름`) |
 | `js/22-draft-views.js` | 임시 탭 '새 보기': 입면도, 과목 색인, 기준 직조 |
 | `image-export.js` | A3 가로 PDF·이미지 내보내기 |
 | `database.rules.json` | DB 접근 규칙 |

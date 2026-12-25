@@ -630,6 +630,32 @@ test('평가기준이 26개인 옛 버전도 열고 고치고 비교할 수 있�
     same(page.failed, [], '오류');
 });
 
+test('버전 묶음은 물은 뒤 없는 이름만 넣는다', async () => {
+    const page = await openApp();
+    const go = async () => { await page.evaluate(() => { location.hash = ''; location.hash = '#import=20261225'; }); await page.waitForTimeout(1200); };
+    await go();
+    yes(await page.isVisible('#editLockDialog[open]'), '비밀번호를 묻지 않았다');
+    same(await api('GET', ''), before(), '편집을 열기 전 DB');
+    page.accept = false;
+    await unlock(page);
+    await page.waitForTimeout(1200);
+    yes(page.said.some(t => t.includes('버전 7개를 넣을까요')), '묻지 않았다');
+    same(await api('GET', 'versions'), before().versions, '거절하면 그대로');
+    page.accept = true;
+    await go();
+    await page.waitForTimeout(2500);
+    const now = await api('GET', '');
+    same(before().versionList.every(n => JSON.stringify(now.versions[n]) === JSON.stringify(before().versions[n])), true, '있던 버전');
+    same(now.versionList.length, before().versionList.length + 7, '버전 목록');
+    same(now.currentVersion, before().currentVersion, '열려 있는 버전');
+    same(now.versions['2021 최종'].matrixTab.criteriaSet, '2018', '2021 최종');
+    await page.waitForTimeout(1500);
+    page.said.length = 0;
+    await go();
+    yes(page.said.some(t => t.includes('넣을 버전이 없습니다')), `두 번째: ${page.said}`);
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;
