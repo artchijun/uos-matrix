@@ -99,6 +99,7 @@ function recordUndo() {
     redoStack = [];
     undoBaseline = { key, state: captureEditState() };
     updateUndoButtons();
+    scheduleAutoSave();
 }
 
 function stepUndo(from, to, message) {
@@ -112,6 +113,7 @@ function stepUndo(from, to, message) {
     undoBaseline = { key: takeDataSnapshot(), state: captureEditState() };
     updateUndoButtons();
     showToast(message);
+    scheduleAutoSave();
 }
 
 function undoEdit() { stepUndo(undoStack, redoStack, '되돌렸습니다.'); }

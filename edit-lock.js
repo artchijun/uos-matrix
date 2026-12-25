@@ -30,6 +30,18 @@ function readDataSnapshot() {
 
 function markDataSaved() {
     savedDataSnapshot = takeDataSnapshot();
+    savedTitles = { name: currentVersion, tabs: TITLE_KEYS.map(([tab, key]) => versions[currentVersion]?.[tab]?.[key]) };
+}
+
+// 표 제목은 고치는 즉시 열어 둔 버전의 자료에 적힌다. 다른 이름으로 저장하면 원래 버전에는 전 제목을 돌려놓는다
+const TITLE_KEYS = [['matrixTab', 'matrixTitleText'], ['curriculumTab', 'curriculumTitleText'], ['commonValuesTab', 'commonValuesTitleText']];
+let savedTitles = null;
+function putBackTitles() {
+    const version = versions[savedTitles?.name];
+    if (version) TITLE_KEYS.forEach(([tab, key], i) => {
+        if (!version[tab]) return;
+        if (savedTitles.tabs[i] === undefined) delete version[tab][key]; else version[tab][key] = savedTitles.tabs[i];
+    });
 }
 
 function hasUnsavedChanges() {
@@ -51,6 +63,7 @@ let leaveTimer = 0;
 
 // 저장 안 한 수정이 있으면 묻는다. 계속해도 되면(저장했거나 버리기로 했으면) true
 async function askToSave(discardNote) {
+    if (autoSaving) await autoSaving;
     if (!hasUnsavedChanges()) return true;
     const answer = await askUser(`수정사항을 저장할까요?\n${discardNote}`, { yes: '저장', other: '저장 안 함' });
     return answer === true ? !!await saveCurrentVersion() : answer === 'other';

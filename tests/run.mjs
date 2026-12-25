@@ -66,6 +66,7 @@ const fitAll = page => page.evaluate(() => { document.querySelectorAll('.content
 async function unlock(page, password = PASSWORD) {
     if (!await page.locator('#editLockDialog[open]').count()) await page.click('#editLockButton');
     await page.fill('#editLockPassword', password);
+    await page.evaluate(() => { autoSaveOn = false; }); // 자동 저장은 그 시험에서만 켠다
     await page.click('#editLockDialog [type=submit]');
     await page.waitForTimeout(1500);
 }
@@ -854,6 +855,54 @@ test('옛 기록이나 저장 안 한 수정에서 확정해도 마지막 기록
     same([await credits(final), await credits(last), (await api('GET', `versions/${last}/metadata`)).confirmedAs], [9, 9, final], '저장 안 하고 확정');
     await page.evaluate(v => renameVersion(v, '2027 최종', ''), final);
     same((await api('GET', `versions/${last}/metadata`)).confirmedAs, '2027 최종', '확정본 이름을 바꾸면 따라간다');
+    same(page.failed, [], '오류');
+});
+
+test('확정본을 고치면 수정중 기록에 자동 저장되고 확정본은 그대로다', async () => {
+    const final = 'A 확정';
+    await api('PUT', `versions/${final}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1.7e12 } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), final]);
+    const kept = await api('GET', `versions/${final}`);
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(v => restoreVersion(v), final);
+    const memory = await page.evaluate(v => JSON.stringify(versions[v]), final);
+    await page.evaluate(() => { autoSaveOn = true; AUTO_SAVE.wait = 300; });
+    const made = async () => (await api('GET', 'versionList')).slice(before().versionList.length + 1);
+    const edit = async n => { await page.evaluate(k => { courses[0].credits = k; versions[currentVersion].matrixTab.matrixTitleText = `제목 ${k}`; recordUndo(); }, n); await page.waitForTimeout(1300); };
+    const saved = async name => { const v = await api('GET', `versions/${name}`); return [Object.values(v.coursesTab.courses)[0].credits, v.metadata.status, !!v.metadata.auto]; };
+    await edit(7);
+    let list = await made();
+    same(list.length, 1, '새 수정중');
+    same(await saved(list[0]), [7, 'draft', true], '내용');
+    same(await page.evaluate(() => [currentVersion, hasUnsavedChanges()]), [list[0], false], '화면');
+    same(await api('GET', `versions/${final}`), kept, '서버의 확정본');
+    yes(await page.evaluate(v => JSON.stringify(versions[v]), final) === memory, '화면이 가진 확정본도 그대로');
+    // 이어서 고치면 같은 기록에
+    await edit(8);
+    same([(await made()).length, (await saved(list[0]))[0]], [1, 8], '이어 쓰기');
+    // 되돌리기도 저장된다
+    await page.evaluate(() => undoEdit());
+    await page.waitForTimeout(1300);
+    same((await saved(list[0]))[0], 7, '되돌리기');
+    // 글을 쓰는 동안에는 기다린다
+    await page.evaluate(() => { const i = document.body.appendChild(document.createElement('input')); i.id = 'typing'; i.focus(); });
+    await edit(6);
+    same((await saved(list[0]))[0], 7, '쓰는 중');
+    await page.evaluate(() => document.getElementById('typing').remove());
+    await page.waitForTimeout(1800);
+    same((await saved(list[0]))[0], 6, '다 쓴 뒤');
+    // 저장을 누르면 굳고, 다시 고치면 새 기록
+    await page.evaluate(() => saveCurrentVersion());
+    same([(await made()).length, await saved(list[0])], [1, [6, 'draft', false]], '저장');
+    await edit(5);
+    list = await made();
+    same([list.length, (await saved(list[0]))[0], (await saved(list[1]))[0]], [2, 6, 5], '새 기록');
+    // 확정하면 그 기록이 마지막 기록
+    await page.evaluate(() => confirmAllChanges());
+    await page.waitForTimeout(500);
+    list = await made();
+    same([list.length, (await api('GET', `versions/${list[1]}/metadata`)).confirmedAs], [3, list[2]], '확정');
     same(page.failed, [], '오류');
 });
 

@@ -235,6 +235,13 @@ function describeChanges(items) {
 
 async function saveCurrentVersion() {
     if (!requireEditor()) return false;
+    if (autoSaving) await autoSaving;
+    // 자동 저장하던 기록이면 그 기록을 마무리한다. 다시 고치면 새 기록이 시작된다
+    if (autoRecord && autoRecord === currentVersion) {
+        const name = autoRecord;
+        autoRecord = null;
+        return writeVersion(name, describeChanges(listPendingChanges()), false, 'draft');
+    }
     if (!hasUnsavedChanges()) {
         showToast('바뀐 내용이 없습니다.');
         return false;
@@ -244,6 +251,7 @@ async function saveCurrentVersion() {
 
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
 async function writeVersion(...args) {
+    if (autoSaving) await autoSaving; // 두 저장이 겹치지 않게. 자동 저장 자신은 아직 적히기 전에 부른다
     pauseUndo();
     const compared = baselineVersion; // 다른 버전과 견주는 중이어도 원래 기준으로 저장한다
     leaveBaselineVersion();
@@ -256,7 +264,9 @@ async function writeVersion(...args) {
 }
 
 // lastRecord: 이 확정본과 내용이 같은 수정중 기록. 그 기록에 확정본의 이름을 적어 둔다
-async function writeVersionData(versionName, versionDescription, confirmOverwrite, status, lastRecord) {
+// auto: 자동 저장. 묻거나 알리는 창을 띄우지 않고, 제 기록을 다시 쓰는 것이라 백업도 남기지 않는다
+async function writeVersionData(versionName, versionDescription, confirmOverwrite, status, lastRecord, auto) {
+    const fail = text => { if (auto) console.warn('자동 저장:', text); else tellUser(text); };
     
     // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
     let serverVersionList;
@@ -267,13 +277,14 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         if (serverMeta || serverVersionList.includes(versionName)) {
             const loaded = versions[versionName]?.metadata?.timestamp;
             const changedByOther = !!serverMeta && serverMeta.timestamp !== loaded;
+            if (auto && changedByOther) return false;
             const warning = changedByOther
                 ? `'${versionName}' 버전은 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 그 내용은 이 버전의 '기록'으로 옮겨집니다. 덮어쓰시겠습니까?`
                 : `'${versionName}' 버전이 이미 있습니다. 덮어쓰시겠습니까?\n(전 내용은 '기록'에 남습니다)`;
             if ((changedByOther || confirmOverwrite) && !await askUser(warning, { yes: '덮어쓰기', danger: changedByOther })) return false;
         }
     } catch (error) {
-        tellUser(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
+        fail(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
         return false;
     }
     
@@ -427,24 +438,27 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         saveDate: new Date().toISOString(),
                 timestamp: Date.now(),
                 savedBy: getEditorName() || null,
-                ...(status ? { status } : {})
+                ...(status ? { status } : {}),
+                ...(auto ? { auto: true } : {})
             }
         };
         
         // 서버 저장이 확인된 뒤에만 화면 상태를 바꾼다
-        const savedVersion = JSON.parse(JSON.stringify(versionData));
+        const savedVersion = JSON.parse(JSON.stringify(versionData)), savedKey = takeDataSnapshot();
         try {
             await updateFirebase({
-                ...await getBackupChanges(versionName, 'overwrite'),
+                ...(auto ? {} : await getBackupChanges(versionName, 'overwrite')),
                 [`versions/${versionName}`]: savedVersion,
                 ...(lastRecord ? { [`versions/${lastRecord}/metadata/confirmedAs`]: versionName } : {}),
                 versionList: serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName],
                 currentVersion: versionName
             });
         } catch (error) {
-            tellUser(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
+            fail(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);
             return false;
         }
+        const editedMeanwhile = takeDataSnapshot() !== savedKey; // 서버에 쓰는 사이에 또 고쳤으면 아직 저장 안 한 것으로 둔다
+        if (versionName !== currentVersion) putBackTitles();
         versions[versionName] = savedVersion;
         if (versions[lastRecord]) versions[lastRecord].metadata.confirmedAs = versionName;
         currentVersion = versionName;
@@ -466,12 +480,12 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
     
     // 기준(initialMatrixData)은 확정할 때만 바뀐다. 저장해도 바뀐 점의 표시는 남는다
     const toFix = countCheckItems(getPlanChecks(), 'fix');
-    showToast(`'${versionName}' 버전이 저장되었습니다.${toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : ''}`);
-    markDataSaved();
+    if (!auto) showToast(`'${versionName}' 버전이 저장되었습니다.${toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : ''}`);
+    if (editedMeanwhile) savedDataSnapshot = savedKey; else markDataSaved();
         
     } catch (error) {
         console.error('버전 저장 오류:', error);
-        tellUser(`버전 저장 중 오류가 발생했습니다.\n${error.message}`);
+        fail(`버전 저장 중 오류가 발생했습니다.\n${error.message}`);
         return false;
     }
     

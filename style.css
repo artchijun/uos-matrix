@@ -7016,8 +7016,15 @@ body.fit .content.active { animation: none !important; }
 .version-tabs button span { font-size: 12px; color: #666; }
 .version-tabs button[aria-selected="true"] { border-bottom-color: #1f5fbf; font-weight: 700; color: #1f5fbf; }
 #versionList.hide-drafts :is(.version-item.draft:not(.archived), .draft-group:not(.current-version)), #versionList .version-item.folded { display: none; }
-.draft-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 10px 14px; background: #fffaf0; border: 1px dashed #d9b36a; border-radius: 8px; }
-.draft-group .version-item-name { color: #7a5200; }
+/* 수정중은 확정본 사이의 작은 한 줄로만 */
+#versionList .draft-group { display: flex; align-items: center; gap: 10px; margin: -4px 0 4px 26px; padding: 1px 4px 1px 10px; border-left: 2px solid #dfe4ea; color: #7b8492; font-size: 12px; line-height: 1.6; }
+#versionList .draft-group.current-version { border-left-color: #1f5fbf; color: #3b4350; }
+.draft-group b { color: #1f5fbf; }
+#versionList .draft-group .version-item-info { flex: none; margin: 0; }
+#versionList .draft-group button { padding: 2px 4px; border: 0; background: none; color: #5b6472; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#versionList .draft-group button:hover { color: #1f5fbf; }
+#versionList .version-item.draft { padding-block: 6px; }
+#versionList .version-item.draft .version-item-name { font-size: 13px; }
 .hide-drafts .draft-group [data-action=toggle] { display: none; }
 #versionList > .version-item.draft { margin-left: 24px; }
 
@@ -7062,3 +7069,16 @@ body.fit #matrixTable td:has(> .prior-name) > div { display: inline; margin: 0; 
 #draftRecords li em { flex: none; font-size: 11px; font-style: normal; font-weight: 700; color: #1f5fbf; }
 #draftRecords li em.latest { color: #7a5200; }
 .confirmed-as, #draftRecords li small.confirmed-as { color: #1d6f35; font-weight: 700; }
+#autoSaveNote { align-self: center; color: #6b7482; font-size: 12px; white-space: nowrap; }
+#autoSaveNote.failed { color: #b42318; font-weight: 700; }
+body:not(.is-editor) #autoSaveNote { display: none; }
+@media (max-width: 1150px) { #autoSaveNote:not(.failed) { display: none; } }
+#versionList > .version-item.draft:not(.archived) { margin: 0 0 2px 26px; padding: 4px 4px 4px 10px; border: 0; border-left: 2px solid #dfe4ea; border-radius: 0; background: none; box-shadow: none; }
+#versionList > .version-item.draft.current-version { border-left-color: #1f5fbf; background: #f1f6fd; }
+#versionList > .version-item.draft:not(.archived) .version-drag-handle { display: none; }
+.is-editor #versionList > .version-item.draft:not(.archived) .version-item-info { margin-left: 0; }
+#versionList > .version-item.draft .version-item-name { font-weight: 500; color: #3b4350; }
+#versionList > .version-item.draft :is(.version-item-description, .version-item-summary) { display: inline; font-size: 12px; color: #7b8492; }
+#versionList > .version-item.draft .version-item-description::after { content: " · "; }
+#versionList > .version-item.draft .version-item-actions .btn { height: 24px; min-height: 0; padding: 0 6px; font-size: 12px; font-weight: 400; color: #5b6472 !important; background: none !important; border: 0 !important; }
+#versionList > .version-item.draft .version-item-actions .btn:hover { color: #1f5fbf !important; text-decoration: underline; }

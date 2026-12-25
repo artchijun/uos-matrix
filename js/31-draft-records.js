@@ -27,6 +27,7 @@ function getSaveTime(name, options) {
 function renderDraftRecords() {
     const button = document.getElementById('draftRecordButton'), panel = document.getElementById('draftRecords');
     if (!button) return;
+    if (autoRecord !== currentVersion) document.getElementById('autoSaveNote')?.replaceChildren(); // 다른 버전을 열면 앞 버전의 저장 알림을 지운다
     const group = getCurrentGroup(), names = group?.draft ? group.names : [];
     button.hidden = !names.length;
     if (!names.length) { panel.hidden = true; return; }
@@ -39,8 +40,8 @@ function renderDraftRecords() {
             <button type="button" data-step="1" ${at >= names.length - 1 ? 'disabled' : ''}>◀ 이전</button>
             <button type="button" data-step="-1" ${at <= 0 ? 'disabled' : ''}>다음 ▶</button></header>
         <ol>${names.map((name, i) => {
-            const { description, savedBy } = versions[name].metadata || {}, plain = /^\d{8}_\d{2}:\d{2}(:\d{2})?( 수정중)?$/.test(name), time = getSaveTime(name);
-            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button></li>`;
+            const { description, savedBy, auto } = versions[name].metadata || {}, plain = /^\d{8}_\d{2}:\d{2}(:\d{2})?( 수정중)?$/.test(name), time = getSaveTime(name);
+            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button></li>`;
         }).join('')}</ol>`;
     const list = panel.querySelector('ol');
     list.scrollTop = scroll;
@@ -84,12 +85,11 @@ function createDraftGroup(names) {
     box.className = `draft-group${current ? ' current-version' : ''}`;
     box.innerHTML = `
         <div class="version-item-info">
-            <div class="version-item-name">수정중${current ? ' <span class="badge bg-success">현재</span>' : ''}</div>
-            <div class="version-item-summary">기록 ${names.length}개${from ? ` · ${from === to ? to : `${from} ~ ${to}`}` : ''}</div>
+            수정중${current ? ' <b>현재</b>' : ''} · 기록 ${names.length}개${from ? ` · ${from === to ? to : `${from} ~ ${to}`}` : ''}
         </div>
         <div class="version-item-actions">
-            ${currentVersion === names[0] ? '' : '<button class="btn btn-sm btn-primary" data-action="open" title="가장 최근 기록을 엽니다">열기</button>'}
-            <button class="btn btn-sm" data-action="toggle"></button>
+            ${currentVersion === names[0] ? '' : '<button type="button" data-action="open" title="가장 최근 기록을 엽니다">열기</button>'}
+            <button type="button" data-action="toggle"></button>
         </div>`;
     const items = names.map(createVersionItem), toggle = box.querySelector('[data-action=toggle]');
     const show = () => {
