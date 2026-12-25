@@ -720,6 +720,64 @@ test('공통가치 배정은 물은 뒤 비어 있는 버전에만 채우고 전
     same(page.failed, [], '오류');
 });
 
+test('배정된 비교과가 왼쪽 목록에도 보이고, 목록을 고치면 배정도 따라간다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => {
+        autoSaveOn = false;
+        extracurricularMergedTexts = ['적은 것'];
+        extracurricularBlocks = { value1: [], value2: [], value3: [] };
+        commonValuesCopiedBlocks['비교과'] = { value1: [], value2: ['extracurricular-특강 & 전시'], value3: ['extracurricular-공모전'] };
+        showTab('commonValues');
+        if (!isEditModeCommonValues) toggleEditModeCommonValues();
+        renderCommonValuesTable();
+        markDataSaved();
+    });
+    const cell = page.locator('[id="commonValues-cell-비교과-필수"]');
+    const names = () => cell.locator('.course-block').allInnerTexts();
+    const ids = () => page.evaluate(() => [commonValuesCopiedBlocks['비교과'].value2, commonValuesCopiedBlocks['비교과'].value3]);
+    same(await names(), ['적은 것', '특강 & 전시', '공모전'], '목록');
+    const edit = async change => {
+        await cell.click({ position: { x: 5, y: 3 } });
+        await cell.evaluate((td, change) => { td.innerHTML = new Function('html', `return ${change}`)(td.innerHTML); td.blur(); }, change);
+        await page.waitForTimeout(200);
+    };
+    await edit('html');
+    same(await page.evaluate(() => hasUnsavedChanges()), false, '그대로 나오면 수정이 아니다');
+    await edit("html.replace('공모전', '새 공모전')");
+    same(await ids(), [['extracurricular-특강 & 전시'], ['extracurricular-새 공모전']], '이름 바꾸기');
+    await edit("html + '<div>답사</div>'");
+    same(await names(), ['적은 것', '특강 & 전시', '새 공모전', '답사'], '더하기');
+    await edit("html.replace('<br>새 공모전', '')");
+    same([await names(), await ids()], [['적은 것', '특강 & 전시', '답사'], [['extracurricular-특강 & 전시'], []]], '지우기');
+    // 비교과 관리 창
+    await page.click('#valueSideSwitch [data-side=activity]');
+    const add = page.locator('.activity-add input');
+    await add.fill('새 <답사>');
+    await add.press('Enter');
+    await page.keyboard.type('워크숍'); // 적는 칸에 그대로 있다
+    await page.keyboard.press('Enter');
+    const rows = () => page.evaluate(() => [...document.querySelectorAll('.activity-name input')].map(i => i.value));
+    same(await rows(), ['적은 것', '특강 & 전시', '답사', '새 <답사>', '워크숍'], '추가');
+    const dot = (name, key) => page.evaluate(([name, key]) => [...document.querySelectorAll('.activities .value-dot')].find(d => d.dataset.assign === `extracurricular-${name}` && d.dataset.value === key).click(), [name, key]);
+    await dot('워크숍', 'value3');
+    await dot('특강 & 전시', 'value2');
+    same(await ids(), [[], ['extracurricular-워크숍']], '배정과 빼기');
+    yes((await rows()).includes('특강 & 전시'), '배정을 빼도 목록에 남는다');
+    const field = page.locator('.activity-name input').nth(4);
+    await field.fill('여름 워크숍');
+    await field.press('Enter');
+    same(await ids(), [[], ['extracurricular-여름 워크숍']], '이름 바꾸기');
+    await page.locator('[data-remove-activity="여름 워크숍"]').click();
+    same([(await rows()).length, await ids()], [4, [[], []]], '지우기');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => undoEdit());
+    same(await ids(), [[], ['extracurricular-여름 워크숍']], '되돌리기');
+    await page.click('#valueSideSwitch [data-side=assign]');
+    same((await rows()).length, 5, '눌러서 배정에도 있다');
+    same(page.failed, [], '오류');
+});
+
 test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async () => {
     const page = await openApp();
     await unlock(page);

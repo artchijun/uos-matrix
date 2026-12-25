@@ -323,11 +323,67 @@ function drawValueFieldFlow(items, boxWidth) {
 }
 
 /* ---------- 눌러서 배정 ---------- */
+// 비교과 활동: 더하기, 이름 바꾸기, 지우기, 배정
+function drawActivities() {
+    const names = getActivityNames(), canEdit = isEditor && !isTouchLayout(), assigned = Object.fromEntries(VALUE_KEYS.map(k => [k, getAssignedActivities(k)]));
+    const rows = names.map(name => {
+        const text = escapeHtml(name), id = ACTIVITY + text;
+        return `<div class="value-assign-row activity${graphState.node === ACTIVITY + name ? ' selected' : ''}">
+            ${canEdit ? `<span class="activity-name"><input type="text" value="${text}" data-activity="${text}" data-focus="r|${text}" aria-label="비교과 이름" title="눌러서 이름을 고칩니다"><button type="button" data-remove-activity="${text}" title="이 비교과를 지웁니다">지우기</button></span>`
+                : `<button type="button" class="value-assign-name" data-course="${id}">${text}</button>`}
+            ${VALUE_KEYS.map(k => `<button type="button" class="value-dot" data-assign="${id}" data-value="${k}" data-focus="a|${id}|${k}" aria-pressed="${assigned[k].includes(name)}" aria-label="${text}, ${valueName(k)}" style="--value:${valueColor(k)}" ${canEdit ? '' : 'disabled'}><i></i></button>`).join('')}
+        </div>`;
+    }).join('');
+    return `<section class="value-assign-group activities">
+        <div class="value-assign-row head"><b>비교과 <span>${names.filter(n => VALUE_KEYS.some(k => assigned[k].includes(n))).length}/${names.length}</span></b>${VALUE_KEYS.map(k => `<span title="${valueName(k)}" style="color:${valueColor(k)}">${VALUE_STYLE[k].short}</span>`).join('')}</div>
+        ${rows || '<p class="value-note">아직 비교과가 없습니다.</p>'}
+        ${canEdit ? '<form class="activity-add"><input type="text" data-focus="new-activity" placeholder="새 비교과 이름" aria-label="새 비교과 이름"><button type="submit">추가</button></form>' : ''}
+    </section>`;
+}
+
+function drawActivityManager() {
+    const guide = isEditor && !isTouchLayout() ? '이름을 눌러 고치고, 동그라미를 눌러 공통가치에 배정합니다.' : isTouchLayout() ? '고치기는 컴퓨터에서 할 수 있습니다.' : "고치려면 '편집 시작'을 누르세요.";
+    return `<div class="value-detail"><p>${guide}</p></div><div class="value-assign">${drawActivities()}</div>`;
+}
+
+// 목록을 바꾼다. change는 지금 목록을 받아 새 목록을 돌려준다
+function changeActivities(change) {
+    if (!requireEditor()) return;
+    const names = getActivityNames();
+    setActivityNames(names, change(names));
+    renderCommonValuesTable();
+    recordUndo();
+}
+
+function addActivity(text) {
+    const name = text.trim();
+    if (!name) return;
+    if (getActivityNames().includes(name)) return showToast(`'${name}'은(는) 이미 있습니다.`);
+    changeActivities(names => [...names, name]);
+}
+
+function renameActivity(input) {
+    const from = input.dataset.activity, to = input.value.trim();
+    if (to === from) return;
+    if (!to || getActivityNames().includes(to)) {
+        input.value = from;
+        return showToast(to ? `'${to}'은(는) 이미 있습니다.` : "이름을 비울 수 없습니다. 없애려면 '지우기'를 누르세요.");
+    }
+    if (graphState.node === ACTIVITY + from) graphState.node = ACTIVITY + to;
+    changeActivities(names => names.map(name => name === from ? to : name));
+}
+
+function removeActivity(target) {
+    if (graphState.node === ACTIVITY + target) graphState.node = null;
+    changeActivities(names => names.filter(name => name !== target));
+    showToast(`'${target}'을(를) 지웠습니다. 되돌리기(Ctrl+Z)로 살릴 수 있습니다.`);
+}
+
 function drawValueAssign(allItems, width) {
-    const items = allItems.filter(i => !isActivity(i)); // 비교과 활동은 표에서 끌어다 배정한다
+    const items = allItems.filter(i => !isActivity(i)); // 비교과는 따로 그린다
     const narrow = width < 700;
     const fields = getValueFields(items);
-    if (!fields.includes(valueView.field)) valueView.field = fields[0];
+    if (valueView.field !== '비교과' && !fields.includes(valueView.field)) valueView.field = fields[0];
     const done = list => list.filter(i => i.values.length).length;
     const canEdit = isEditor && !isTouchLayout();
     const block = field => {
@@ -344,12 +400,16 @@ function drawValueAssign(allItems, width) {
     };
     const guide = canEdit ? '동그라미를 누르면 배정되고 다시 누르면 빠집니다.' : isTouchLayout() ? '배정은 컴퓨터에서 할 수 있습니다.' : "배정하려면 '편집 시작'을 누르세요.";
     return `<div class="value-detail"><p aria-live="polite">배정한 과목 ${done(items)} / ${items.length}. ${guide}</p></div>
-        ${narrow ? `<div class="value-chips value-field-tabs">${fields.map(f => `<button type="button" class="value-chip" data-field="${escapeHtml(f)}" data-focus="f|${escapeHtml(f)}" aria-pressed="${f === valueView.field}" style="--value:#2563b8">${escapeHtml(f)} ${done(items.filter(i => i.field === f))}/${items.filter(i => i.field === f).length}</button>`).join('')}</div>${block(valueView.field)}`
-            : `<div class="value-assign">${fields.map(block).join('')}</div>`}`;
+        ${narrow ? `<div class="value-chips value-field-tabs">${fields.map(f => `<button type="button" class="value-chip" data-field="${escapeHtml(f)}" data-focus="f|${escapeHtml(f)}" aria-pressed="${f === valueView.field}" style="--value:#2563b8">${escapeHtml(f)} ${done(items.filter(i => i.field === f))}/${items.filter(i => i.field === f).length}</button>`).join('')}<button type="button" class="value-chip" data-field="비교과" data-focus="f|비교과" aria-pressed="${valueView.field === '비교과'}" style="--value:#2563b8">비교과 ${getActivityNames().length}</button></div>${valueView.field === '비교과' ? drawActivities() : block(valueView.field)}`
+            : `<div class="value-assign">${fields.map(block).join('')}${drawActivities()}</div>`}`;
 }
 
 function toggleCourseValue(courseId, key) {
     if (!requireEditor()) return;
+    if (courseId.startsWith(ACTIVITY)) {
+        toggleActivityValue(courseId.replace(ACTIVITY, ''), key);
+        return renderCommonValuesTable();
+    }
     const course = courses.find(c => c.id === courseId);
     if (!course) return;
     // 과목분류를 바꾼 과목은 예전 분류 칸에 남아 있을 수 있어 모든 칸에서 찾는다
@@ -363,6 +423,8 @@ function toggleCourseValue(courseId, key) {
 }
 
 function handleValueViewClick(event) {
+    const removed = event.target.closest('[data-remove-activity]');
+    if (removed) return removeActivity(removed.dataset.removeActivity);
     const target = event.target.closest('[data-assign], [data-field], [data-course], [data-pick], [data-region-title]');
     if (!target) return;
     const { assign, value, field, course, pick, regionTitle } = target.dataset;

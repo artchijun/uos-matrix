@@ -1,12 +1,12 @@
 /* 공통가치대응 탭의 두 영역
-   왼쪽은 그래프(버블·학년별·분야별), 오른쪽은 표와 '눌러서 배정' 가운데 하나. 한 화면 맞춤에서는 사이의 막대를 끌어 너비를 나눈다.
+   왼쪽은 그래프(버블·학년별·분야별), 오른쪽은 표, '눌러서 배정', '비교과 관리' 가운데 하나. 한 화면 맞춤에서는 사이의 막대를 끌어 너비를 나눈다.
    막대를 두 번 누르면 처음 너비로 돌아간다. 막대에서 ← → 키로도 옮길 수 있다 */
 const VALUE_SPLIT = { min: 20, max: 80, step: 2 };
 let valueSplits = {};        // 왼쪽 보기마다 정한 너비(%). 없으면 처음 너비
-let valueSide = 'table';     // table | assign
+let valueSide = 'table';     // table | assign | activity
 try {
     valueSplits = JSON.parse(localStorage.getItem('valueSplits')) || {};
-    valueSide = localStorage.getItem('valueSide') === 'assign' ? 'assign' : 'table';
+    valueSide = ['assign', 'activity'].find(side => side === localStorage.getItem('valueSide')) || 'table';
 } catch (e) { /* 처음 모습으로 */ }
 
 function keepValueLayout() {
@@ -43,12 +43,12 @@ function showValueSide(side) {
 function drawValueAssignBox(items) {
     const side = document.querySelector('.value-table-side'), box = document.getElementById('valueAssignBox');
     if (!box) return;
-    const assigning = valueSide === 'assign' && !isTouchLayout();
+    const assigning = valueSide !== 'table' && !isTouchLayout();
     side.classList.toggle('assigning', assigning);
-    document.querySelectorAll('#valueSideSwitch button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.side === 'assign') === assigning));
+    document.querySelectorAll('#valueSideSwitch button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === (assigning ? valueSide : 'table')));
     if (!assigning) { box.replaceChildren(); return; }
     const scroll = box.scrollTop, focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    box.innerHTML = drawValueAssign(items, box.clientWidth || 900);
+    box.innerHTML = valueSide === 'activity' ? drawActivityManager() : drawValueAssign(items, box.clientWidth || 900);
     box.scrollTop = scroll; // 누를 때마다 다시 그려도 보던 자리를 지킨다
     if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
 }
@@ -59,7 +59,7 @@ window.addEventListener('DOMContentLoaded', () => {
     Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': '그래프와 표의 너비', 'aria-valuemin': VALUE_SPLIT.min, 'aria-valuemax': VALUE_SPLIT.max }).forEach(([k, v]) => bar.setAttribute(k, v));
     graph.after(bar);
 
-    const toggle = Object.assign(document.createElement('div'), { id: 'valueSideSwitch', innerHTML: '<button type="button" data-side="table">표</button><button type="button" data-side="assign">눌러서 배정</button>' });
+    const toggle = Object.assign(document.createElement('div'), { id: 'valueSideSwitch', innerHTML: '<button type="button" data-side="table">표</button><button type="button" data-side="assign">눌러서 배정</button><button type="button" data-side="activity">비교과 관리</button>' });
     toggle.setAttribute('role', 'group');
     toggle.setAttribute('aria-label', '오른쪽 보기');
     toggle.onclick = event => { const button = event.target.closest('button'); if (button) showValueSide(button.dataset.side); };
@@ -67,6 +67,15 @@ window.addEventListener('DOMContentLoaded', () => {
     const box = Object.assign(document.createElement('div'), { id: 'valueAssignBox' });
     head.after(box);
     box.addEventListener('click', handleValueViewClick);
+    box.addEventListener('change', event => { if (event.target.dataset.activity) renameActivity(event.target); });
+    box.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.dataset.activity && !event.isComposing) event.target.blur(); });
+    box.addEventListener('submit', event => {
+        event.preventDefault();
+        const input = event.target.querySelector('input');
+        addActivity(input.value);
+        input.focus();
+        box.querySelector('.activity-add input')?.focus(); // 다시 그려도 이어서 적을 수 있게
+    });
     let width = 0;
     new ResizeObserver(() => {
         if (!box.clientWidth || Math.abs(box.clientWidth - width) < 2) return;

@@ -41,6 +41,7 @@ function renderCommonValuesTable() {
 
         // 비교과인 경우 2~5열 병합 처리
         if (subjectType === '비교과') {
+            const activityNames = getActivityNames();
             // 전공필수 셀을 병합된 셀로 사용
             const tdRequired = document.getElementById(`commonValues-cell-${subjectType}-필수`);
             if (tdRequired) {
@@ -59,20 +60,20 @@ function renderCommonValuesTable() {
                     wrap.style.justifyContent = 'flex-start';
                     
                     // 기존 텍스트를 블럭으로 표시
-                    if (extracurricularMergedTexts && extracurricularMergedTexts.length > 0) {
-                        extracurricularMergedTexts.forEach(text => {
+                    if (activityNames.length) {
+                        activityNames.forEach(text => {
                             const block = createExtracurricularBlock(text);
                             wrap.appendChild(block);
                         });
                     }
                     // 비어있을 때도 안내 텍스트 표시하지 않음
                     
-                    if (extracurricularMergedTexts && extracurricularMergedTexts.length > 0) {
+                    if (activityNames.length) {
                         tdRequired.appendChild(wrap);
                     }
                     
                     // 클릭 이벤트로 편집 모드 진입
-                    tdRequired.addEventListener('click', function() {
+                    tdRequired.onclick = function() { // 칸은 다시 쓰이므로 하나만 둔다
                         if (tdRequired.dataset.editing === 'true') return; // 이미 편집 중이면 무시
                         
                         tdRequired.dataset.editing = 'true';
@@ -82,28 +83,15 @@ function renderCommonValuesTable() {
                         tdRequired.style.textAlign = 'left';
                         tdRequired.style.fontWeight = 'normal';
                         
-                        // 기존 텍스트 복원
-                        if (extracurricularMergedTexts && extracurricularMergedTexts.length > 0) {
-                            tdRequired.innerHTML = extracurricularMergedTexts.join('<br>');
-                        }
+                        // 한 줄에 하나씩 고친다
+                        const activityNames = getActivityNames();
+                        tdRequired.innerHTML = activityNames.map(escapeHtml).join('<br>');
                         
                         tdRequired.focus();
                         
                         // blur 이벤트로 텍스트 저장
                         const handleBlur = function() {
-                            const content = this.innerHTML;
-                            
-                            // <br> 태그를 기준으로 분할하고, 다양한 형식의 줄바꿈 처리
-                            const texts = content
-                                .replace(/<div>/gi, '<br>')
-                                .replace(/<\/div>/gi, '')
-                                .replace(/<p>/gi, '<br>')
-                                .replace(/<\/p>/gi, '')
-                                .split(/<br\s*\/?>/i)
-                                .map(t => t.trim())
-                                .filter(t => t && !t.includes('비교과 활동을 입력하세요'));
-                            
-                            extracurricularMergedTexts = texts;
+                            setActivityNames(activityNames, [...new Set(this.innerText.split('\n').map(text => text.trim()).filter(Boolean))]);
                             
                             // 편집 상태 해제
                             tdRequired.dataset.editing = 'false';
@@ -117,9 +105,10 @@ function renderCommonValuesTable() {
                         };
                         
                         tdRequired.addEventListener('blur', handleBlur);
-                    });
+                    };
                 } else {
                     // 일반모드: 텍스트를 블록으로 표시
+                    tdRequired.onclick = null;
                     tdRequired.classList.remove('editable-cell');
                     tdRequired.style.cursor = '';
                     tdRequired.contentEditable = 'false';
@@ -129,8 +118,8 @@ function renderCommonValuesTable() {
                     wrap.className = 'block-wrap';
                     wrap.style.justifyContent = 'flex-start';
                     
-                    if (extracurricularMergedTexts && extracurricularMergedTexts.length > 0) {
-                        extracurricularMergedTexts.forEach(text => {
+                    if (activityNames.length) {
+                        activityNames.forEach(text => {
                             const block = createExtracurricularBlock(text);
                             wrap.appendChild(block);
                         });
@@ -948,6 +937,43 @@ let extracurricularBlocks = { value1: [], value2: [], value3: [] };
 // 비교과 병합 셀의 텍스트 정보를 관리하는 전역 배열
 let extracurricularMergedTexts = [];
 
+/* 비교과 활동. 과목 목록에 없고 이름으로만 저장된다: 직접 적은 목록(extracurricularMergedTexts)과
+   공통가치 배정(commonValuesCopiedBlocks의 'extracurricular-이름', 옛 자료는 extracurricularBlocks·extracurricularTexts) */
+const ACTIVITY = 'extracurricular-', ACTIVITY_KEYS = ['value1', 'value2', 'value3'];
+const getActivityIds = key => (commonValuesCopiedBlocks['비교과']?.[key] || []).filter(id => String(id).startsWith(ACTIVITY));
+
+function getAssignedActivities(key) {
+    return [...getActivityIds(key).map(id => id.replace(ACTIVITY, '').trim()), ...(extracurricularBlocks?.[key] || []), ...(extracurricularTexts?.[key] || [])].filter(Boolean);
+}
+
+function getActivityNames() {
+    return [...new Set([...(extracurricularMergedTexts || []), ...ACTIVITY_KEYS.flatMap(getAssignedActivities)])];
+}
+
+// 한 가치의 비교과 배정을 names로 바꾼다. 옛 자리에 있던 것도 지금 자리로 모은다
+function setAssignedActivities(key, names) {
+    const cells = commonValuesCopiedBlocks['비교과'] = commonValuesCopiedBlocks['비교과'] || {};
+    cells[key] = [...new Set(names)].map(name => ACTIVITY + name);
+    [extracurricularBlocks, extracurricularTexts].forEach(old => { if (old?.[key]?.length) old[key] = []; });
+}
+
+function toggleActivityValue(name, key) {
+    extracurricularMergedTexts = getActivityNames(); // 배정을 모두 빼도 목록에는 남긴다
+    const names = getAssignedActivities(key);
+    setAssignedActivities(key, names.includes(name) ? names.filter(n => n !== name) : [...names, name]);
+}
+
+// 목록을 고친 결과를 배정에도 맞춘다. 줄 수가 같으면 이름을 바꾼 것으로, 없어진 줄은 지운 것으로 본다
+function setActivityNames(before, after) {
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const next = name => after.includes(name) || !before.includes(name) ? name : before.length === after.length ? after[before.indexOf(name)] : null;
+    ACTIVITY_KEYS.forEach(key => {
+        const names = getAssignedActivities(key);
+        if (names.length) setAssignedActivities(key, names.map(next).filter(Boolean));
+    });
+    extracurricularMergedTexts = after;
+}
+
 // [추가] 드래그 시작한 셀 정보를 저장하는 전역 변수
 let draggedFromCell = null;
 
@@ -1075,6 +1101,7 @@ function showDeleteZone() {
                 
                 if (parsedData.type === 'extracurricular') {
                     // 비교과 블럭 삭제
+                    extracurricularMergedTexts = getActivityNames(); // 배정에서 빼도 왼쪽 목록에는 남긴다
                     const extracurricularId = `extracurricular-${parsedData.name}`;
                     if (commonValuesCopiedBlocks[subjectType] && commonValuesCopiedBlocks[subjectType][valueKey]) {
                         const index = commonValuesCopiedBlocks[subjectType][valueKey].indexOf(extracurricularId);
