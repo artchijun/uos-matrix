@@ -233,8 +233,8 @@ function getVisibleVersionOrder() {
 
 // 버전 목록은 최신 버전이 앞에 있다. 이전(◀) = 더 오래된 쪽, 다음(▶) = 더 최근 쪽
 function moveVersion(step, edgeMessage) {
-    const versionNames = getVisibleVersionOrder();
-    const target = versionNames[versionNames.indexOf(currentVersion) + step];
+    const groups = getVersionGroups(); // 수정중 묶음은 가장 최근 기록을 연다
+    const target = groups[groups.findIndex(group => group.names.includes(currentVersion)) + step]?.names[0];
     if (!target) {
         showToast(edgeMessage);
         return;
@@ -252,8 +252,9 @@ function nextVersion() {
 
 // 버전 네비게이션 버튼 상태 업데이트
 function updateVersionNavigationButtons() {
-    const versionNames = getVisibleVersionOrder();
-    const currentIndex = versionNames.indexOf(currentVersion);
+    const versionNames = getVersionGroups();
+    const currentIndex = versionNames.findIndex(group => group.names.includes(currentVersion));
+    renderDraftRecords();
 
     const prevBtn = document.querySelector('[onclick="previousVersion()"]');
     const nextBtn = document.querySelector('[onclick="nextVersion()"]');
@@ -277,11 +278,11 @@ function isDraftVersion(name) {
 let showDraftVersions = false;
 
 function createVersionTabs(names) {
-    const finals = names.filter(name => !isDraftVersion(name)).length;
+    const groups = getVersionGroups(names), finals = groups.filter(group => !group.draft).length;
     const tabs = document.createElement('div');
     tabs.className = 'version-tabs';
     tabs.setAttribute('role', 'tablist');
-    tabs.innerHTML = [[false, '확정', finals], [true, '수정중 포함', names.length]].map(([drafts, label, count]) => `<button type="button" role="tab" data-drafts="${drafts}">${label} <span>${count}</span></button>`).join('');
+    tabs.innerHTML = [[false, '확정', finals], [true, '수정중 포함', groups.length]].map(([drafts, label, count]) => `<button type="button" role="tab" data-drafts="${drafts}">${label} <span>${count}</span></button>`).join('');
     const apply = () => {
         document.getElementById('versionList').classList.toggle('hide-drafts', !showDraftVersions);
         tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.drafts === String(showDraftVersions))));
@@ -319,7 +320,7 @@ function createVersionItem(name) {
         </div>
         <div class="version-item-actions">
             ${isCurrent ? '' : '<button class="btn btn-sm btn-primary" data-action="open">열기</button><button class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
-            <button class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">기록</button>
+            <button class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">백업</button>
             <button class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
             ${isCurrent && !archived ? '' : `<button class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
             <button class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
@@ -375,7 +376,7 @@ function renderVersionList() {
     }
     versionList.appendChild(tools);
     
-    names.filter(name => !isArchived(name)).forEach(name => versionList.appendChild(createVersionItem(name)));
+    getVersionGroups(names.filter(name => !isArchived(name))).forEach(group => versionList.append(...group.draft ? createDraftGroup(group.names) : [createVersionItem(group.names[0])]));
     
     const archivedNames = names.filter(isArchived);
     if (archivedNames.length) {
@@ -538,6 +539,8 @@ function setupVersionDragAndDrop() {
             
             // 새로운 순서 저장
             saveVersionOrder();
+            // 순서가 바뀌면 묶음도 달라진다. 끌기가 끝난 뒤 다시 그린다
+            setTimeout(() => { renderVersionList(); updateVersionNavigationButtons(); }, 0);
             
             return false;
         });
@@ -546,7 +549,7 @@ function setupVersionDragAndDrop() {
 
 // 드래그 위치 계산 헬퍼 함수
 function getDragAfterElement(container, y) {
-    const draggableElements = [...container.querySelectorAll('.version-item:not(.archived)')];
+    const draggableElements = [...container.querySelectorAll('.version-item:not(.archived), .draft-group')];
     
     return draggableElements.reduce((closest, child) => {
         const box = child.getBoundingClientRect();

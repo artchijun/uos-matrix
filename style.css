@@ -6843,7 +6843,8 @@ body .ask-dialog .btn-primary.danger { background: #b42318 !important; border-co
 body.fit #coursesTable td :is(.btn, .category-badge, .subject-type-badge) { line-height: 1.08 !important; }
 body.fit #matrixTable tbody td:nth-child(4), body.fit #coursesTable .course-title-cell { font-weight: 500; }
 /* 점이 줄 높이를 키우지 않게 해서 모든 줄의 높이를 같게 한다 */
-body.fit #matrix.active :is(.matrix-mark, .major-required-dot) { display: inline-block; width: auto; height: 1em; margin-block: -.2em; font-size: 1.12em !important; line-height: 1em; vertical-align: middle; position: relative; top: -.09em; }
+@media (min-width: 1024px) { #matrix :is(.matrix-mark, .major-required-dot) { font-size: .85em; } }
+body.fit #matrix.active :is(.matrix-mark, .major-required-dot) { display: inline-block; width: auto; height: 1em; margin-block: 0; font-size: .85em !important; line-height: 1em; vertical-align: top; position: relative; top: calc(var(--mark-shift, 0em) + .13em); }
 body.fit #coursesTable tbody tr:first-child td { padding-top: 2px !important; }
 .lens-row, .lens-column { position: fixed; z-index: 880; box-sizing: border-box; background: rgba(37, 99, 184, .1); pointer-events: none; }
 .lens-row { border-block: 1px solid rgba(37, 99, 184, .55); }
@@ -7014,7 +7015,11 @@ body.fit .content.active { animation: none !important; }
 .version-tabs button { padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 14px; color: #555; cursor: pointer; }
 .version-tabs button span { font-size: 12px; color: #666; }
 .version-tabs button[aria-selected="true"] { border-bottom-color: #1f5fbf; font-weight: 700; color: #1f5fbf; }
-#versionList.hide-drafts .version-item.draft:not(.current-version, .archived) { display: none; }
+#versionList.hide-drafts :is(.version-item.draft:not(.archived), .draft-group:not(.current-version)), #versionList .version-item.folded { display: none; }
+.draft-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 10px 14px; background: #fffaf0; border: 1px dashed #d9b36a; border-radius: 8px; }
+.draft-group .version-item-name { color: #7a5200; }
+.hide-drafts .draft-group [data-action=toggle] { display: none; }
+#versionList > .version-item.draft { margin-left: 24px; }
 
 /* 변경 이력 창의 기준 고르기 */
 #baselineBar { position: sticky; top: 0; z-index: 1; padding: 8px 12px; border-bottom: 1px solid #e0e0e0; background: #f4f7fb; font-size: 12px; color: #333; }
@@ -7033,3 +7038,26 @@ body.fit .content.active { animation: none !important; }
 .prior-name { margin-top: 1px; color: #767676; font-size: .83em; line-height: 1.1; }
 body.fit #matrixTable td:has(> .prior-name) { width: auto !important; white-space: nowrap !important; }
 body.fit #matrixTable td:has(> .prior-name) > div { display: inline; margin: 0; white-space: nowrap; }
+
+/* 수정중 기록: 버전 이름 옆 단추와 창 */
+.version-info-line #draftRecordButton { padding: 0 10px; border: 0; border-right: 1px solid #dfe5ec; background: #fffaf0; color: #7a5200; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.version-info-line #draftRecordButton[hidden], #draftRecords[hidden] { display: none; }
+#draftRecordButton i { font-style: normal; font-size: 10px; }
+#draftRecords { position: fixed; z-index: 1200; width: min(340px, calc(100vw - 16px)); box-sizing: border-box; color: #1f2937; background: #fff; border: 1px solid #d5dbe3; border-radius: 12px; box-shadow: 0 14px 36px rgba(20, 35, 60, .22); overflow: hidden; }
+#draftRecords button { font: inherit; }
+#draftRecords header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #e5e9ef; font-size: 13px; }
+#draftRecords header b { flex: 1; }
+#draftRecords header button { height: 28px; padding: 0 10px; border: 1px solid #ccd3dc; border-radius: 6px; background: #fff; color: #2f3742; font-size: 12px; cursor: pointer; }
+#draftRecords header button:disabled { opacity: .4; cursor: default; }
+#draftRecords ol { max-height: min(420px, 60vh); margin: 0; padding: 6px; overflow: auto; list-style: none; }
+#draftRecords li button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
+#draftRecords li button:hover { background: #f1f5fa; }
+#draftRecords li button[aria-current] { background: #e8f1fd; }
+#draftRecords li span { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #eef1f5; font-size: 12px; line-height: 24px; text-align: center; }
+#draftRecords li [aria-current] span { background: #1f5fbf; color: #fff; }
+#draftRecords li div { flex: 1; min-width: 0; }
+#draftRecords li b, #draftRecords li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#draftRecords li b { font-size: 13px; }
+#draftRecords li small { margin-top: 2px; font-size: 12px; color: #5b6472; }
+#draftRecords li em { flex: none; font-size: 11px; font-style: normal; font-weight: 700; color: #1f5fbf; }
+#draftRecords li em.latest { color: #7a5200; }

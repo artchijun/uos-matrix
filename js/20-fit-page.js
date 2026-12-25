@@ -77,6 +77,7 @@ function fitPage() {
     if (!on || !tab || tab.id === 'drafts') return; // 새 보기는 스스로 높이를 맞춘다
     body.classList.remove('fit-over');
     if (tab.id === 'commonValues') fitValueGraph();
+    if (tab.id === 'matrix') centerMarks();
 
     // 머리 부분 아래로 남은 높이에 들어가는지 본다
     const box = tab.querySelector('.fit-box') || tab.querySelector('.table-container');

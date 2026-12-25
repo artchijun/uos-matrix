@@ -722,7 +722,10 @@ test('버전 관리는 확정과 수정중 포함 탭으로 나뉜다', async ()
     yes((await api('GET', 'versionOrder')).includes(draft), '순서에서 빠졌다');
     await page.click('.version-tabs [data-drafts=true]');
     names = await shown();
-    yes(names.includes(final) && names.includes(draft), `수정중 포함 탭: ${names}`);
+    yes(names.includes(final) && !names.includes(draft), `접힌 묶음: ${names}`);
+    for (const button of await page.locator('.draft-group [data-action=toggle]').all()) await button.click();
+    names = await shown();
+    yes(names.includes(final) && names.includes(draft), `펼친 묶음: ${names}`);
     same(page.failed, [], '오류');
 });
 
@@ -799,6 +802,34 @@ test('닫거나 다른 버전을 열거나 편집을 끝내기 전에 저장할�
     await press('저장');
     await page.waitForTimeout(500);
     same([await page.evaluate(() => isEditor), await versionCount()], [false, first + 3], '저장하고 편집 끝');
+    same(page.failed, [], '오류');
+});
+
+test('두 확정본 사이의 저장은 수정중 하나로 묶이고 그 안에서 기록을 찾아본다', async () => {
+    const made = [['A 확정', 'final'], ['20270101_10:00:00 수정중', 'draft'], ['20270102_10:00:00 수정중', 'draft'], ['20270103_10:00:00 수정중', 'draft'], ['B 확정', 'final']];
+    for (const [i, [name, status]] of made.entries()) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { status, timestamp: 1.9e12 + i } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), ...made.map(m => m[0])]);
+    const page = await openApp();
+    const now = () => page.evaluate(() => currentVersion), settle = () => page.waitForTimeout(300);
+    await page.evaluate(() => restoreVersion('B 확정'));
+    same([await now(), await page.isVisible('#draftRecordButton')], ['B 확정', false], '확정본');
+    await page.click('[onclick="previousVersion()"]');
+    await settle();
+    same([await now(), (await page.innerText('#draftRecordButton')).replace(' ▾', '')], [made[3][0], '기록 3/3'], '수정중은 최신 기록부터');
+    await page.click('#draftRecordButton');
+    same(await page.locator('#draftRecords li').count(), 3, '기록 수');
+    await page.click('#draftRecords [data-step="1"]');
+    await settle();
+    same([await now(), await page.isVisible('#draftRecords')], [made[2][0], true], '이전 기록');
+    await page.click(`#draftRecords [data-name="${made[1][0]}"]`);
+    await settle();
+    same(await now(), made[1][0], '골라서 열기');
+    await page.keyboard.press('Escape');
+    same(await page.isVisible('#draftRecords'), false, '닫기');
+    // 묶음 안 어디에 있든 화살표는 묶음을 통째로 넘긴다
+    await page.click('[onclick="previousVersion()"]');
+    await settle();
+    same(await now(), 'A 확정', '앞 확정본');
     same(page.failed, [], '오류');
 });
 
