@@ -912,6 +912,20 @@ test('확정본을 고치면 수정중 기록에 자동 저장되고 확정본�
     same(page.failed, [], '오류');
 });
 
+test('긴 이전 과목명이 있어도 이수모형의 학기 칸 너비가 모두 같다', async () => {
+    const page = await openApp({ viewport: { width: 1500, height: 900 } });
+    await page.evaluate(() => { initialCourses.forEach((c, i) => { if (i % 2) c.courseName = `아주 긴 이전 과목 이름 캡스톤디자인건축설계 ${i}`; }); showTab('curriculum'); renderCurriculumTable(); });
+    await page.waitForTimeout(600);
+    const seen = await page.evaluate(() => {
+        const table = document.querySelector('.curriculum-table'), row = [...table.rows].find(r => r.cells.length === 10 && /학기/.test(r.cells[0].textContent));
+        const names = [...table.querySelectorAll('.course-block-original-name')].filter(e => e.textContent);
+        return { widths: [...row.cells].map(c => c.offsetWidth), over: table.offsetWidth - table.parentElement.clientWidth, names: names.length, hidden: names.filter(e => e.offsetWidth < 40 || !e.offsetHeight).length };
+    });
+    yes(Math.max(...seen.widths) - Math.min(...seen.widths) <= 2, `너비 ${seen.widths}`);
+    yes(seen.over <= 2 && seen.names > 3 && !seen.hidden, JSON.stringify(seen));
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;
