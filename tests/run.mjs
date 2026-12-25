@@ -67,7 +67,7 @@ async function unlock(page, password = PASSWORD) {
     await page.click('#editLockDialog [type=submit]');
     await page.waitForTimeout(1500);
 }
-const save = async page => { await page.evaluate(() => saveCurrentVersion()); await page.waitForTimeout(300); };
+const save = async page => { await page.evaluate(() => writeVersion(currentVersion, versions[currentVersion].metadata?.description || '', false)); await page.waitForTimeout(300); }; // 같은 이름에 덮어쓰기
 
 /* ---------- 시험 목록 ---------- */
 const tests = [];
@@ -656,17 +656,30 @@ test('버전 묶음은 물은 뒤 없는 이름만 넣는다', async () => {
     same(page.failed, [], '오류');
 });
 
-test('확정하면 바뀐 목록이 버전에 남는다', async () => {
+test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async () => {
     const page = await openApp();
     await unlock(page);
     await page.evaluate(() => { initialCourses = JSON.parse(JSON.stringify(courses)); initialMatrixData = JSON.parse(JSON.stringify(matrixData)); setConfirmLog([]); });
     const name = await page.evaluate(() => { const c = courses[0]; c.yearSemester = '5-2'; c.professor = '<b>새 교수</b>'; matrixData[c.id] = emptyMarks(); matrixData[c.id][9] = 0.5; initialMatrixData[c.id] = emptyMarks(); courses.pop(); return c.courseName; });
+    await page.evaluate(() => saveCurrentVersion());
+    const list = async () => (await api('GET', 'versionList')).slice(before().versionList.length);
+    let made = await list();
+    yes(made.length === 1 && /^\d{8}_\d\d:\d\d:\d\d 수정중$/.test(made[0]), `저장: ${made}`);
+    same(await page.evaluate(() => [currentVersion.endsWith('수정중'), hasUnsavedChanges(), listPendingChanges().length]), [true, false, 2], '저장해도 변경 표시는 남는다');
     await page.evaluate(() => confirmAllChanges());
     await page.waitForTimeout(400);
-    same(await page.evaluate(() => getCurrentDiffSummary().length), 0, '변경 표시');
-    await save(page);
-    const log = Object.values(await api('GET', `versions/${VERSION}/settings/confirmLog`));
+    made = await list();
+    yes(made.length === 2 && /확정$/.test(made[1]), `확정: ${made}`);
+    same(await api('GET', `versions/${VERSION}`), before().versions[VERSION], '원래 버전');
+    same(await page.evaluate(() => [currentVersion.endsWith('확정'), listPendingChanges().length, hasUnsavedChanges()]), [true, 0, false], '확정 뒤');
+    const draft = await api('GET', `versions/${made[0]}`), final = await api('GET', `versions/${made[1]}`);
+    same([draft.metadata.status, final.metadata.status, draft.metadata.description], ['draft', 'final', '수정 1 · 삭제 1'], '상태');
+    const log = Object.values(final.settings.confirmLog);
     same(log.length, 1, '기록 수');
+    // 수정중 버전을 다시 열면 변경 표시가 살아 있다
+    await page.evaluate(v => restoreVersion(v), made[0]);
+    same(await page.evaluate(() => listPendingChanges().length), 2, '수정중으로 돌아가기');
+    await page.evaluate(v => restoreVersion(v), made[1]);
     const edit = log[0].items.find(x => x.type === '수정');
     same([edit.name, edit.changes.map(c => [c[0], c[2]])], [name, [['학년학기', '5-2'], ['담당교수', '<b>새 교수</b>'], ['10. 건축과 도시설계', '◐']]], '수정');
     same(log[0].items.filter(x => x.type === '삭제').length, 1, '삭제');
@@ -677,6 +690,25 @@ test('확정하면 바뀐 목록이 버전에 남는다', async () => {
     await page.evaluate(() => toggleChangeHistoryPanel());
     same(await page.locator('#confirmLog details').count(), 2, '화면');
     yes((await page.evaluate(() => document.querySelector('#confirmLog').textContent)).includes('<b>새 교수</b>'), '글자 그대로 보여야 한다');
+    same(page.failed, [], '오류');
+});
+
+test('버전 관리는 확정과 수정중 포함 탭으로 나뉜다', async () => {
+    const [draft, final] = ['20260101_10:00:00 수정중', '20260101_10:00:05 확정'];
+    for (const [name, status] of [[draft, 'draft'], [final, 'final']]) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { status, timestamp: 1 } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), draft, final]);
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => showVersionManager());
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.version-item')].filter(i => i.offsetHeight).map(i => i.dataset.versionName));
+    let names = await shown();
+    yes(names.includes(final) && !names.includes(draft), `확정 탭: ${names}`);
+    // 숨은 버전도 순서에서 빠지지 않는다
+    await page.evaluate(() => saveVersionOrder());
+    yes((await api('GET', 'versionOrder')).includes(draft), '순서에서 빠졌다');
+    await page.click('.version-tabs [data-drafts=true]');
+    names = await shown();
+    yes(names.includes(final) && names.includes(draft), `수정중 포함 탭: ${names}`);
     same(page.failed, [], '오류');
 });
 

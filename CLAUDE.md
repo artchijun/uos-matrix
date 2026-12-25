@@ -38,6 +38,7 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Undo** (`js/13-undo.js`): snapshot based. After each click/drop/input it compares `takeDataSnapshot()`; anything that function covers is undoable without extra code. New editable state must be added to `takeDataSnapshot()`, `captureEditState()` and `restoreEditState()`.
 - **Automatic backup** (`js/17-backup.js`): any code that overwrites or removes `versions/<name>` must spread `...await getBackupChanges(name, reason)` into the same `updateFirebase()` call, so the backup and the write succeed or fail together. Stored under `settings/backups` and `settings/backupIndex` (world-readable, like everything in `settings`), newest 20 per version.
 - **Plan checks** (`js/18-plan-check.js`): rules live in `getPlanChecks()`; add one `add()` line per rule. `fix` is for likely mistakes, `look` for things to review.
+- **Baseline**: `initialCourses` / `initialMatrixData` change only in 확정, never on save.
 - **Confirm log** (`js/29-confirm-log.js`): 확정 makes the current state the new baseline (`initialCourses`, `initialMatrixData`) and clears the change marks; what had changed is kept in `settings.confirmLog` of the version and shown at the bottom of the 변경 이력 panel.
 - **Archived versions**: `metadata.archived` hides a version from ◀▶ and the main list; the data stays.
 - **Fit to screen** (`js/20-fit-page.js`, `body.fit` rules in `style.css`): on desktop each tab fits one screen by shrinking font and padding only (largest font that fits, up to 12px; 이수모형 up to 14px with tight cell padding, see `FIT_ROOMY`). Tables must keep the composition of the normal view: same rows, cells, spans and block stacking. A−/A+ sets a font per tab (`fitManual`); if it overflows, `body.fit-over` lets the table scroll. It re-fits on DOM, tab, edit-lock and resize changes; never let it react to its own class changes. Exports must run inside `withoutFit()`.
@@ -114,7 +115,7 @@ Each tab has independent edit mode controls:
   - Curriculum placements
   - Common values assignments
 - Version navigation: `previousVersion()` / `nextVersion()`
-- Save: `saveCurrentVersion()` overwrites the open version; `saveVersion()` opens the dialog for a new one. Both go through `writeVersion()`.
+- 저장 = `saveCurrentVersion()`: always a new version named `<date>_<time> 수정중` (`metadata.status: 'draft'`), baseline and change marks kept. 확정 = `confirmAllChanges()`: leaves the draft and adds a separate `<date>_<time> 확정` version (`'final'`) with a new baseline. Neither overwrites. `saveVersion()` opens the dialog for a custom name (may overwrite after asking). Both go through `writeVersion()`.
 - `getVersionOrder()` is newest first
 
 ### Export System (`image-export.js`)

@@ -267,6 +267,35 @@ function updateVersionNavigationButtons() {
     }
 }
 
+// 수정중인 버전인가. 딱지가 생기기 전의 버전은 저장 시각이 그대로 이름이면 수정중으로 본다
+function isDraftVersion(name) {
+    const status = versions[name]?.metadata?.status;
+    return status ? status === 'draft' : /^\d{8}_\d{2}:\d{2}(:\d{2})?$/.test(name);
+}
+
+/* 버전 관리의 탭: 확정 | 수정중 포함. 줄은 모두 그려 두고 숨기기만 한다. 끌어서 바꾼 순서를 저장할 때 숨은 버전이 빠지지 않게 하기 위해서다 */
+let showDraftVersions = false;
+
+function createVersionTabs(names) {
+    const finals = names.filter(name => !isDraftVersion(name)).length;
+    const tabs = document.createElement('div');
+    tabs.className = 'version-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.innerHTML = [[false, '확정', finals], [true, '수정중 포함', names.length]].map(([drafts, label, count]) => `<button type="button" role="tab" data-drafts="${drafts}">${label} <span>${count}</span></button>`).join('');
+    const apply = () => {
+        document.getElementById('versionList').classList.toggle('hide-drafts', !showDraftVersions);
+        tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.drafts === String(showDraftVersions))));
+    };
+    tabs.onclick = event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        showDraftVersions = button.dataset.drafts === 'true';
+        apply();
+    };
+    apply();
+    return tabs;
+}
+
 // 버전 한 줄
 function createVersionItem(name) {
     const data = versions[name];
@@ -280,10 +309,11 @@ function createVersionItem(name) {
     const item = document.createElement('div');
     item.className = `version-item${isCurrent ? ' current-version' : ''}${archived ? ' archived' : ''}`;
     item.dataset.versionName = name;
+    item.classList.toggle('draft', isDraftVersion(name));
     item.innerHTML = `
         ${archived ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
         <div class="version-item-info">
-            <div class="version-item-name">${escapeHtml(name)}${isCurrent ? ' <span class="badge bg-success">현재</span>' : ''}</div>
+            <div class="version-item-name">${escapeHtml(name)}${VERSION_STATUS[metadata.status] && !name.includes(VERSION_STATUS[metadata.status]) ? ` <span class="version-status ${metadata.status}">${VERSION_STATUS[metadata.status]}</span>` : ''}${isCurrent ? ' <span class="badge bg-success">현재</span>' : ''}</div>
             ${metadata.description ? `<div class="version-item-description">${escapeHtml(metadata.description)}</div>` : ''}
             <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}${metadata.savedBy ? ` · ${escapeHtml(metadata.savedBy)}` : ''}</div>
         </div>
@@ -327,6 +357,7 @@ function renderVersionList() {
         return;
     }
     
+    versionList.appendChild(createVersionTabs(names.filter(name => !isArchived(name))));
     const tools = document.createElement('div');
     tools.className = 'version-tools';
     tools.innerHTML = '<button class="btn btn-sm" data-tool="compare">두 버전 비교</button>';

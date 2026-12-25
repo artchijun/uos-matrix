@@ -843,10 +843,13 @@ async function handleChangeHistoryDelete(entry) {
 // 모든 변경사항 확정
 async function confirmAllChanges() {
     if (!requireEditor()) return;
-    if (!await askUser("모든 변경사항을 확정하시겠습니까?\n지금 모습이 새 기준이 되고 변경 표시가 사라집니다.\n바뀐 목록은 아래 '지난 확정 기록'에 남습니다.", { yes: '확정' })) {
+    if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 '확정' 버전을 새로 만듭니다.\n\n변경 표시가 있는 지금 모습은 ${hasUnsavedChanges() ? "'수정중' 버전으로 함께 남습니다." : `'${currentVersion}' 버전에 그대로 남아 있습니다.`}`, { yes: '확정' })) {
         return;
     }
-    recordConfirm(listPendingChanges());
+    const pending = listPendingChanges();
+    if (hasUnsavedChanges() && !await writeVersion(makeVersionName('draft'), describeChanges(pending), false, 'draft')) return;
+    const draftState = captureEditState();
+    recordConfirm(pending);
     
     // 매트릭스 변경사항은 changeHistory에 추가하지 않음 (확정 후에는 기록 불필요)
     
@@ -917,7 +920,13 @@ async function confirmAllChanges() {
     }
     updateStats();
     
-    showToast('모든 변경사항이 확정되었습니다.');
+    // 확정 버전을 저장하지 못하면 변경 표시가 있던 모습으로 되돌린다
+    if (!await writeVersion(makeVersionName('final'), describeChanges(pending), false, 'final')) {
+        restoreEditState(draftState);
+        renderChangeHistoryPanel();
+        return;
+    }
+    renderChangeHistoryPanel();
 }
 
 // 모든 변경사항 초기화 (원래 상태로 되돌리기)

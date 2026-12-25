@@ -213,18 +213,33 @@ async function saveVersionData(event) {
     if (await writeVersion(versionName, versionDescription, true)) closeVersionSaveModal();
 }
 
-// 지금 보고 있는 버전에 바로 덮어쓰기
-async function saveCurrentVersion() {
-    if (!requireEditor()) return;
-    if (!versions[currentVersion]) {
-        saveVersion();
-        return;
+/* 저장과 확정
+   저장: 기준(initialCourses·initialMatrixData)을 그대로 둔 채 '날짜_시간 수정중' 버전을 새로 만든다. 변경 표시가 남는다.
+   확정: 저장하지 않은 수정이 있으면 먼저 수정중 버전으로 남기고, 지금 모습을 새 기준으로 삼아 '날짜_시간 확정' 버전을 따로 만든다.
+   어느 쪽도 있던 버전을 덮어쓰지 않는다. metadata.status가 'draft' 또는 'final'이다. */
+const VERSION_STATUS = { draft: '수정중', final: '확정' };
+
+function makeVersionName(status) {
+    const two = n => String(n).padStart(2, '0');
+    for (let time = Date.now(); ; time += 1000) {
+        const d = new Date(time);
+        const name = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())} ${VERSION_STATUS[status]}`;
+        if (!versions[name]) return name;
     }
+}
+
+// '수정 3 · 추가 1' 처럼 세어 버전 설명에 적는다
+function describeChanges(items) {
+    return ['수정', '추가', '삭제'].map(type => [type, items.filter(x => x.type === type).length]).filter(([, n]) => n).map(([type, n]) => `${type} ${n}`).join(' · ');
+}
+
+async function saveCurrentVersion() {
+    if (!requireEditor()) return false;
     if (!hasUnsavedChanges()) {
         showToast('바뀐 내용이 없습니다.');
-        return;
+        return false;
     }
-    await writeVersion(currentVersion, versions[currentVersion].metadata?.description || '', false);
+    return writeVersion(makeVersionName('draft'), describeChanges(listPendingChanges()), false, 'draft');
 }
 
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
@@ -237,7 +252,7 @@ async function writeVersion(...args) {
     }
 }
 
-async function writeVersionData(versionName, versionDescription, confirmOverwrite) {
+async function writeVersionData(versionName, versionDescription, confirmOverwrite, status) {
     
     // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
     let serverVersionList;
@@ -407,7 +422,8 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         description: versionDescription,
         saveDate: new Date().toISOString(),
                 timestamp: Date.now(),
-                savedBy: getEditorName() || null
+                savedBy: getEditorName() || null,
+                ...(status ? { status } : {})
             }
         };
         
@@ -427,9 +443,6 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         versions[versionName] = savedVersion;
         currentVersion = versionName;
         
-        // 버전 저장 후 임시 변경이력 초기화
-        tempMatrixChangeHistory = [];
-        
         // UI 업데이트
         renderCourses();
         renderMatrix();
@@ -445,9 +458,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
         updateVersionNavigationButtons();
         renderChangeHistoryPanel();  // 변경이력 패널도 업데이트
     
-    // 버전 저장 후 초기 매트릭스 데이터를 현재 상태로 업데이트 (파란점을 검은점으로 변경)
-    initialMatrixData = JSON.parse(JSON.stringify(matrixData));
-    
+    // 기준(initialMatrixData)은 확정할 때만 바뀐다. 저장해도 바뀐 점의 표시는 남는다
     const toFix = countCheckItems(getPlanChecks(), 'fix');
     showToast(`'${versionName}' 버전이 저장되었습니다.${toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : ''}`);
     markDataSaved();
