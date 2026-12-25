@@ -399,6 +399,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
                     JSON.parse(JSON.stringify(designSettings)) : {},
                 changeHistory: Array.isArray(changeHistory) ? 
                     JSON.parse(JSON.stringify(changeHistory)) : [],
+                confirmLog: JSON.parse(JSON.stringify(confirmLog)),
                 tempMatrixChangeHistory: Array.isArray(tempMatrixChangeHistory) ? 
                     JSON.parse(JSON.stringify(tempMatrixChangeHistory)) : []
             },
@@ -608,6 +609,7 @@ async function restoreVersion(versionName) {
                 JSON.parse(JSON.stringify(versionData.settings.designSettings)) : {};
             // 변경이력 복원 추가
             changeHistory = versionData.settings.changeHistory || [];
+            setConfirmLog(versionData.settings.confirmLog);
             // 임시 매트릭스 변경이력 복원
             tempMatrixChangeHistory = versionData.settings.tempMatrixChangeHistory || [];
         } else {

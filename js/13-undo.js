@@ -19,7 +19,7 @@ function captureEditState() {
         curriculumCellTexts, tempCurriculumCellTexts,
         commonValuesCellTexts, tempCommonValuesCellTexts, commonValuesCopiedBlocks,
         extracurricularTexts, extracurricularBlocks, extracurricularMergedTexts,
-        matrixExtraTableData, tempMatrixExtraTableData, changeHistory,
+        matrixExtraTableData, tempMatrixExtraTableData, changeHistory, confirmLog,
         titles: {
             matrix: version.matrixTab?.matrixTitleText,
             curriculum: version.curriculumTab?.curriculumTitleText,
@@ -36,8 +36,9 @@ function restoreEditState(json) {
         curriculumCellTexts, tempCurriculumCellTexts,
         commonValuesCellTexts, tempCommonValuesCellTexts, commonValuesCopiedBlocks,
         extracurricularTexts, extracurricularBlocks, extracurricularMergedTexts,
-        matrixExtraTableData, tempMatrixExtraTableData, changeHistory
+        matrixExtraTableData, tempMatrixExtraTableData, changeHistory, confirmLog
     } = s);
+    renderConfirmLog();
 
     const version = versions[currentVersion];
     [['matrixTab', 'matrixTitleText', 'matrixTitle', s.titles.matrix],

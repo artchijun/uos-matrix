@@ -99,6 +99,7 @@ function restoreSelectedVersionData() {
             designSettings = v.settings.designSettings || designSettings;
             // 변경이력 복원 추가
             changeHistory = v.settings.changeHistory || [];
+            setConfirmLog(v.settings.confirmLog);
         } else {
             // 기존 구조 호환성
             designSettings = v.designSettings || designSettings;

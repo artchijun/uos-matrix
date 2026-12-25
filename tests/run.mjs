@@ -656,6 +656,30 @@ test('버전 묶음은 물은 뒤 없는 이름만 넣는다', async () => {
     same(page.failed, [], '오류');
 });
 
+test('확정하면 바뀐 목록이 버전에 남는다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => { initialCourses = JSON.parse(JSON.stringify(courses)); initialMatrixData = JSON.parse(JSON.stringify(matrixData)); setConfirmLog([]); });
+    const name = await page.evaluate(() => { const c = courses[0]; c.yearSemester = '5-2'; c.professor = '<b>새 교수</b>'; matrixData[c.id] = emptyMarks(); matrixData[c.id][9] = 0.5; initialMatrixData[c.id] = emptyMarks(); courses.pop(); return c.courseName; });
+    await page.evaluate(() => confirmAllChanges());
+    await page.waitForTimeout(400);
+    same(await page.evaluate(() => getCurrentDiffSummary().length), 0, '변경 표시');
+    await save(page);
+    const log = Object.values(await api('GET', `versions/${VERSION}/settings/confirmLog`));
+    same(log.length, 1, '기록 수');
+    const edit = log[0].items.find(x => x.type === '수정');
+    same([edit.name, edit.changes.map(c => [c[0], c[2]])], [name, [['학년학기', '5-2'], ['담당교수', '<b>새 교수</b>'], ['10. 건축과 도시설계', '◐']]], '수정');
+    same(log[0].items.filter(x => x.type === '삭제').length, 1, '삭제');
+    // 하나씩 확정(✓)
+    await page.evaluate(() => { courses[1].credits = 9; courses[2].credits = 9; });
+    for (const i of [1, 2]) await page.evaluate(k => handleChangeHistoryApply(getCurrentDiffSummary().find(x => x.course.id === courses[k].id)), i);
+    same(await page.evaluate(() => confirmLog.map(l => l.items.length)), [2, 2], '하나씩 확정한 것은 한 기록으로');
+    await page.evaluate(() => toggleChangeHistoryPanel());
+    same(await page.locator('#confirmLog details').count(), 2, '화면');
+    yes((await page.evaluate(() => document.querySelector('#confirmLog').textContent)).includes('<b>새 교수</b>'), '글자 그대로 보여야 한다');
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;

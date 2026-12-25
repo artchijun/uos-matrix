@@ -6992,3 +6992,17 @@ body.fit .content.active { animation: none !important; }
 .matrix-table.matrix-table thead tr th[data-group="2"][data-group] { background: #fff3e0 !important; }
 .matrix-table.matrix-table thead tr th[data-group="3"][data-group] { background: #e8f5e8 !important; }
 .matrix-table.many-criteria :is(th, td):nth-child(n+6):nth-last-child(n+2) { width: 3.85% !important; min-width: 0; }
+
+/* 변경 이력 창 아래의 지난 확정 기록 */
+#confirmLog { padding: 4px 12px 12px; border-top: 1px solid #e0e0e0; font-size: 12px; color: #333; }
+#confirmLog h4 { margin: 8px 0 6px; font-size: 12px; font-weight: 700; color: #555; }
+#confirmLog details { margin-bottom: 6px; border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; }
+#confirmLog summary { display: flex; gap: 4px; align-items: baseline; padding: 6px 10px; cursor: pointer; }
+#confirmLog summary span { margin-left: auto; color: #666; }
+#confirmLog ul { margin: 0; padding: 0 10px 6px; list-style: none; }
+#confirmLog li { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #eef1f5; line-height: 1.5; }
+#confirmLog small { font-size: 11px; color: #666; }
+#confirmLog i { color: #666; font-style: normal; }
+#confirmLog .confirm-type { flex: none; align-self: flex-start; padding: 0 6px; border-radius: 4px; background: #e3f0ff; color: #1558a6; }
+#confirmLog .confirm-type[data-type="추가"] { background: #e6f5ea; color: #1d6f35; }
+#confirmLog .confirm-type[data-type="삭제"] { background: #fdeaea; color: #a92a2a; }

@@ -701,6 +701,7 @@ function renderChangeHistoryPanel() {
 function handleChangeHistoryApply(entry) {
     if (!requireEditor()) return;
     if (!entry) return;
+    const pending = listPendingChanges(entry.course.id);
     
     // 공통가치대응 표의 셀 데이터 보존
     const currentCommonValuesData = collectCommonValuesTableData();
@@ -754,6 +755,7 @@ function handleChangeHistoryApply(entry) {
     }
     
     // changeHistory 배열은 사용하지 않음 (getCurrentDiffSummary()가 실시간으로 계산)
+    recordConfirm(subtractChanges(pending, listPendingChanges(entry.course.id)), true);
     
     // UI 갱신
     commonValuesCellTexts = currentCommonValuesData;
@@ -841,9 +843,10 @@ async function handleChangeHistoryDelete(entry) {
 // 모든 변경사항 확정
 async function confirmAllChanges() {
     if (!requireEditor()) return;
-    if (!await askUser('모든 변경사항을 확정하시겠습니까?\n확정 후에는 되돌릴 수 없습니다.', { yes: '확정' })) {
+    if (!await askUser("모든 변경사항을 확정하시겠습니까?\n지금 모습이 새 기준이 되고 변경 표시가 사라집니다.\n바뀐 목록은 아래 '지난 확정 기록'에 남습니다.", { yes: '확정' })) {
         return;
     }
+    recordConfirm(listPendingChanges());
     
     // 매트릭스 변경사항은 changeHistory에 추가하지 않음 (확정 후에는 기록 불필요)
     
