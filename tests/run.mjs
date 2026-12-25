@@ -778,6 +778,42 @@ test('배정된 비교과가 왼쪽 목록에도 보이고, 목록을 고치면 
     same(page.failed, [], '오류');
 });
 
+test('배정에서 빼는 자리는 표를 가리지 않고, 놓으면 빠진다', async () => {
+    const page = await openApp({ viewport: { width: 1600, height: 900 } });
+    await unlock(page);
+    await page.evaluate(() => {
+        autoSaveOn = false;
+        commonValuesCopiedBlocks['비교과'] = { value1: [], value2: [], value3: ['extracurricular-공모전', 'extracurricular-답사'] };
+        showTab('commonValues');
+        if (!isEditModeCommonValues) toggleEditModeCommonValues();
+        renderCommonValuesTable();
+    });
+    await page.waitForTimeout(600);
+    const drag = (cell, name) => page.evaluate(([cell, name]) => new Promise(done => {
+        const block = [...document.getElementById(cell).querySelectorAll('.course-block')].find(b => b.textContent.includes(name));
+        window.dragData = new DataTransfer();
+        block.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.dragData }));
+        setTimeout(() => {
+            const zone = document.getElementById('deleteZone');
+            if (!zone?.offsetHeight) return done(null);
+            const z = zone.getBoundingClientRect(), t = document.getElementById('commonValuesTable').getBoundingClientRect();
+            done({ over: z.left < t.right - 1 && z.right > t.left + 1 && z.top < t.bottom && z.bottom > t.top, inside: z.top >= 0 && z.bottom <= innerHeight && z.height >= 40 });
+        }, 50);
+    }), [cell, name]);
+    const [left, right] = ['commonValues-cell-비교과-필수', 'commonValues-cell-비교과-value3'];
+    same(await drag(left, '공모전'), null, '왼쪽 목록에서는 나오지 않는다');
+    same(await drag(right, '공모전'), { over: false, inside: true }, '자리');
+    // 화면을 내려도 표를 가리지 않는다
+    await page.evaluate(() => hideDeleteZone());
+    await page.evaluate(() => { document.body.style.minHeight = '3000px'; window.scrollTo(0, 400); });
+    same(await drag(right, '공모전'), { over: false, inside: true }, '내린 화면');
+    await page.evaluate(() => document.getElementById('deleteZone').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.dragData })));
+    same(await page.evaluate(() => [commonValuesCopiedBlocks['비교과'].value3, getActivityNames().sort()]), [['extracurricular-답사'], ['공모전', '답사']], '빠짐');
+    // 비교과 목록은 한 줄에 여러 개
+    same(await page.evaluate(() => { const [a, b] = document.getElementById('commonValues-cell-비교과-필수').querySelectorAll('.course-block'); return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 2; }), true, '한 줄');
+    same(page.failed, [], '오류');
+});
+
 test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async () => {
     const page = await openApp();
     await unlock(page);

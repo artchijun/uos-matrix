@@ -1182,7 +1182,7 @@ th.resizable:hover .column-resizer {
 .badge-type-social { background: #5c6bc0; }
 .badge-type-tech { background: #28a745; }
 .badge-type-practice { background: #43a047; }
-.badge-type-extracurricular { background: #8bc34a; }
+.badge-type-extracurricular { background: #0288d1; }
 .badge-type-unclassified { background: #848484; }
 
 /* 반응형 디자인 */
@@ -2199,7 +2199,7 @@ th, td, .matrix-table th, .matrix-table td {
     background: #e8eaf6;
 }
 .course-block-type-extracurricular {
-    background: #f1f8e9;
+    background: #d8eefb;
 }
 .course-block-type-unclassified {
     background: #f6f6f6;
@@ -7123,3 +7123,10 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 .activity-add button { padding: 0 14px; border: 0; border-radius: 6px; background: #1f5fbf; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
 #valueAssignBox > .value-assign > .activities:only-child { max-width: 640px; }
 #valueAssignBox > .value-assign:has(> .activities:only-child) { columns: auto; }
+/* 끌고 있을 때만 나오는 '빼기' 자리. 위치는 placeDeleteZone()이 정한다 */
+#deleteZone { position: fixed; z-index: 10000; box-sizing: border-box; align-items: center; justify-content: center; border: 2px dashed #c0392b; border-radius: 8px; background: #fdecea; color: #a5281b; font-size: 14px; }
+#deleteZone > * { pointer-events: none; }
+#deleteZone.over { background: #c0392b; color: #fff; }
+/* 비교과 목록은 한 줄에 여러 개 */
+#commonValuesTable td.activity-list .block-wrap { display: flex !important; flex-flow: row wrap !important; justify-content: flex-start !important; gap: 4px 6px; }
+#commonValuesTable td.activity-list .course-block { flex: 0 0 auto !important; width: auto !important; max-width: 100%; margin: 0 !important; padding-inline: 10px !important; }

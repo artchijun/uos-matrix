@@ -731,7 +731,7 @@ function generateColorLegend() {
         '사회': '#e8eaf6',
         '기술': '#fff3e0',
         '실무': '#e8f5e8',
-        '비교과': '#f1f8e9'
+        '비교과': '#d8eefb'
     };
     
     // 구분별 색상 정의

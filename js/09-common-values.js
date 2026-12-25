@@ -47,6 +47,7 @@ function renderCommonValuesTable() {
             if (tdRequired) {
                 tdRequired.innerHTML = '';
                 tdRequired.colSpan = 4; // 2~5열 병합
+                tdRequired.classList.add('activity-list'); // 한 줄에 여러 개
                 tdRequired.style.textAlign = 'left';
                 tdRequired.style.backgroundColor = '#f8f9fa';
                 
@@ -1020,6 +1021,7 @@ function createExtracurricularBlock(text) {
         currentDraggedData = dragData;
         
         // 드래그 시작 셀 정보 저장 (VALUE 컬럼에서 드래그 시)
+        draggedFromCell = null;
         const td = block.closest('td');
         if (td && td.id) {
             const idParts = td.id.replace('commonValues-cell-', '').split('-');
@@ -1032,7 +1034,7 @@ function createExtracurricularBlock(text) {
         }
         
         block.classList.add('dragging');
-        setTimeout(() => showDeleteZone(), 0);
+        if (draggedFromCell) setTimeout(() => showDeleteZone(), 0); // 왼쪽 목록에서 끌 때는 뺄 배정이 없다
     });
     
     block.addEventListener('dragend', function(e) {
@@ -1049,37 +1051,18 @@ function showDeleteZone() {
     if (!deleteZone) {
         deleteZone = document.createElement('div');
         deleteZone.id = 'deleteZone';
-        deleteZone.innerHTML = `
-            <div style="
-                position: fixed;
-                right: 32px;
-                bottom: 32px;
-                background: #dc3545;
-                color: white;
-                padding: 20px;
-                border-radius: 10px;
-                text-align: center;
-                z-index: 10000;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-                border: 3px dashed #fff;
-                min-width: 200px;
-            ">
-                <div style="font-size: 24px; margin-bottom: 10px;">🗑️</div>
-                <div style="font-weight: bold; margin-bottom: 5px;">삭제 영역</div>
-                <div style="font-size: 14px;">블럭을 여기에 드롭하면 삭제됩니다</div>
-            </div>
-        `;
+        deleteZone.innerHTML = '<b>여기에 놓으면 배정에서 뺍니다</b>';
         document.body.appendChild(deleteZone);
         
         // 드롭 이벤트 설정
         deleteZone.addEventListener('dragover', (e) => {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
-            deleteZone.style.background = '#c82333';
+            deleteZone.classList.add('over');
         });
         
         deleteZone.addEventListener('dragleave', (e) => {
-            deleteZone.style.background = '#dc3545';
+            deleteZone.classList.remove('over');
         });
         
         deleteZone.addEventListener('drop', (e) => {
@@ -1149,7 +1132,22 @@ function showDeleteZone() {
             hideDeleteZone();
         });
     }
-    deleteZone.style.display = 'block';
+    deleteZone.classList.remove('over');
+    deleteZone.style.display = 'flex';
+    placeDeleteZone(deleteZone);
+}
+
+// 표를 가리지 않는 자리: 공통가치 칸 바로 위의 빈 줄. 화면을 내려 그 줄이 없으면 왼쪽 그래프 위
+function placeDeleteZone(zone) {
+    const table = document.getElementById('commonValuesTable').getBoundingClientRect(), graph = document.getElementById('commonValuesNetworkGraph').getBoundingClientRect();
+    const first = document.querySelector('#commonValuesTable td[id$="-value1"]')?.getBoundingClientRect(), tabs = document.querySelector('.tabs').getBoundingClientRect();
+    const top = Math.max(4, tabs.bottom + 4), room = table.top - 5 - top;
+    const box = room >= 44
+        ? { left: first?.left ?? table.left, top, width: table.right - (first?.left ?? table.left), height: room }
+        : graph.right <= table.left + 4
+            ? { left: Math.max(graph.left + 8, graph.right - 268), top: Math.max(graph.top, 0) + 60, width: Math.min(260, graph.width - 16), height: 120 }
+            : { left: table.left, top: 4, width: table.width, height: 44 };
+    Object.entries(box).forEach(([key, value]) => { zone.style[key] = `${value}px`; });
 }
 
 // 삭제 ZONE 숨기기 함수
