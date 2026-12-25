@@ -281,7 +281,7 @@ function getReadableName(name) {
 }
 
 // 버전 한 줄
-// 한 줄에는 '열기'만 두고, 나머지 단추는 줄이나 '더보기'를 누르면 바로 아래에 펼친다. title: 이름 대신 크게 보일 말
+// 한 줄에는 '열기'와 '삭제'만 두고, 나머지 단추는 줄이나 '더보기'를 누르면 바로 아래에 펼친다. title: 이름 대신 크게 보일 말
 function createVersionItem(name, title = '') {
     const data = versions[name];
     const metadata = data.metadata || {};
@@ -308,6 +308,7 @@ function createVersionItem(name, title = '') {
         </div>
         <div class="version-item-main">
             ${isCurrent ? '<b class="version-now">지금 보는 중</b>' : '<button type="button" class="btn btn-sm btn-primary" data-action="open">열기</button>'}
+            <button type="button" class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
             <button type="button" class="btn btn-sm version-more" data-action="more"></button>
         </div>
         <div class="version-item-actions">
@@ -315,7 +316,7 @@ function createVersionItem(name, title = '') {
             <button type="button" class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">백업</button>
             <button type="button" class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
             ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
-            <button type="button" class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
+            <span class="version-locked">이름 바꾸기·보관·삭제는 '편집 시작'을 누르면 나옵니다.</span>
         </div>`;
     const more = item.querySelector('[data-action=more]');
     const expand = open => {

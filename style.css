@@ -7130,3 +7130,6 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 /* 비교과 목록은 한 줄에 여러 개 */
 #commonValuesTable td.activity-list .block-wrap { display: flex !important; flex-flow: row wrap !important; justify-content: flex-start !important; gap: 4px 6px; }
 #commonValuesTable td.activity-list .course-block { flex: 0 0 auto !important; width: auto !important; max-width: 100%; margin: 0 !important; padding-inline: 10px !important; }
+.version-locked { align-self: center; font-size: 12px; color: #6b7482; }
+.is-editor .version-locked { display: none; }
+@media (max-width: 768px), (pointer: coarse) { .version-locked { display: none; } }

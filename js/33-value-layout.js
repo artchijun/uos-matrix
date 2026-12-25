@@ -48,9 +48,19 @@ function drawValueAssignBox(items) {
     document.querySelectorAll('#valueSideSwitch button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === (assigning ? valueSide : 'table')));
     if (!assigning) { box.replaceChildren(); return; }
     const scroll = box.scrollTop, focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    // 적고 있던 글: 새 비교과 칸은 늘, 이름 칸은 고치는 중일 때
+    const typed = [...box.querySelectorAll('input[data-focus]')].filter(input => input.value && (input === document.activeElement || input.dataset.focus === 'new-activity'))
+        .map(input => ({ key: input.dataset.focus, value: input.value, at: [input.selectionStart, input.selectionEnd] }));
     box.innerHTML = valueSide === 'activity' ? drawActivityManager() : drawValueAssign(items, box.clientWidth || 900);
     box.scrollTop = scroll; // 누를 때마다 다시 그려도 보던 자리를 지킨다
-    if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
+    const find = key => [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === key);
+    if (focused) find(focused)?.focus({ preventScroll: true });
+    typed.forEach(({ key, value, at }) => {
+        const input = find(key);
+        if (!input) return;
+        input.value = value;
+        if (key === focused) input.setSelectionRange(...at);
+    });
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -72,8 +82,9 @@ window.addEventListener('DOMContentLoaded', () => {
     box.addEventListener('submit', event => {
         event.preventDefault();
         const input = event.target.querySelector('input');
-        addActivity(input.value);
-        input.focus();
+        const text = input.value;
+        input.value = '';
+        addActivity(text);
         box.querySelector('.activity-add input')?.focus(); // 다시 그려도 이어서 적을 수 있게
     });
     let width = 0;

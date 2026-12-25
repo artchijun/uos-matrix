@@ -195,228 +195,42 @@ function renderCommonValuesTable() {
             }
         }
         // 공통가치대응I, II, III (여러 줄 표시 지원)
-        const tdValue1 = document.getElementById(`commonValues-cell-${subjectType}-value1`);
-        if (tdValue1) {
-            // 모든 행(비교과 포함)에서 블럭 드롭 가능하도록 설정
-            let wrap = tdValue1.querySelector('.block-wrap');
+        ['value1', 'value2', 'value3'].forEach(key => {
+            const td = document.getElementById(`commonValues-cell-${subjectType}-${key}`);
+            if (!td) return;
+            let wrap = td.querySelector('.block-wrap');
             if (!wrap) {
                 wrap = document.createElement('div');
                 wrap.className = 'block-wrap';
-                tdValue1.appendChild(wrap);
+                td.appendChild(wrap);
             }
             wrap.innerHTML = '';
+            td.style.backgroundColor = '';
+            td.style.cursor = '';
+            td.style.position = '';
+            td.contentEditable = 'false';
+            td.classList.remove('editable-cell');
+            td.onclick = null;
             
-            // 비교과 행도 일반 행과 동일하게 처리
-            tdValue1.style.backgroundColor = ''; // 배경색 제거
-            tdValue1.style.cursor = 'default';
-            tdValue1.contentEditable = 'false';
-            tdValue1.classList.remove('editable-cell');
-            
-            // [수정] 복사된 블럭 정보로 렌더링 (교과목 + 비교과)
-            if (commonValuesCopiedBlocks[subjectType] && Array.isArray(commonValuesCopiedBlocks[subjectType].value1)) {
-                commonValuesCopiedBlocks[subjectType].value1.forEach(id => {
-                    if (id.startsWith('extracurricular-')) {
-                        // 비교과 블럭 처리
-                        const name = window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '');
-                        const block = createExtracurricularBlock(name);
-                        wrap.appendChild(block);
-                    } else {
-                        // 일반 교과목 처리
-                        const course = courses.find(c => c.id === id);
-                        if (course) {
-                            const block = createCourseBlock(course, false, false);
-                            wrap.appendChild(block);
-                        }
-                    }
-                });
-            }
-            
-            // 비교과 행의 경우 extracurricularBlocks도 확인 (하위 호환성)
-            if (subjectType === '비교과' && extracurricularBlocks && extracurricularBlocks.value1) {
-                extracurricularBlocks.value1.forEach(name => {
-                    const block = createExtracurricularBlock(name);
-                    wrap.appendChild(block);
-                });
-            }
-            
-            tdValue1.addEventListener('dragover', handleCommonValuesDragOver);
-            tdValue1.addEventListener('drop', handleCommonValuesDrop);
-            
-            // 셀이 편집 중이면 건드리지 않음
-            if (!tdValue1.classList.contains('editing-cell')) {
-                // 버전 복원 시에도 교과목 블럭이 이미 렌더링되었으므로 텍스트를 설정하지 않음
-                if (!window.isRestoringVersion) {
-                    // 기존 내용이 있으면 보존, 없으면 데이터에서 가져오기
-                    const existingContent = wrap.innerHTML.trim();
-                    if (!existingContent) {
-                        const value = (commonValuesCellTexts?.[subjectType]?.value1 || '').replace(/\n/g, '<br>');
-                        wrap.innerHTML = value;
-                    }
+            // 배정된 교과목과 비교과
+            const ids = commonValuesCopiedBlocks[subjectType]?.[key];
+            (Array.isArray(ids) ? ids : []).forEach(id => {
+                if (id.startsWith('extracurricular-')) {
+                    wrap.appendChild(createExtracurricularBlock(window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '')));
+                    return;
                 }
-            }
+                const course = courses.find(c => c.id === id);
+                if (course) wrap.appendChild(createCourseBlock(course, false, false));
+            });
+            // 옛 버전의 비교과
+            if (subjectType === '비교과') (extracurricularBlocks?.[key] || []).forEach(name => wrap.appendChild(createExtracurricularBlock(name)));
             
-            if (isEditModeCommonValues) {
-                // [수정] VALUE1,2,3 셀은 텍스트 편집 불가능하도록 설정
-                tdValue1.classList.remove('editable-cell');
-                tdValue1.style.cursor = '';
-                tdValue1.style.position = '';
-                tdValue1.onclick = null;
-            } else {
-                tdValue1.classList.remove('editable-cell');
-                tdValue1.style.cursor = '';
-                tdValue1.style.position = '';
-                tdValue1.onclick = null;
-            }
-        }
-        const tdValue2 = document.getElementById(`commonValues-cell-${subjectType}-value2`);
-        if (tdValue2) {
-            // 모든 행(비교과 포함)에서 블럭 드롭 가능하도록 설정
-            let wrap = tdValue2.querySelector('.block-wrap');
-            if (!wrap) {
-                wrap = document.createElement('div');
-                wrap.className = 'block-wrap';
-                tdValue2.appendChild(wrap);
-            }
-            wrap.innerHTML = '';
+            td.addEventListener('dragover', handleCommonValuesDragOver);
+            td.addEventListener('drop', handleCommonValuesDrop);
             
-            // 비교과 행도 일반 행과 동일하게 처리
-            tdValue2.style.backgroundColor = ''; // 배경색 제거
-            tdValue2.style.cursor = 'default';
-            tdValue2.contentEditable = 'false';
-            tdValue2.classList.remove('editable-cell');
-            
-            // [수정] 복사된 블럭 정보로 렌더링 (교과목 + 비교과)
-            if (commonValuesCopiedBlocks[subjectType] && Array.isArray(commonValuesCopiedBlocks[subjectType].value2)) {
-                commonValuesCopiedBlocks[subjectType].value2.forEach(id => {
-                    if (id.startsWith('extracurricular-')) {
-                        // 비교과 블럭 처리
-                        const name = window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '');
-                        const block = createExtracurricularBlock(name);
-                        wrap.appendChild(block);
-                    } else {
-                        // 일반 교과목 처리
-                        const course = courses.find(c => c.id === id);
-                        if (course) {
-                            const block = createCourseBlock(course, false, false);
-                            wrap.appendChild(block);
-                        }
-                    }
-                });
-            }
-            
-            // 비교과 행의 경우 extracurricularBlocks도 확인 (하위 호환성)
-            if (subjectType === '비교과' && extracurricularBlocks && extracurricularBlocks.value2) {
-                extracurricularBlocks.value2.forEach(name => {
-                    const block = createExtracurricularBlock(name);
-                    wrap.appendChild(block);
-                });
-            }
-            
-            tdValue2.addEventListener('dragover', handleCommonValuesDragOver);
-            tdValue2.addEventListener('drop', handleCommonValuesDrop);
-            
-            // 셀이 편집 중이면 건드리지 않음
-            if (!tdValue2.classList.contains('editing-cell')) {
-                // 버전 복원 시에도 교과목 블럭이 이미 렌더링되었으므로 텍스트를 설정하지 않음
-                if (!window.isRestoringVersion) {
-                    // 기존 내용이 있으면 보존, 없으면 데이터에서 가져오기
-                    const existingContent = wrap.innerHTML.trim();
-                    if (!existingContent) {
-                        const value = (commonValuesCellTexts?.[subjectType]?.value2 || '').replace(/\n/g, '<br>');
-                        wrap.innerHTML = value;
-                    }
-                }
-            }
-            
-            if (isEditModeCommonValues) {
-                // [수정] VALUE1,2,3 셀은 텍스트 편집 불가능하도록 설정
-                tdValue2.classList.remove('editable-cell');
-                tdValue2.style.cursor = '';
-                tdValue2.style.position = '';
-                tdValue2.onclick = null;
-            } else {
-                tdValue2.classList.remove('editable-cell');
-                tdValue2.style.cursor = '';
-                tdValue2.style.position = '';
-                tdValue2.onclick = null;
-            }
-        }
-        const tdValue3 = document.getElementById(`commonValues-cell-${subjectType}-value3`);
-        if (tdValue3) {
-            // 모든 행(비교과 포함)에서 블럭 드롭 가능하도록 설정
-            let wrap = tdValue3.querySelector('.block-wrap');
-            if (!wrap) {
-                wrap = document.createElement('div');
-                wrap.className = 'block-wrap';
-                tdValue3.appendChild(wrap);
-            }
-            wrap.innerHTML = '';
-            
-            // 비교과 행도 일반 행과 동일하게 처리
-            tdValue3.style.backgroundColor = ''; // 배경색 제거
-            tdValue3.style.cursor = 'default';
-            tdValue3.contentEditable = 'false';
-            tdValue3.classList.remove('editable-cell');
-            
-            // [수정] 복사된 블럭 정보로 렌더링 (교과목 + 비교과)
-            if (commonValuesCopiedBlocks[subjectType] && Array.isArray(commonValuesCopiedBlocks[subjectType].value3)) {
-                commonValuesCopiedBlocks[subjectType].value3.forEach(id => {
-                    if (id.startsWith('extracurricular-')) {
-                        // 비교과 블럭 처리
-                        const name = window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '');
-                        const block = createExtracurricularBlock(name);
-                        wrap.appendChild(block);
-                    } else {
-                        // 일반 교과목 처리
-                        const course = courses.find(c => c.id === id);
-                        if (course) {
-                            const block = createCourseBlock(course, false, false);
-                            wrap.appendChild(block);
-                        }
-                    }
-                });
-            }
-            
-            // 비교과 행의 경우 extracurricularBlocks도 확인 (하위 호환성)
-            if (subjectType === '비교과' && extracurricularBlocks && extracurricularBlocks.value3) {
-                extracurricularBlocks.value3.forEach(name => {
-                    const block = createExtracurricularBlock(name);
-                    wrap.appendChild(block);
-                });
-            }
-            
-            tdValue3.addEventListener('dragover', handleCommonValuesDragOver);
-            tdValue3.addEventListener('drop', handleCommonValuesDrop);
-            
-            // 셀이 편집 중이면 건드리지 않음
-            if (!tdValue3.classList.contains('editing-cell')) {
-                // 복원 시에는 기존 내용을 무시하고 데이터에서 가져오기
-                if (window.isRestoringVersion) {
-                    const value = (commonValuesCellTexts?.[subjectType]?.value3 || '').replace(/\n/g, '<br>');
-                    wrap.innerHTML = value;
-                } else {
-                    // 기존 내용이 있으면 보존, 없으면 데이터에서 가져오기
-                    const existingContent = wrap.innerHTML.trim();
-                    if (!existingContent) {
-                        const value = (commonValuesCellTexts?.[subjectType]?.value3 || '').replace(/\n/g, '<br>');
-                        wrap.innerHTML = value;
-                    }
-                }
-            }
-            
-            if (isEditModeCommonValues) {
-                // [수정] VALUE1,2,3 셀은 텍스트 편집 불가능하도록 설정
-                tdValue3.classList.remove('editable-cell');
-                tdValue3.style.cursor = '';
-                tdValue3.style.position = '';
-                tdValue3.onclick = null;
-            } else {
-                tdValue3.classList.remove('editable-cell');
-                tdValue3.style.cursor = '';
-                tdValue3.style.position = '';
-                tdValue3.onclick = null;
-            }
-        }
+            // 배정이 없는 칸에만 예전에 적어 둔 글을 보인다
+            if (!wrap.childElementCount) wrap.innerHTML = (commonValuesCellTexts?.[subjectType]?.[key] || '').replace(/\n/g, '<br>');
+        });
         // 전공필수 학점 (교과목 블럭 드롭 불가, 학점 합계만 표시)
         const tdRequiredCredit = document.getElementById(`commonValues-cell-${subjectType}-필수-학점`);
         if (tdRequiredCredit) {

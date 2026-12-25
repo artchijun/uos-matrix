@@ -754,6 +754,8 @@ test('배정된 비교과가 왼쪽 목록에도 보이고, 목록을 고치면 
     await page.click('#valueSideSwitch [data-side=activity]');
     const add = page.locator('.activity-add input');
     await add.fill('새 <답사>');
+    await page.evaluate(() => drawValueAssignBox(getValueCourses())); // 적는 사이에 다시 그려도
+    same(await add.inputValue(), '새 <답사>', '적던 글');
     await add.press('Enter');
     await page.keyboard.type('워크숍'); // 적는 칸에 그대로 있다
     await page.keyboard.press('Enter');
@@ -811,6 +813,22 @@ test('배정에서 빼는 자리는 표를 가리지 않고, 놓으면 빠진다
     same(await page.evaluate(() => [commonValuesCopiedBlocks['비교과'].value3, getActivityNames().sort()]), [['extracurricular-답사'], ['공모전', '답사']], '빠짐');
     // 비교과 목록은 한 줄에 여러 개
     same(await page.evaluate(() => { const [a, b] = document.getElementById('commonValues-cell-비교과-필수').querySelectorAll('.course-block'); return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 2; }), true, '한 줄');
+    same(page.failed, [], '오류');
+});
+
+test('버전을 열면 공통가치 세 칸의 배정이 모두 보인다', async () => {
+    const bundle = JSON.parse(await readFile(join(ROOT, 'imports/20261225.json'), 'utf8'))['2026 최종'];
+    const ids = Object.values(bundle.coursesTab.courses).filter(c => c.subjectType === '설계').slice(0, 3).map(c => c.id);
+    const name = '배정 있는 버전';
+    await api('PUT', `versions/${name}`, { ...bundle, commonValuesTab: { ...bundle.commonValuesTab, commonValuesCopiedBlocks: {
+        설계: { value1: [ids[0]], value2: [ids[1]], value3: [ids[2]] },
+        비교과: { value1: ['extracurricular-가'], value2: ['extracurricular-나'], value3: ['extracurricular-다'] }
+    } } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), name]);
+    const page = await openApp();
+    await page.evaluate(name => { showTab('commonValues'); restoreVersion(name); }, name);
+    await page.waitForTimeout(800);
+    same(await page.evaluate(() => ['설계', '비교과'].map(type => ['value1', 'value2', 'value3'].map(key => document.getElementById(`commonValues-cell-${type}-${key}`).querySelectorAll('.course-block').length))), [[1, 1, 1], [1, 1, 1]], '칸마다');
     same(page.failed, [], '오류');
 });
 
@@ -878,6 +896,7 @@ test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 �
     // 나머지 단추는 줄을 누르면 펼쳐진다
     const line = page.locator(`.version-item[data-version-name="${final}"]`), compare = line.locator('[data-action=compare]');
     same(await compare.isVisible(), false, '접힌 단추');
+    same(await line.locator('[data-action=delete]').isVisible(), true, '삭제는 늘 보인다');
     await line.locator('.version-item-name').click();
     same(await compare.isVisible(), true, '펼친 단추');
     same(page.failed, [], '오류');

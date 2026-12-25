@@ -1,6 +1,6 @@
 {
   "name": "uos-matrix",
-  "version": "2.18.16",
+  "version": "2.18.17",
   "description": "UOSARCH 교과목 관리 시스템 - Architecture curriculum management system",
   "main": "index.html",
   "scripts": {
