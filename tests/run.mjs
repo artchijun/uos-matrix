@@ -646,6 +646,11 @@ test('평가기준이 26개인 옛 버전도 열고 고치고 비교할 수 있�
 });
 
 test('버전 묶음은 물은 뒤 없는 이름만 넣는다', async () => {
+    // 오늘 고친 버전과 아주 옛 버전 사이에 끼워야 한다
+    for (const [name, timestamp] of [['최근', 1.9e12], ['옛날', 1e12]]) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), '최근', '옛날']);
+    await api('PUT', 'versionOrder', ['최근', '옛날']);
+    stored = await api('GET', '');
     const page = await openApp();
     const go = async () => { await page.evaluate(() => { location.hash = ''; location.hash = '#import=20261225'; }); await page.waitForTimeout(1200); };
     await go();
@@ -663,6 +668,7 @@ test('버전 묶음은 물은 뒤 없는 이름만 넣는다', async () => {
     same(before().versionList.every(n => JSON.stringify(now.versions[n]) === JSON.stringify(before().versions[n])), true, '있던 버전');
     same(now.versionList.length, before().versionList.length + 7, '버전 목록');
     same(now.currentVersion, before().currentVersion, '열려 있는 버전');
+    same(now.versionOrder, ['최근', '2026 최종', '2026 수정안', '2025 최종', '2024 최종', '2024 초안', '2021 최종', '2021 첫 최종안', '옛날'], '날짜에 맞는 자리');
     same(now.versions['2021 최종'].matrixTab.criteriaSet, '2018', '2021 최종');
     await page.waitForTimeout(1500);
     page.said.length = 0;
