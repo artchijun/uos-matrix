@@ -25,7 +25,7 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/32-auto-save.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/33-value-layout.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -40,7 +40,7 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Plan checks** (`js/18-plan-check.js`): rules live in `getPlanChecks()`; add one `add()` line per rule. `fix` is for likely mistakes, `look` for things to review.
 - **Baseline**: `initialCourses` / `initialMatrixData` change only in 확정, never on save. While another version is chosen as the base in the 변경 이력 panel (`js/30-baseline-version.js`) these two hold that version and the real ones wait in `ownBaseline`; anything that saves or snapshots must go through `withOwnBaseline()` / `leaveBaselineVersion()`.
 - **Confirm log** (`js/29-confirm-log.js`): 확정 makes the current state the new baseline (`initialCourses`, `initialMatrixData`) and clears the change marks; what had changed is kept in `settings.confirmLog` of the version and shown at the bottom of the 변경 이력 panel.
-- **Draft groups** (`js/31-draft-records.js`): the owner sees one 수정중 between two 확정 versions. Every save is still its own entry in `versions` (never overwritten); `getVersionGroups()` folds neighbouring drafts into one group for ◀▶, the version list and the 기록 n/m popup beside the version name.
+- **Draft groups** (`js/31-draft-records.js`): the owner sees one 수정중 between two 확정 versions. Every save is still its own entry in `versions` (never overwritten); `getVersionGroups()` folds neighbouring drafts into one group for ◀▶, the version list and the 기록 n/m popup beside the version name. `metadata.startedFrom` names the version a record was started from (inherited along records).
 - **Auto save** (`js/32-auto-save.js`): 2.5 s after the last edit the state goes to a 수정중 record; the 확정 version is never written. The same record (`autoRecord`) is rewritten without a backup until 저장 is pressed or another version is opened. It waits while the user types, drags or has a dialog open. Tests switch it off with `autoSaveOn = false`.
 - **Archived versions**: `metadata.archived` hides a version from ◀▶ and the main list; the data stays.
 - **Fit to screen** (`js/20-fit-page.js`, `body.fit` rules in `style.css`): on desktop every tab uses 13px (`FIT_BASE`, the owner's rule) and only cell padding shrinks to fit one screen; what still does not fit scrolls. Clicking the size value switches the tab to 'auto', which also shrinks the font until it fits. Tables must keep the composition of the normal view: same rows, cells, spans and block stacking. A−/A+ sets a font per tab (`fitManual`); if it overflows, `body.fit-over` lets the table scroll. It re-fits on DOM, tab, edit-lock and resize changes; never let it react to its own class changes. Exports must run inside `withoutFit()`.
@@ -92,7 +92,7 @@ The application uses a tab-based interface with distinct responsibilities:
    - Performance criteria coverage analysis
 
 5. **공통가치대응 (Common Values)** - `showTab('commonValues')`
-   - Bubble graph (`js/12-value-graph.js`): SVG, no graph library. Draggable course boxes, one blob per value, links for same term (solid) and same field (dashed). Four invisible lines split the plane and `keepInZone()` keeps each course on the side its values allow, so it is never inside a value region it does not belong to, also while dragging. Keep that property when changing the layout. The animation loop must stop when everything is at rest. `js/16-value-views.js` owns `renderCommonValuesNetworkGraph()` and switches between this graph and three other views; the selected course is shared through `graphState.node`.
+   - Bubble graph (`js/12-value-graph.js`): SVG, no graph library. Draggable course boxes, one blob per value, links for same term (solid) and same field (dashed). Four invisible lines split the plane and `keepInZone()` keeps each course on the side its values allow, so it is never inside a value region it does not belong to, also while dragging. Keep that property when changing the layout. The animation loop must stop when everything is at rest. `js/16-value-views.js` owns `renderCommonValuesNetworkGraph()` and switches between this graph and two other views on the left; `js/33-value-layout.js` owns the right side (table or 눌러서 배정) and the draggable divider; the selected course is shared through `graphState.node`.
    - Course categorization by common values
    - Drag-and-drop block management
 

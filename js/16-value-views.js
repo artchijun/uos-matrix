@@ -1,4 +1,4 @@
-/* 공통가치 보기 네 가지
+/* 공통가치 보기. 왼쪽 그래프 자리에 세 가지, 오른쪽 표 자리에 '눌러서 배정' (33-value-layout.js)
 
    map     버블 그래프  소속이 겹치는 모습과 과목 사이의 연결 (12-value-graph.js)
    years   학년별 흐름  어느 가치가 어느 학기에 비어 있는지. 편집 중이면 끌어서 배정한다 (23-value-drag.js)
@@ -8,7 +8,7 @@
    고른 과목은 graphState.node에 두어 네 보기가 함께 쓴다.
    valueView.detail이 켜져 있으면 과목마다 학점·필수여부·담당 기준까지 보인다. */
 
-const VALUE_VIEWS = [['map', '버블 그래프'], ['years', '학년별 흐름'], ['fields', '분야별 흐름'], ['assign', '눌러서 배정']];
+const VALUE_VIEWS = [['map', '버블 그래프'], ['years', '학년별 흐름'], ['fields', '분야별 흐름']];
 const VALUE_TERMS = [1, 2, 3, 4, 5].flatMap(y => [`${y}-1`, `${y}-2`]);
 const valueView = { mode: 'map', pick: null, field: '설계', detail: true };
 try {
@@ -106,14 +106,16 @@ function drawValueView() {
     const items = getValueCourses();
     if (!items.some(i => i.course.id === graphState.node)) graphState.node = null;
     document.querySelectorAll('.value-view-bar [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === valueView.mode));
-    document.querySelector('.value-detail-toggle').hidden = valueView.mode === 'assign' || valueView.mode === 'map';
+    document.querySelector('.value-detail-toggle').hidden = valueView.mode === 'map';
+    applyValueSplit(); // 너비는 보기마다 따로 기억한다
     // 단추를 누른 뒤에도 키보드 자리를 잃지 않게
     const focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    const draw = { map: drawValueMap, years: drawValueYears, fields: drawValueFields, assign: drawValueAssign }[valueView.mode];
+    const draw = { map: drawValueMap, years: drawValueYears, fields: drawValueFields }[valueView.mode];
     box.innerHTML = draw(items, box.clientWidth || 1000);
     if (valueView.mode === 'map') mountValueGraph(box, items);
     if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
     if (valueView.mode === 'years') { fitValueChips(box); linkSelectedCourse(box); }
+    drawValueAssignBox(items);
     applyGraphState();
 }
 
@@ -340,7 +342,7 @@ function drawValueAssign(allItems, width) {
             </div>`).join('')}
         </section>`;
     };
-    const guide = canEdit ? '동그라미를 누르면 배정되고 다시 누르면 빠집니다. 저장해야 반영됩니다.' : isTouchLayout() ? '배정은 컴퓨터에서 할 수 있습니다.' : "배정하려면 '편집 시작'을 누르세요.";
+    const guide = canEdit ? '동그라미를 누르면 배정되고 다시 누르면 빠집니다.' : isTouchLayout() ? '배정은 컴퓨터에서 할 수 있습니다.' : "배정하려면 '편집 시작'을 누르세요.";
     return `<div class="value-detail"><p aria-live="polite">배정한 과목 ${done(items)} / ${items.length}. ${guide}</p></div>
         ${narrow ? `<div class="value-chips value-field-tabs">${fields.map(f => `<button type="button" class="value-chip" data-field="${escapeHtml(f)}" data-focus="f|${escapeHtml(f)}" aria-pressed="${f === valueView.field}" style="--value:#2563b8">${escapeHtml(f)} ${done(items.filter(i => i.field === f))}/${items.filter(i => i.field === f).length}</button>`).join('')}</div>${block(valueView.field)}`
             : `<div class="value-assign">${fields.map(block).join('')}</div>`}`;

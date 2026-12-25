@@ -35,7 +35,8 @@ function buildExportStage(source, { points }) {
     const root = source.cloneNode(true);
     root.id = 'exportRoot';
     root.classList.remove('fullscreen-active');
-    root.querySelectorAll('#commonValuesNetworkGraph, .map-ctrls, .column-resizer, canvas, #moveArrowsCanvas, script').forEach(e => e.remove());
+    [root, ...root.querySelectorAll('.assigning')].forEach(e => e.classList.remove('assigning')); // 배정 화면을 보고 있어도 표를 내보낸다
+    root.querySelectorAll('#valueSplitter, #valueSideSwitch, #valueAssignBox, #commonValuesNetworkGraph, .map-ctrls, .column-resizer, canvas, #moveArrowsCanvas, script').forEach(e => e.remove());
     root.querySelectorAll('[contenteditable]').forEach(e => { e.removeAttribute('contenteditable'); e.removeAttribute('style'); });
     if (points) {
         root.classList.add('export-font');

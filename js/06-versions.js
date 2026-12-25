@@ -439,6 +439,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
                 timestamp: Date.now(),
                 savedBy: getEditorName() || null,
                 ...(status ? { status } : {}),
+                ...(status === 'draft' && getStartVersion(versionName) ? { startedFrom: getStartVersion(versionName) } : {}),
                 ...(auto ? { auto: true } : {})
             }
         };

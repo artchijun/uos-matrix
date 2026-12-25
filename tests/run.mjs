@@ -145,7 +145,7 @@ test('서버가 거부하면 아무것도 바뀌지 않는다', async () => {
 test('되돌리기와 다시 하기', async () => {
     const page = await openApp();
     await unlock(page);
-    await page.evaluate(() => { localStorage.setItem('valueView', 'assign'); valueView.mode = 'assign'; showTab('commonValues'); });
+    await page.evaluate(() => { showTab('commonValues'); showValueSide('assign'); });
     const dot = page.locator('.value-dot:not([disabled])').first();
     const id = await dot.getAttribute('data-assign'), count = () => page.evaluate(i => getValueCourses().find(c => c.course.id === i).values.length, id);
     const start = await count();
@@ -923,6 +923,75 @@ test('긴 이전 과목명이 있어도 이수모형의 학기 칸 너비가 모
     });
     yes(Math.max(...seen.widths) - Math.min(...seen.widths) <= 2, `너비 ${seen.widths}`);
     yes(seen.over <= 2 && seen.names > 3 && !seen.hidden, JSON.stringify(seen));
+    same(page.failed, [], '오류');
+});
+
+test('수정중 기록마다 어느 버전에서 시작했는지 남는다', async () => {
+    for (const [i, name] of ['A 확정', 'B 확정'].entries()) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1.7e12 + i } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), 'A 확정', 'B 확정']);
+    const page = await openApp();
+    await unlock(page);
+    const saveFrom = async (name, n) => {
+        await page.evaluate(v => restoreVersion(v), name);
+        await page.evaluate(k => { courses[0].credits = k; }, n);
+        await page.evaluate(() => saveCurrentVersion());
+        await page.waitForTimeout(1100);
+        return page.evaluate(() => currentVersion);
+    };
+    const start = async name => (await api('GET', `versions/${name}/metadata`)).startedFrom;
+    const first = await saveFrom('A 확정', 7), second = await saveFrom('B 확정', 8), third = await saveFrom(first, 9);
+    same([await start(first), await start(second), await start(third)], ['A 확정', 'B 확정', 'A 확정'], '시작한 버전');
+    // 이름을 바꾸면 따라가고, 창에 보인다
+    await page.evaluate(() => renameVersion('A 확정', '2027 최종', ''));
+    same([await start(first), await start(second)], ['2027 최종', 'B 확정'], '이름 바꾸기');
+    await page.click('#draftRecordButton');
+    same(await page.locator('#draftRecords .started-from').allInnerTexts(), ["'2027 최종'에서 시작", "'B 확정'에서 시작", "'2027 최종'에서 시작"], '창');
+    same(page.failed, [], '오류');
+});
+
+test('공통가치의 오른쪽은 표와 눌러서 배정을 오가고, 두 영역의 너비를 끌어서 바꾼다', async () => {
+    const page = await openApp({ viewport: { width: 1600, height: 900 } });
+    await unlock(page);
+    await page.evaluate(() => showTab('commonValues'));
+    await page.waitForTimeout(600);
+    const seen = () => page.evaluate(() => [!!document.getElementById('commonValuesTable').offsetHeight, document.querySelectorAll('.value-dot').length > 10, !!document.querySelector('#commonValuesNetworkGraph').offsetHeight]);
+    same(await seen(), [true, false, true], '표');
+    await page.click('#valueSideSwitch [data-side=assign]');
+    await page.waitForTimeout(400);
+    same(await seen(), [false, true, true], '배정');
+    same(await page.locator('.value-view-bar [data-view]').count(), 3, '왼쪽 보기');
+    // 아래쪽에서 눌러도 보던 자리가 그대로다
+    const scroll = () => page.evaluate(() => document.getElementById('valueAssignBox').scrollTop);
+    await page.evaluate(() => { document.getElementById('valueAssignBox').scrollTop = 300; });
+    const before = await scroll();
+    await page.evaluate(() => [...document.querySelectorAll('.value-dot:not([disabled])')].find(d => d.getBoundingClientRect().top > 400).click());
+    await page.waitForTimeout(300);
+    yes(before > 0 && Math.abs(await scroll() - before) < 3, '자리');
+    // 배정 화면이어도 표를 내보낸다
+    const exported = await page.evaluate(() => { const { root } = withoutFit(() => buildExportStage(document.querySelector('#commonValues .value-table-side'), {})); const found = !!document.querySelector('#exportRoot #commonValuesTable, #exportRoot .common-values-table')?.offsetHeight; document.getElementById('exportHost').remove(); return found; });
+    yes(exported, '내보내기');
+    await page.click('#valueSideSwitch [data-side=table]');
+    await page.waitForTimeout(400);
+    // 너비
+    const left = () => page.evaluate(() => document.querySelector('#commonValuesNetworkGraph').offsetWidth);
+    const start = await left(), bar = await page.locator('#valueSplitter').boundingBox();
+    await page.mouse.move(bar.x + 7, 400); await page.mouse.down(); await page.mouse.move(bar.x - 193, 400, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(500);
+    yes(Math.abs(start - 200 - await left()) < 12, `끌기: ${start} → ${await left()}`);
+    yes(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '가로로 넘침');
+    await page.reload();
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => showTab('commonValues'));
+    await page.waitForTimeout(600);
+    const split = () => page.evaluate(() => document.querySelector('#commonValues > .table-container').classList.contains('split'));
+    yes(Math.abs(start - 200 - await left()) < 12, '다시 열어도 그대로');
+    await page.click('[data-view=fields]');
+    same(await split(), false, '다른 보기는 제 너비');
+    await page.click('[data-view=map]');
+    same(await split(), true, '돌아오면 정한 너비');
+    await page.dblclick('#valueSplitter');
+    await page.waitForTimeout(500);
+    same(await split(), false, '두 번 누르면 처음 너비');
     same(page.failed, [], '오류');
 });
 

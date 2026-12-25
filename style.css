@@ -6631,8 +6631,8 @@ body.fit #curriculum.active #cell-교양-교양선택-merged .course-block { wid
 body.fit #curriculum.active #cell-교양-교양선택-merged .block-wrap { flex-flow: row wrap; justify-content: center; }
 
 /* 공통가치: 그래프와 표를 나란히 */
-body.fit #commonValues.active > .table-container { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 14px; align-items: start; }
-body.fit #commonValues.active > .table-container:has(.value-empty) { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); }
+body.fit #commonValues.active > .table-container { display: grid; grid-template-columns: minmax(0, 46fr) 14px minmax(0, 54fr); gap: 0; align-items: start; }
+body.fit #commonValues.active > .table-container:has(.value-empty) { grid-template-columns: minmax(0, 3fr) 14px minmax(0, 7fr); }
 body.fit #commonValuesNetworkGraph { max-height: var(--fit-room); margin: 0 !important; overflow: auto; }
 body.fit .value-table-side { min-width: 0; }
 body.fit .value-table-side > div:has(> table) { margin: 4px 0 0 !important; padding: 0 !important; }
@@ -6777,7 +6777,7 @@ button.knot:hover { transform: scale(1.25); }
 body.value-dragging, body.value-dragging * { cursor: grabbing !important; user-select: none !important; }
 .value-ghost { position: fixed; top: 0; left: 0; z-index: 3000; font-family: inherit; pointer-events: none; box-shadow: 0 6px 18px rgba(30, 45, 70, .3) !important; }
 /* 한 화면 맞춤: 학기표가 주인공이라 폭을 더 준다 */
-body.fit #commonValues.active > .table-container:has(.value-years.wide) { grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); }
+body.fit #commonValues.active > .table-container:has(.value-years.wide) { grid-template-columns: minmax(0, 62fr) 14px minmax(0, 38fr); }
 body.fit #commonValuesNetworkGraph:has(.value-years.wide) { height: var(--fit-room); }
 body.fit .value-years.wide { grid-template-columns: 104px repeat(10, minmax(0, 1fr)); gap: 3px; }
 body.fit .value-years.wide .value-row-head { padding: 4px 4px 0 7px; font-size: 12px; }
@@ -7087,3 +7087,24 @@ body:not(.is-editor) #autoSaveNote { display: none; }
 /* 학기 칸은 모두 같은 너비로 */
 body.fit .curriculum-table { table-layout: fixed !important; width: 100% !important; }
 body.fit .curriculum-table thead tr:first-child th:last-child { width: 76px !important; min-width: 0 !important; }
+.started-from, #draftRecords li small.started-from { color: #1f5fbf; }
+
+/* 공통가치대응: 두 영역의 너비와 오른쪽 보기 */
+body.fit #commonValues.active > .table-container.split.split { grid-template-columns: minmax(0, var(--value-left)) 14px minmax(0, 1fr); }
+#valueSplitter { display: none; }
+body.fit #valueSplitter { display: flex; align-self: stretch; align-items: center; justify-content: center; min-height: var(--fit-room); cursor: col-resize; touch-action: none; outline: none; }
+#valueSplitter::before { content: ""; width: 4px; height: 56px; border-radius: 2px; background: #c3ccd8; transition: background .15s, height .15s; }
+#valueSplitter:is(:hover, :focus-visible)::before, .splitting #valueSplitter::before { height: 120px; background: #1f5fbf; }
+.splitting, .splitting * { cursor: col-resize !important; user-select: none !important; }
+#valueSideSwitch { display: flex; flex: none; margin-right: auto; border: 1px solid #d5dbe3; border-radius: 8px; overflow: hidden; }
+#valueSideSwitch button { padding: 3px 12px; border: 0; background: #fff; color: #3b4350; font: inherit; font-size: 13px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+#valueSideSwitch button + button { border-left: 1px solid #d5dbe3; }
+#valueSideSwitch button[aria-pressed="true"] { background: #e3edfb; color: #1f5fbf; font-weight: 700; }
+#valueAssignBox { display: none; }
+.value-table-side.assigning > :not(.matrix-header-bar, #valueAssignBox) { display: none !important; }
+.value-table-side.assigning > #valueAssignBox { display: block; padding: 0 10px 10px; box-sizing: border-box; }
+body.fit .value-table-side.assigning > #valueAssignBox { max-height: calc(var(--fit-room) - 36px); overflow: auto; }
+#valueAssignBox .value-detail { min-height: 0; padding: 6px 0; }
+body.fit #valueAssignBox .value-assign-name { font-size: var(--fit) !important; }
+@media (max-width: 1023px), (hover: none) { #valueSideSwitch { display: none; } }
+#valueAssignBox button { font-family: inherit; }

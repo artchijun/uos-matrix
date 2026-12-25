@@ -1,0 +1,108 @@
+/* 공통가치대응 탭의 두 영역
+   왼쪽은 그래프(버블·학년별·분야별), 오른쪽은 표와 '눌러서 배정' 가운데 하나. 한 화면 맞춤에서는 사이의 막대를 끌어 너비를 나눈다.
+   막대를 두 번 누르면 처음 너비로 돌아간다. 막대에서 ← → 키로도 옮길 수 있다 */
+const VALUE_SPLIT = { min: 20, max: 80, step: 2 };
+let valueSplits = {};        // 왼쪽 보기마다 정한 너비(%). 없으면 처음 너비
+let valueSide = 'table';     // table | assign
+try {
+    valueSplits = JSON.parse(localStorage.getItem('valueSplits')) || {};
+    valueSide = localStorage.getItem('valueSide') === 'assign' ? 'assign' : 'table';
+} catch (e) { /* 처음 모습으로 */ }
+
+function keepValueLayout() {
+    try {
+        localStorage.setItem('valueSide', valueSide);
+        localStorage.setItem('valueSplits', JSON.stringify(valueSplits));
+    } catch (e) { /* 이번에만 */ }
+}
+
+function applyValueSplit() {
+    const area = document.querySelector('#commonValues > .table-container'), bar = document.getElementById('valueSplitter'), width = valueSplits[valueView.mode];
+    if (!bar) return;
+    area.classList.toggle('split', !!width);
+    area.style.setProperty('--value-left', `${width}%`);
+    if (width) bar.setAttribute('aria-valuenow', Math.round(width)); else bar.removeAttribute('aria-valuenow');
+}
+
+function setValueSplit(percent) {
+    if (percent) valueSplits[valueView.mode] = Math.min(VALUE_SPLIT.max, Math.max(VALUE_SPLIT.min, percent));
+    else delete valueSplits[valueView.mode];
+    applyValueSplit();
+    keepValueLayout();
+    scheduleFit(); // 표의 여백과 그래프의 높이를 새 너비에 맞춘다
+}
+
+function showValueSide(side) {
+    valueSide = side;
+    keepValueLayout();
+    drawValueAssignBox(getValueCourses());
+    scheduleFit();
+}
+
+// 오른쪽을 고른 보기로 바꾸고, 배정이면 그린다
+function drawValueAssignBox(items) {
+    const side = document.querySelector('.value-table-side'), box = document.getElementById('valueAssignBox');
+    if (!box) return;
+    const assigning = valueSide === 'assign' && !isTouchLayout();
+    side.classList.toggle('assigning', assigning);
+    document.querySelectorAll('#valueSideSwitch button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.side === 'assign') === assigning));
+    if (!assigning) { box.replaceChildren(); return; }
+    const scroll = box.scrollTop, focused = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    box.innerHTML = drawValueAssign(items, box.clientWidth || 900);
+    box.scrollTop = scroll; // 누를 때마다 다시 그려도 보던 자리를 지킨다
+    if (focused) [...box.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === focused)?.focus({ preventScroll: true });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    const graph = document.getElementById('commonValuesNetworkGraph'), side = document.querySelector('.value-table-side'), head = side.querySelector('.matrix-header-bar');
+    const bar = Object.assign(document.createElement('div'), { id: 'valueSplitter', tabIndex: 0, title: '끌어서 너비 조절 (두 번 누르면 처음 너비)' });
+    Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': '그래프와 표의 너비', 'aria-valuemin': VALUE_SPLIT.min, 'aria-valuemax': VALUE_SPLIT.max }).forEach(([k, v]) => bar.setAttribute(k, v));
+    graph.after(bar);
+
+    const toggle = Object.assign(document.createElement('div'), { id: 'valueSideSwitch', innerHTML: '<button type="button" data-side="table">표</button><button type="button" data-side="assign">눌러서 배정</button>' });
+    toggle.setAttribute('role', 'group');
+    toggle.setAttribute('aria-label', '오른쪽 보기');
+    toggle.onclick = event => { const button = event.target.closest('button'); if (button) showValueSide(button.dataset.side); };
+    head.querySelector('h3').after(toggle);
+    const box = Object.assign(document.createElement('div'), { id: 'valueAssignBox' });
+    head.after(box);
+    box.addEventListener('click', handleValueViewClick);
+    let width = 0;
+    new ResizeObserver(() => {
+        if (!box.clientWidth || Math.abs(box.clientWidth - width) < 2) return;
+        width = box.clientWidth;
+        drawValueAssignBox(getValueCourses());
+    }).observe(box);
+    applyValueSplit();
+
+    const area = graph.parentElement;
+    const leftNow = () => graph.getBoundingClientRect().width / area.clientWidth * 100;
+    bar.addEventListener('pointerdown', event => {
+        if (event.button) return;
+        event.preventDefault();
+        bar.focus({ preventScroll: true });
+        bar.setPointerCapture(event.pointerId);
+        document.body.classList.add('splitting');
+        const start = event.clientX, from = leftNow();
+        let frame = 0, moved = false;
+        const move = e => {
+            if (!moved && Math.abs(e.clientX - start) < 3) return; // 두 번 누르기와 구별한다
+            moved = true;
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => setValueSplit(from + (e.clientX - start) / area.clientWidth * 100));
+        };
+        const end = () => {
+            bar.removeEventListener('pointermove', move);
+            document.body.classList.remove('splitting');
+        };
+        bar.addEventListener('pointermove', move);
+        ['pointerup', 'pointercancel'].forEach(type => bar.addEventListener(type, end, { once: true }));
+    });
+    bar.addEventListener('dblclick', () => setValueSplit(0));
+    bar.addEventListener('keydown', event => {
+        const step = { ArrowLeft: -VALUE_SPLIT.step, ArrowRight: VALUE_SPLIT.step }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        setValueSplit(leftNow() + step);
+    });
+});
