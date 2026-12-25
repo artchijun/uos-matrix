@@ -227,7 +227,7 @@ function renderCommonValuesTable() {
                 commonValuesCopiedBlocks[subjectType].value1.forEach(id => {
                     if (id.startsWith('extracurricular-')) {
                         // 비교과 블럭 처리
-                        const name = window.extracurricularNameMap ? window.extracurricularNameMap[id] : id.replace('extracurricular-', '');
+                        const name = window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '');
                         const block = createExtracurricularBlock(name);
                         wrap.appendChild(block);
                     } else {
@@ -300,7 +300,7 @@ function renderCommonValuesTable() {
                 commonValuesCopiedBlocks[subjectType].value2.forEach(id => {
                     if (id.startsWith('extracurricular-')) {
                         // 비교과 블럭 처리
-                        const name = window.extracurricularNameMap ? window.extracurricularNameMap[id] : id.replace('extracurricular-', '');
+                        const name = window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '');
                         const block = createExtracurricularBlock(name);
                         wrap.appendChild(block);
                     } else {
@@ -373,7 +373,7 @@ function renderCommonValuesTable() {
                 commonValuesCopiedBlocks[subjectType].value3.forEach(id => {
                     if (id.startsWith('extracurricular-')) {
                         // 비교과 블럭 처리
-                        const name = window.extracurricularNameMap ? window.extracurricularNameMap[id] : id.replace('extracurricular-', '');
+                        const name = window.extracurricularNameMap?.[id] || id.replace('extracurricular-', '');
                         const block = createExtracurricularBlock(name);
                         wrap.appendChild(block);
                     } else {

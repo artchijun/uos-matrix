@@ -62,7 +62,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/25-tab-tools.js` | 탭의 기능 단추를 글자 크기·한 화면 맞춤과 함께 탭 줄 오른쪽에 둠 (컴퓨터) |
 | `js/26-browser-fullscreen.js` | '전체 화면': 우리 화면은 두고 브라우저의 제목 표시줄·주소창·탭만 숨김 |
 | `js/27-joined-tables.js` | 매트릭스 본표와 아래 표의 세로선을 맞춰 한 표처럼 이음 |
-| `js/28-import-versions.js` | `imports/`의 버전 묶음을 묻고 넣음 (주소 뒤 `#import=이름`) |
+| `js/28-import-versions.js` | `imports/`의 버전 묶음을 묻고 넣음 (주소 뒤 `#import=이름`). `commonValues` 묶음은 있는 버전의 빈 공통가치 배정만 채움 |
 | `js/29-confirm-log.js` | 확정할 때 바뀐 목록을 남기고 변경 이력 창에 보여 줌 |
 | `js/33-value-layout.js` | 공통가치대응의 그래프·표 너비 조절, 오른쪽 '표 / 눌러서 배정' |
 | `js/32-auto-save.js` | 고친 내용을 수정중 기록에 자동 저장 |

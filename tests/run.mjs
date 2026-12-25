@@ -677,6 +677,49 @@ test('버전 묶음은 물은 뒤 없는 이름만 넣는다', async () => {
     same(page.failed, [], '오류');
 });
 
+test('공통가치 배정은 물은 뒤 비어 있는 버전에만 채우고 전 내용을 남긴다', async () => {
+    const bundle = JSON.parse(await readFile(join(ROOT, 'imports/20261225.json'), 'utf8'));
+    const final = bundle['2026 최종'];
+    const draft = (timestamp, extra) => ({ ...final, ...extra, metadata: { status: 'draft', startedFrom: '2026 최종', timestamp } });
+    const added = {
+        '2026 최종': final,
+        '옛 수정중': draft(1.78e12),
+        '새 수정중': draft(1.79e12)
+    };
+    for (const [name, data] of Object.entries(added)) await api('PUT', `versions/${name}`, data);
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), ...Object.keys(added)]);
+    stored = await api('GET', '');
+    const page = await openApp();
+    await unlock(page);
+    const go = async () => { page.said.length = 0; await page.evaluate(() => { location.hash = ''; location.hash = '#import=20261225-values'; }); await page.waitForTimeout(2500); };
+    page.accept = false;
+    await go();
+    yes(page.said.some(t => t.includes('공통가치 배정을 채울까요') && t.includes('새 수정중') && !t.includes('옛 수정중')), `물음: ${page.said}`);
+    const after = await api('GET', '');
+    same([after.versions, after.settings], [before().versions, before().settings], '거절하면 그대로');
+    page.accept = true;
+    await go();
+    await page.waitForTimeout(1500);
+    const now = await api('GET', '');
+    for (const name of ['2026 최종', '새 수정중']) {
+        const { commonValuesTab, metadata, ...rest } = now.versions[name];
+        const { commonValuesTab: oldTab, metadata: oldMeta, ...oldRest } = before().versions[name];
+        same(rest, oldRest, `${name}: 교과목·매트릭스·이수모형`);
+        const count = key => Object.values(commonValuesTab.commonValuesCopiedBlocks).flatMap(cells => cells[key] || []).length;
+        same(['value1', 'value2', 'value3'].map(count), [12, 12, 17], `${name}: 배정`);
+        same(Object.values(now.settings.backups[name]).length, 1, `${name}: 기록`);
+    }
+    const others = Object.keys(before().versions).filter(n => !['2026 최종', '새 수정중'].includes(n));
+    same(others.every(n => JSON.stringify(now.versions[n]) === JSON.stringify(before().versions[n])), true, '다른 버전');
+    await go();
+    yes(page.said.some(t => t.includes('채울 버전이 없습니다')), `두 번째: ${page.said}`);
+    // 비교과 하나를 끌어 놓은 적이 있어도 다른 비교과 이름이 사라지지 않는다
+    await page.evaluate(() => { restoreVersion('2026 최종'); });
+    await page.waitForTimeout(700);
+    same(await page.evaluate(() => { window.extracurricularNameMap = { 'extracurricular-다른 것': '다른 것' }; showTab('commonValues'); renderCommonValuesTable(); const text = commonValuesTable.innerText; return [text.includes('undefined'), text.includes('포트폴리오 공모전')]; }), [false, true], '비교과 이름');
+    same(page.failed, [], '오류');
+});
+
 test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async () => {
     const page = await openApp();
     await unlock(page);

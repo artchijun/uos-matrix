@@ -1,0 +1,61 @@
+{
+ "commonValues": {
+  "into": "2026 최종",
+  "note": "공통가치는 2026-07-02 배정표 기준",
+  "courses": {
+   "value1": {
+    "capstone_design3_026": "건축설계3",
+    "capstone_design4_027": "건축설계4",
+    "arch_sustain_013": "건축과지속가능성",
+    "site_planning_007": "대지계획과설계",
+    "urban_design_012": "도시설계의이해",
+    "korean_arch_005": "한국건축사개론",
+    "urban_dev_016": "도시개발과재생",
+    "east_arch_020": "아시아건축사",
+    "arch_culture_011": "건축과문화",
+    "mep_planning_037": "건축설비계획",
+    "env_planning_036": "건축환경계획",
+    "mgmt_startup_045": "건축경영과창업"
+   },
+   "value2": {
+    "digital_media1_004": "건축재료미디어",
+    "digital_media2_008": "건축디지털미디어",
+    "capstone_design5_028": "건축설계5",
+    "arch_design6_029": "건축설계6",
+    "modern_arch1_009": "현대건축론I",
+    "space_prog_002": "건축과미래",
+    "struct_design_035": "건축구조의이해",
+    "construction_intro_039": "건축시공학개론",
+    "digital_practice_018": "건축BIM실습",
+    "building_system_038": "빌딩시스템"
+   },
+   "value3": {
+    "cmd1j6xq9w0wqfd": "건축표현미디어",
+    "digital_media1_004": "건축재료미디어",
+    "basic_design1_022": "건축설계기초1",
+    "basic_design2_023": "건축설계기초2",
+    "arch_design1_024": "건축설계1",
+    "arch_design2_025": "건축설계2",
+    "arch_design7_031": "건축설계7",
+    "grad_research_030": "졸업설계연구",
+    "capstone_design8_032": "건축설계8",
+    "urban_analysis_019": "도시분석과설계",
+    "arch_welfare_014": "건축공간복지",
+    "struct_understand_033": "건축구조디자인"
+   }
+  },
+  "activities": {
+   "value2": [
+    "디지털 비교과 프로그램",
+    "세계 건축가 특강 시리즈"
+   ],
+   "value3": [
+    "글로벌건축도시연합(GWAU)",
+    "일대일(1:1)",
+    "24Hours 단기설계",
+    "포트폴리오 공모전",
+    "봄/가을 정기 강연"
+   ]
+  }
+ }
+}

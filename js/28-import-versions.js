@@ -6,6 +6,7 @@ async function importVersions(file) {
         const response = await fetch(`imports/${file}.json`, { cache: 'no-store' });
         if (!response.ok) throw new Error('버전 묶음을 찾을 수 없습니다.');
         const bundle = await response.json();
+        if (bundle.commonValues) return await fillCommonValues(bundle.commonValues);
         const list = await loadServerVersionList();
         const order = await loadDataFromFirebase('versionOrder');
         const names = [];
@@ -36,6 +37,52 @@ async function importVersions(file) {
     } catch (error) {
         tellUser(`버전을 넣지 못했습니다.\n${error.message}`);
     }
+}
+
+/* 있는 버전에 공통가치 배정만 채운다. 대상은 into 버전과, 거기서 시작한 가장 최근 수정중 기록.
+   이미 배정이 있는 버전은 건드리지 않고, 채우기 전 내용은 그 버전의 '기록'에 남긴다. */
+async function fillCommonValues({ into, note, courses: wanted, activities }) {
+    if (hasUnsavedChanges()) return tellUser('저장되지 않은 수정이 있습니다.\n저장된 뒤 주소를 다시 열어 주세요.');
+    const list = await loadServerVersionList();
+    const data = {};
+    for (const name of list) {
+        const metadata = await loadDataFromFirebase(`versions/${name}/metadata`);
+        if (name === into || (metadata?.status === 'draft' && metadata.startedFrom === into)) data[name] = await loadDataFromFirebase(`versions/${name}`);
+    }
+    if (!data[into]) throw new Error(`'${into}' 버전이 없습니다.`);
+    const time = name => data[name].metadata?.timestamp || 0;
+    const draft = Object.keys(data).filter(name => name !== into).sort((a, b) => time(b) - time(a))[0];
+    const isAssigned = name => Object.values(data[name].commonValuesTab?.commonValuesCopiedBlocks || {}).some(cells => Object.values(cells || {}).some(ids => ids?.length));
+    const targets = [into, draft].filter(name => name && !isAssigned(name));
+    if (!targets.length) return tellUser('채울 버전이 없습니다.\n공통가치 배정이 이미 있습니다.');
+
+    const changes = {}, lines = [];
+    for (const name of targets) {
+        const blocks = {}, missing = [];
+        const put = (field, key, id) => { ((blocks[field] ||= {})[key] ||= []).push(id); };
+        const own = Object.values(data[name].coursesTab.courses);
+        let count = 0;
+        for (const [key, items] of Object.entries(wanted)) {
+            for (const [id, courseName] of Object.entries(items)) {
+                const course = own.find(c => c.id === id);
+                if (course) { put(course.subjectType, key, id); count++; } else missing.push(courseName);
+            }
+        }
+        for (const [key, names] of Object.entries(activities)) names.forEach(text => put('비교과', key, `extracurricular-${text}`));
+        const old = data[name].metadata || {};
+        Object.assign(changes, await getBackupChanges(name, 'overwrite'), {
+            [`versions/${name}/commonValuesTab/commonValuesCopiedBlocks`]: blocks,
+            [`versions/${name}/metadata/description`]: [old.description, note].filter(Boolean).join(' · ')
+        });
+        // 다른 창에 열어 둔 수정중이 모르고 덮어쓰지 않게 한다
+        if (name !== into) changes[`versions/${name}/metadata/timestamp`] = Date.now();
+        lines.push(`· ${name}: 교과목 배정 ${count}개, 비교과 ${Object.values(activities).flat().length}개${missing.length ? ` (없는 과목 ${missing.join(', ')})` : ''}`);
+    }
+    if (!await askUser(`공통가치 배정을 채울까요?\n${lines.join('\n')}\n\n교과목·매트릭스·이수모형은 바뀌지 않습니다.\n채우기 전 내용은 각 버전의 '기록'에 남습니다.`, { yes: '채우기' })) return;
+    await updateFirebase(changes);
+    history.replaceState(null, '', location.pathname);
+    await tellUser(`버전 ${targets.length}개에 공통가치 배정을 채웠습니다.\n확인을 누르면 새로 불러옵니다.`);
+    location.reload();
 }
 
 function checkImportLink() {
