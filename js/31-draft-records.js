@@ -91,32 +91,30 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ---------- 버전 관리 목록의 묶음 줄 ---------- */
-const openDraftGroups = new Set(); // 펼친 묶음. 가장 오래된 기록의 이름으로 적는다
+const openDraftGroups = new Map(); // 펴거나 접은 묶음. 가장 오래된 기록의 이름으로 적는다
 
-function createDraftGroup(names) {
-    const key = names.at(-1), current = names.includes(currentVersion), box = document.createElement('div');
-    const day = { year: 'numeric', month: 'numeric', day: 'numeric' }, [from, to] = [getSaveTime(key, day), getSaveTime(names[0], day)];
-    box.className = `draft-group${current ? ' current-version' : ''}`;
-    box.innerHTML = `
-        <div class="version-item-info">
-            수정중${current ? ' <b>현재</b>' : ''} · 기록 ${names.length}개${from ? ` · ${from === to ? to : `${from} ~ ${to}`}` : ''}
-        </div>
-        <div class="version-item-actions">
-            ${currentVersion === names[0] ? '' : '<button type="button" data-action="open" title="가장 최근 기록을 엽니다">열기</button>'}
-            <button type="button" data-action="toggle"></button>
-        </div>`;
-    const items = names.map(createVersionItem), toggle = box.querySelector('[data-action=toggle]');
+// working: 마지막 확정 뒤의 묶음. 가장 최근 기록을 앞에 크게 두고 앞선 기록만 접는다
+function createDraftGroup(names, working) {
+    const from = versions[names[0]].metadata?.startedFrom;
+    const first = working ? [createVersionItem(names[0], from ? `'${from}'에서 이어 고치는 중` : '고치는 중')] : [];
+    const rest = working ? names.slice(1) : names;
+    if (!rest.length) return first;
+    const key = names.at(-1), box = document.createElement('div');
+    box.className = `draft-group${working ? ' working' : ''}`;
+    box.innerHTML = '<button type="button" data-action="toggle"></button>';
+    const items = rest.map(name => createVersionItem(name)), toggle = box.firstChild;
+    items.at(-1).classList.add('last');
+    const isOpen = () => openDraftGroups.get(key) ?? rest.includes(currentVersion); // 보고 있는 기록이 든 묶음은 펴 둔다
     const show = () => {
-        const open = openDraftGroups.has(key);
+        const open = isOpen();
         items.forEach(item => item.classList.toggle('folded', !open));
-        toggle.textContent = open ? '기록 접기' : '기록 보기';
+        box.classList.toggle('open', open);
+        toggle.textContent = `${open ? '▾' : '▸'} ${working ? '이번에 고치며 남긴 앞선 기록' : '이 완성본이 나오기 전 작업'} ${rest.length}개`;
         toggle.setAttribute('aria-expanded', open);
     };
-    toggle.onclick = () => { openDraftGroups[openDraftGroups.has(key) ? 'delete' : 'add'](key); show(); };
-    const latest = box.querySelector('[data-action=open]');
-    if (latest) latest.onclick = () => restoreVersion(names[0]);
+    toggle.onclick = () => { openDraftGroups.set(key, !isOpen()); show(); };
     show();
-    return [box, ...items];
+    return [...first, box, ...items];
 }
 
 /* ---------- 매트릭스의 점을 칸 한가운데에 ----------

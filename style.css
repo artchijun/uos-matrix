@@ -7010,23 +7010,26 @@ body.fit .content.active { animation: none !important; }
 .version-status { padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; background: #fff1d6; color: #8a5300; }
 .version-status.final { background: #e0f3e5; color: #1d6f35; }
 
-/* 버전 관리의 탭 */
-.version-tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid #dfe5ec; }
-.version-tabs button { padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 14px; color: #555; cursor: pointer; }
-.version-tabs button span { font-size: 12px; color: #666; }
-.version-tabs button[aria-selected="true"] { border-bottom-color: #1f5fbf; font-weight: 700; color: #1f5fbf; }
-#versionList.hide-drafts :is(.version-item.draft:not(.archived), .draft-group:not(.current-version)), #versionList .version-item.folded { display: none; }
-/* 수정중은 확정본 사이의 작은 한 줄로만 */
-#versionList .draft-group { display: flex; align-items: center; gap: 10px; margin: -4px 0 4px 26px; padding: 1px 4px 1px 10px; border-left: 2px solid #dfe4ea; color: #7b8492; font-size: 12px; line-height: 1.6; }
-#versionList .draft-group.current-version { border-left-color: #1f5fbf; color: #3b4350; }
-.draft-group b { color: #1f5fbf; }
-#versionList .draft-group .version-item-info { flex: none; margin: 0; }
-#versionList .draft-group button { padding: 2px 4px; border: 0; background: none; color: #5b6472; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 버전 관리: 확정본은 한 칸, 그 전의 작업은 그 칸 아래에 붙인다 */
+#versionList .version-heading { margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: #5b6472; }
+#versionList .version-item { flex-wrap: wrap; gap: 4px 12px; padding: 10px 12px; cursor: pointer; }
+#versionList .version-item-name { margin-bottom: 2px; font-size: 15px; }
+#versionList .version-item-main { display: flex; align-items: center; gap: 6px; }
+#versionList .version-more { color: #5b6472; background: none; border: 1px solid transparent; }
+#versionList .version-more:hover { border-color: #ccd3dc; }
+#versionList .version-item-actions { flex: 0 0 100%; }
+#versionList .version-item:not(.expanded) .version-item-actions, #versionList .version-item.folded { display: none; }
+.version-status { white-space: nowrap; }
+.version-now { padding: 0 6px; font-size: 13px; color: #1f5fbf; white-space: nowrap; }
+#versionList .draft-group { margin: -11px 0 10px; border: 1px solid #dee2e6; border-radius: 0 0 8px 8px; background: #fafbfc; }
+#versionList .draft-group.open { margin-bottom: 0; border-radius: 0; }
+#versionList .draft-group button { width: 100%; padding: 7px 14px; border: 0; background: none; font: inherit; font-size: 13px; color: #4b5563; text-align: left; cursor: pointer; }
 #versionList .draft-group button:hover { color: #1f5fbf; }
-#versionList .version-item.draft { padding-block: 6px; }
-#versionList .version-item.draft .version-item-name { font-size: 13px; }
-.hide-drafts .draft-group [data-action=toggle] { display: none; }
-#versionList > .version-item.draft { margin-left: 24px; }
+#versionList .version-item:has(+ .draft-group) { border-radius: 8px 8px 0 0; }
+#versionList .draft-group ~ .version-item.draft:not(.archived) { margin: -1px 0 0; padding-left: 26px; border-radius: 0; background: #fafbfc; box-shadow: none; }
+#versionList .draft-group ~ .version-item.draft.last:not(.archived) { margin-bottom: 10px; border-radius: 0 0 8px 8px; }
+#versionList .version-item.draft .version-item-name { font-size: 14px; font-weight: 500; }
+#versionList .version-item.current-version:not(.archived) { background: #eef5fe; }
 
 /* 변경 이력 창의 기준 고르기 */
 #baselineBar { position: sticky; top: 0; z-index: 1; padding: 8px 12px; border-bottom: 1px solid #e0e0e0; background: #f4f7fb; font-size: 12px; color: #333; }
@@ -7074,15 +7077,6 @@ body.fit #matrixTable td:has(> .prior-name) > div { display: inline; margin: 0; 
 #autoSaveNote.failed { color: #b42318; font-weight: 700; }
 body:not(.is-editor) #autoSaveNote { display: none; }
 @media (max-width: 1150px) { #autoSaveNote:not(.failed) { display: none; } }
-#versionList > .version-item.draft:not(.archived) { margin: 0 0 2px 26px; padding: 4px 4px 4px 10px; border: 0; border-left: 2px solid #dfe4ea; border-radius: 0; background: none; box-shadow: none; }
-#versionList > .version-item.draft.current-version { border-left-color: #1f5fbf; background: #f1f6fd; }
-#versionList > .version-item.draft:not(.archived) .version-drag-handle { display: none; }
-.is-editor #versionList > .version-item.draft:not(.archived) .version-item-info { margin-left: 0; }
-#versionList > .version-item.draft .version-item-name { font-weight: 500; color: #3b4350; }
-#versionList > .version-item.draft :is(.version-item-description, .version-item-summary) { display: inline; font-size: 12px; color: #7b8492; }
-#versionList > .version-item.draft .version-item-description::after { content: " · "; }
-#versionList > .version-item.draft .version-item-actions .btn { height: 24px; min-height: 0; padding: 0 6px; font-size: 12px; font-weight: 400; color: #5b6472 !important; background: none !important; border: 0 !important; }
-#versionList > .version-item.draft .version-item-actions .btn:hover { color: #1f5fbf !important; text-decoration: underline; }
 /* 이전 과목명은 칸 너비를 넓히지 않는다. 넘치면 말줄임으로 */
 .course-block-original-name { contain: inline-size; width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* 학기 칸은 모두 같은 너비로 */

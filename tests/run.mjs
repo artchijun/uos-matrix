@@ -758,25 +758,34 @@ test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async (
     same(page.failed, [], '오류');
 });
 
-test('버전 관리는 확정과 수정중 포함 탭으로 나뉜다', async () => {
-    const [draft, final] = ['20260101_10:00:00 수정중', '20260101_10:00:05 확정'];
-    for (const [name, status] of [[draft, 'draft'], [final, 'final']]) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { status, timestamp: 1 } });
-    await api('PUT', 'versionList', [...await api('GET', 'versionList'), draft, final]);
+test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 나눠 보인다', async () => {
+    const [now, final, older, first] = ['20260103_10:00:00 수정중', '20260102_10:00:05 확정', '20260101_10:00:00 수정중', '20251231_10:00:00 확정'];
+    const time = { [now]: 4e12, [final]: 3e12, [older]: 2.9e12, [first]: 2.8e12 };
+    for (const name of [now, final, older, first]) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { status: name.endsWith('확정') ? 'final' : 'draft', timestamp: time[name], ...(name === now ? { startedFrom: final } : {}) } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), now, final, older, first]);
+    await api('PUT', 'versionOrder', [now, final, older, first, ...before().versionOrder || before().versionList]);
     const page = await openApp();
     await unlock(page);
     await page.evaluate(() => showVersionManager());
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.version-item')].filter(i => i.offsetHeight).map(i => i.dataset.versionName));
     let names = await shown();
-    yes(names.includes(final) && !names.includes(draft), `확정 탭: ${names}`);
+    same(names.slice(0, 2), [now, final], '맨 위');
+    yes(names.includes(first) && !names.includes(older), `접힌 작업: ${names}`);
+    same(await page.evaluate(() => [...document.querySelectorAll('.version-heading')].map(h => h.textContent)), ['지금 고치는 중', '완성본'], '제목');
+    yes((await page.textContent('.version-item .version-item-name')).includes(`'${final}'에서 이어 고치는 중`), '시작한 버전');
+    same(await page.evaluate(() => [...document.querySelectorAll('.version-item:not(.draft)')].every(i => i.querySelector('.version-status.final'))), true, '확정 딱지');
+    same(await page.locator('.version-now').count(), 1, '지금 보는 중은 한 곳');
     // 숨은 버전도 순서에서 빠지지 않는다
     await page.evaluate(() => saveVersionOrder());
-    yes((await api('GET', 'versionOrder')).includes(draft), '순서에서 빠졌다');
-    await page.click('.version-tabs [data-drafts=true]');
+    yes((await api('GET', 'versionOrder')).includes(older), '순서에서 빠졌다');
+    await page.locator('.draft-group [data-action=toggle]').first().click();
     names = await shown();
-    yes(names.includes(final) && !names.includes(draft), `접힌 묶음: ${names}`);
-    for (const button of await page.locator('.draft-group [data-action=toggle]').all()) await button.click();
-    names = await shown();
-    yes(names.includes(final) && names.includes(draft), `펼친 묶음: ${names}`);
+    yes(names.includes(older), `펼친 작업: ${names}`);
+    // 나머지 단추는 줄을 누르면 펼쳐진다
+    const line = page.locator(`.version-item[data-version-name="${final}"]`), compare = line.locator('[data-action=compare]');
+    same(await compare.isVisible(), false, '접힌 단추');
+    await line.locator('.version-item-name').click();
+    same(await compare.isVisible(), true, '펼친 단추');
     same(page.failed, [], '오류');
 });
 

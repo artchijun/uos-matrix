@@ -274,66 +274,70 @@ function isDraftVersion(name) {
     return status ? status === 'draft' : /^\d{8}_\d{2}:\d{2}(:\d{2})?$/.test(name);
 }
 
-/* 버전 관리의 탭: 확정 | 수정중 포함. 줄은 모두 그려 두고 숨기기만 한다. 끌어서 바꾼 순서를 저장할 때 숨은 버전이 빠지지 않게 하기 위해서다 */
-let showDraftVersions = false;
-
-function createVersionTabs(names) {
-    const groups = getVersionGroups(names), finals = groups.filter(group => !group.draft).length;
-    const tabs = document.createElement('div');
-    tabs.className = 'version-tabs';
-    tabs.setAttribute('role', 'tablist');
-    tabs.innerHTML = [[false, '확정', finals], [true, '수정중 포함', groups.length]].map(([drafts, label, count]) => `<button type="button" role="tab" data-drafts="${drafts}">${label} <span>${count}</span></button>`).join('');
-    const apply = () => {
-        document.getElementById('versionList').classList.toggle('hide-drafts', !showDraftVersions);
-        tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.drafts === String(showDraftVersions))));
-    };
-    tabs.onclick = event => {
-        const button = event.target.closest('button');
-        if (!button) return;
-        showDraftVersions = button.dataset.drafts === 'true';
-        apply();
-    };
-    apply();
-    return tabs;
+// 저장 시각이 이름인 수정중 기록은 날짜로 읽어 준다. 진짜 이름은 마우스를 올리면 보인다
+function getReadableName(name) {
+    const m = isDraftVersion(name) && name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중)?$/);
+    return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} 작업` : name;
 }
 
 // 버전 한 줄
-function createVersionItem(name) {
+// 한 줄에는 '열기'만 두고, 나머지 단추는 줄이나 '더보기'를 누르면 바로 아래에 펼친다. title: 이름 대신 크게 보일 말
+function createVersionItem(name, title = '') {
     const data = versions[name];
     const metadata = data.metadata || {};
     const isCurrent = name === currentVersion;
-    const archived = isArchived(name);
+    const archived = isArchived(name), draft = isDraftVersion(name);
     const saveDate = new Date(metadata.saveDate || metadata.timestamp || NaN);
-    const dateString = isNaN(saveDate) ? '' : saveDate.toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-    const count = (data.coursesTab?.courses || data.courses || []).length;
+    const dateString = isNaN(saveDate) ? '' : saveDate.toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    const count = Object.keys(data.coursesTab?.courses || data.courses || {}).length;
+    const start = title ? '' : describeStart(name), confirmed = getConfirmedAs(name);
+    const summary = [
+        metadata.description && escapeHtml(metadata.description), `교과목 ${count}개`, dateString && (title || getReadableName(name) === name) && `${dateString} 저장`,
+        metadata.savedBy && escapeHtml(metadata.savedBy), start && `<span class="started-from">${escapeHtml(start)}</span>`,
+        confirmed && `<b class="confirmed-as">'${escapeHtml(confirmed)}'(으)로 확정됨</b>`
+    ].filter(Boolean).join(' · ');
 
     const item = document.createElement('div');
-    item.className = `version-item${isCurrent ? ' current-version' : ''}${archived ? ' archived' : ''}`;
+    item.className = `version-item${isCurrent ? ' current-version' : ''}${archived ? ' archived' : ''}${draft ? ' draft' : ''}`;
     item.dataset.versionName = name;
-    item.classList.toggle('draft', isDraftVersion(name));
     item.innerHTML = `
-        ${archived ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
+        ${archived || draft ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
         <div class="version-item-info">
-            <div class="version-item-name">${escapeHtml(name)}${VERSION_STATUS[metadata.status] && !name.includes(VERSION_STATUS[metadata.status]) ? ` <span class="version-status ${metadata.status}">${VERSION_STATUS[metadata.status]}</span>` : ''}${isCurrent ? ' <span class="badge bg-success">현재</span>' : ''}</div>
-            ${metadata.description ? `<div class="version-item-description">${escapeHtml(metadata.description)}</div>` : ''}
-            <div class="version-item-summary">교과목 ${count}개${dateString ? ` · ${dateString} 저장` : ''}${metadata.savedBy ? ` · ${escapeHtml(metadata.savedBy)}` : ''}${describeStart(name) ? ` · <span class="started-from">${escapeHtml(describeStart(name))}</span>` : ''}${getConfirmedAs(name) ? ` · <b class="confirmed-as">'${escapeHtml(getConfirmedAs(name))}'(으)로 확정됨</b>` : ''}</div>
+            <div class="version-item-name" title="${escapeHtml(name)}">${escapeHtml(title || getReadableName(name))}${draft ? '' : ' <span class="version-status final">확정</span>'}</div>
+            <div class="version-item-summary">${summary}</div>
+        </div>
+        <div class="version-item-main">
+            ${isCurrent ? '<b class="version-now">지금 보는 중</b>' : '<button type="button" class="btn btn-sm btn-primary" data-action="open">열기</button>'}
+            <button type="button" class="btn btn-sm version-more" data-action="more"></button>
         </div>
         <div class="version-item-actions">
-            ${isCurrent ? '' : '<button class="btn btn-sm btn-primary" data-action="open">열기</button><button class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
-            <button class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">백업</button>
-            <button class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
-            ${isCurrent && !archived ? '' : `<button class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
-            <button class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
+            ${isCurrent ? '' : '<button type="button" class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
+            <button type="button" class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">백업</button>
+            <button type="button" class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
+            ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
+            <button type="button" class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
         </div>`;
+    const more = item.querySelector('[data-action=more]');
+    const expand = open => {
+        item.classList.toggle('expanded', open);
+        more.textContent = open ? '접기 ▴' : '더보기 ▾';
+        more.setAttribute('aria-expanded', open);
+    };
+    expand(isCurrent);
     const actions = {
         open: () => restoreVersion(name),
+        more: () => expand(!item.classList.contains('expanded')),
         compare: () => openVersionCompare(name),
         history: () => openVersionHistory(name),
         rename: () => openVersionRename(name),
         archive: () => setVersionsArchived([name], !archived),
         delete: () => deleteVersion(name)
     };
-    item.querySelectorAll('[data-action]').forEach(button => { button.onclick = actions[button.dataset.action]; });
+    item.onclick = event => {
+        const button = event.target.closest('button');
+        if (button) return actions[button.dataset.action]?.();
+        if (!event.target.closest('.version-item-actions, .version-drag-handle')) actions.more();
+    };
     return item;
 }
 
@@ -358,7 +362,6 @@ function renderVersionList() {
         return;
     }
     
-    versionList.appendChild(createVersionTabs(names.filter(name => !isArchived(name))));
     const tools = document.createElement('div');
     tools.className = 'version-tools';
     tools.innerHTML = '<button class="btn btn-sm" data-tool="compare">두 버전 비교</button>';
@@ -376,7 +379,14 @@ function renderVersionList() {
     }
     versionList.appendChild(tools);
     
-    getVersionGroups(names.filter(name => !isArchived(name))).forEach(group => versionList.append(...group.draft ? createDraftGroup(group.names) : [createVersionItem(group.names[0])]));
+    // 맨 위의 수정중은 지금 고치는 것이고, 확정본 아래의 수정중은 그 확정본이 나오기 전의 작업이다
+    const heading = text => versionList.appendChild(Object.assign(document.createElement('h3'), { className: 'version-heading', textContent: text }));
+    getVersionGroups(names.filter(name => !isArchived(name))).forEach((group, i, groups) => {
+        const working = !i && group.draft;
+        if (working) heading('지금 고치는 중');
+        else if (i === (groups[0].draft ? 1 : 0)) heading('완성본');
+        versionList.append(...group.draft ? createDraftGroup(group.names, working) : [createVersionItem(group.names[0])]);
+    });
     
     const archivedNames = names.filter(isArchived);
     if (archivedNames.length) {

@@ -85,9 +85,12 @@ async function fillCommonValues({ into, note, courses: wanted, activities }) {
     location.reload();
 }
 
-function checkImportLink() {
+let importing = false; // 신호가 겹쳐 와도 한 번만 묻고 넣는다
+async function checkImportLink() {
     const file = location.hash.match(/^#import=([\w-]+)$/)?.[1];
-    if (file) importVersions(file);
+    if (!file || importing) return;
+    importing = true;
+    try { await importVersions(file); } finally { importing = false; }
 }
 window.addEventListener('hashchange', checkImportLink);
 window.addEventListener('editoropen', checkImportLink); // 비밀번호를 넣어 편집이 열린 뒤 이어서 묻는다
