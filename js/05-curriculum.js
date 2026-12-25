@@ -1456,7 +1456,7 @@ function updateCoursesOrderFromDOM() {
 }
 
 // 이수모형 폰트 사이즈 조정 기능
-let currentCurriculumFontSize = parseInt(localStorage.getItem('currentCurriculumFontSize')) || 12;
+let currentCurriculumFontSize = parseInt(localStorage.getItem('curriculumFontSize13')) || 13;
 
 function increaseCurriculumFontSize() {
     if (currentCurriculumFontSize < 20) {
@@ -1517,7 +1517,7 @@ function updateCurriculumFontSize() {
     }
     
     // localStorage에 저장
-    // localStorage.setItem('currentCurriculumFontSize', currentCurriculumFontSize.toString());
+    // localStorage.setItem('curriculumFontSize13', currentCurriculumFontSize.toString());
     
     // 화살표 즉시 업데이트
     setTimeout(() => {

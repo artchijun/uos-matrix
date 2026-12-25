@@ -2454,7 +2454,7 @@ function toggleFullscreen() {
 // Excel 내보내기 (실제 엑셀 파일로 내보내기, 표 구조 보존)
 
 // 폰트 사이즈 조정 기능
-let currentFontSize = 12;
+let currentFontSize = 13;
 
 function increaseFontSize() {
     if (currentFontSize < 20) {

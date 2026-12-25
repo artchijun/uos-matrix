@@ -6656,11 +6656,11 @@ body.fit .charts-container > .chart-wrapper { position: relative; flex: 1 1 0 !i
 body.fit .charts-container .table-container { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden !important; }
 body.fit .charts-container > .chart-wrapper:first-child { flex-grow: 7 !important; }
 body.fit .charts-container > .chart-wrapper:last-child { flex-grow: 11 !important; }
-body.fit .charts-container .dist { flex: 1; min-height: 0; justify-content: space-evenly; gap: 1px; padding: 5px 12px; font-size: calc(var(--fit) + .5px); }
+body.fit .charts-container .dist { flex: 1; min-height: 0; justify-content: space-evenly; gap: 1px; padding: 5px 12px; font-size: var(--fit); }
 body.fit .charts-container .dist-row { flex: 0 1 26px; min-height: 0; }
 body.fit .charts-container .dist-bar { height: 82%; }
 body.fit .charts-container .dist-key { font-size: .92em; }
-body.fit #planCheck :is(p, li, b, summary), body.fit #criteriaCoverage .coverage-unmarked { font-size: calc(var(--fit) + .5px) !important; }
+body.fit #planCheck :is(p, li, b, summary), body.fit #criteriaCoverage .coverage-unmarked { font-size: var(--fit) !important; }
 body.fit #planCheck .check-item { margin: 0 12px; padding: 5px 0; }
 body.fit #planCheck .check-summary { padding: 0 12px 6px; }
 body.fit #criteriaCoverage .coverage-summary { gap: 6px; padding: 6px 12px; }
@@ -6809,7 +6809,7 @@ body.fit #commonValuesNetworkGraph:has(.value-years.wide) .value-detail > p { fo
 #distTip { position: fixed; z-index: 3000; max-width: min(380px, calc(100vw - 16px)); padding: 9px 12px; color: #fff; background: #2c3643; border-radius: 8px; font-size: 13px; line-height: 1.55; pointer-events: none; box-shadow: 0 6px 18px rgba(30, 45, 70, .28); }
 #distTip b { display: block; }
 
-body:not(.fit) #coursesTable :is(th, td) { font-size: 12px; }
+body:not(.fit) #coursesTable :is(th, td) { font-size: 13px; }
 
 /* ===== 팝업창 공통 모양 ===== */
 .modal { overflow: auto; background: rgba(20, 30, 45, .42); animation-duration: .15s; }
@@ -6843,7 +6843,7 @@ body .ask-dialog .btn-primary.danger { background: #b42318 !important; border-co
 body.fit #coursesTable td :is(.btn, .category-badge, .subject-type-badge) { line-height: 1.08 !important; }
 body.fit #matrixTable tbody td:nth-child(4), body.fit #coursesTable .course-title-cell { font-weight: 500; }
 /* 점이 줄 높이를 키우지 않게 해서 모든 줄의 높이를 같게 한다 */
-body.fit #matrix.active :is(.matrix-mark, .major-required-dot) { display: inline-block; width: auto; height: 1em; margin-block: -.2em; font-size: 1.12em !important; line-height: 1em; vertical-align: middle; }
+body.fit #matrix.active :is(.matrix-mark, .major-required-dot) { display: inline-block; width: auto; height: 1em; margin-block: -.2em; font-size: 1.12em !important; line-height: 1em; vertical-align: middle; position: relative; top: -.09em; }
 body.fit #coursesTable tbody tr:first-child td { padding-top: 2px !important; }
 .lens-row, .lens-column { position: fixed; z-index: 880; box-sizing: border-box; background: rgba(37, 99, 184, .1); pointer-events: none; }
 .lens-row { border-block: 1px solid rgba(37, 99, 184, .55); }

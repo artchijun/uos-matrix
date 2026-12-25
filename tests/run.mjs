@@ -61,6 +61,8 @@ async function openApp(options = {}) {
     await page.waitForTimeout(800);
     return page;
 }
+// 모든 탭을 '자동'(한 화면에 들어갈 때까지 글자를 줄임)으로
+const fitAll = page => page.evaluate(() => { document.querySelectorAll('.content').forEach(c => { fitManual[c.id] = 'auto'; }); scheduleFit(); });
 async function unlock(page, password = PASSWORD) {
     if (!await page.locator('#editLockDialog[open]').count()) await page.click('#editLockButton');
     await page.fill('#editLockPassword', password);
@@ -225,6 +227,7 @@ test('휴대폰에서 화면이 옆으로 넘치지 않는다', async () => {
 const DESKTOP = { viewport: { width: 1920, height: 950 } };
 test('컴퓨터에서 다섯 탭이 스크롤 없이 한 화면에 들어간다', async () => {
     const page = await openApp(DESKTOP);
+    await fitAll(page);
     for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis', 'drafts']) {
         await page.evaluate(t => showTab(t), tab);
         await page.waitForTimeout(700);
@@ -257,11 +260,20 @@ test('한 화면 맞춤은 표의 구성을 바꾸지 않고, 글자 크기를 �
     await page.evaluate(() => showTab('matrix'));
     await page.waitForTimeout(500);
     const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize));
-    const auto = await size();
+    same(await size(), 13, '기본 글자');
     for (let i = 0; i < 4; i++) await page.click('#fitFontUp');
-    yes(await size() >= auto + 3, '글자 키우기');
+    same(await size(), 17, '글자 키우기');
     await page.click('#fitFontValue');
-    yes(Math.abs(await size() - auto) < 0.3, '자동으로 돌아가기');
+    same(await size(), 13, '기본으로 돌아가기');
+    await page.click('#fitFontValue');
+    yes(await size() < 13 && await page.evaluate(() => !document.body.classList.contains('fit-over')), '자동은 한 화면에 들어간다');
+    await page.click('#fitFontValue');
+    same(await size(), 13, '다시 기본');
+    for (const tab of ['courses', 'curriculum', 'commonValues', 'analysis']) {
+        await page.evaluate(t => showTab(t), tab);
+        await page.waitForTimeout(400);
+        same(await page.evaluate(() => getComputedStyle(document.querySelector('.content.active table td')).fontSize), '13px', `${tab} 기본 글자`);
+    }
 });
 
 test('한 화면 맞춤에서도 교과목 단추가 가려지지 않는다', async () => {
@@ -456,7 +468,7 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
     yes(await page.locator('.tabs #fullscreen-text').isVisible(), '전체 화면을 나오면 탭 줄');
     await page.click('#fitToggle');
     await page.waitForTimeout(300);
-    same(await page.evaluate(() => getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize), '12px', '맞춤을 끈 글자');
+    same(await page.evaluate(() => getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize), '13px', '맞춤을 끈 글자');
     same(page.failed, [], '오류');
 });
 
@@ -483,6 +495,7 @@ test('지우기 전에 앱의 확인창으로 묻고, 취소하면 그대로 둔
 
 test('한 화면 맞춤은 화면 아래에 빈 자리를 남기지 않는다', async () => {
     const page = await openApp();
+    await fitAll(page);
     for (const [width, height] of [[1366, 768], [1744, 900], [1932, 1210]]) {
         await page.setViewportSize({ width, height });
         for (const tab of ['courses', 'matrix', 'curriculum', 'commonValues', 'analysis']) {
@@ -586,6 +599,7 @@ test('옮긴 과목마다 선이 하나씩 있고, 꺾은선은 과목을 지나
 
 test('한 화면 맞춤에서 가리킨 칸을 큰 글자로 보여 준다', async () => {
     const page = await openApp();
+    await fitAll(page);
     await page.evaluate(() => showTab('matrix'));
     await page.waitForTimeout(700);
     const cell = page.locator('#matrixTableBody td[data-current-value="1"]').first();

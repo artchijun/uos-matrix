@@ -1,21 +1,23 @@
 /* 한 화면 맞춤 (컴퓨터)
-   탭의 전체 내용이 스크롤 없이 보이도록 글자와 여백을 줄인다(style.css의 body.fit). 표의 구성은 원래 보기와 같다:
+   글자는 모든 탭에서 13px이 기본이고, 여백을 줄여 되도록 스크롤 없이 보이게 한다(style.css의 body.fit). 13px로 넘치면 스크롤한다.
+   글자 크기 숫자를 누르면 '자동'이 되어 한 화면에 들어갈 때까지 글자도 줄인다. 표의 구성은 원래 보기와 같다:
    줄과 칸의 순서, 합친 칸, 블록을 쌓는 방향을 바꾸지 않는다.
    --fit      표의 글자 크기(px)
    --fit-pad  칸의 위아래 여백(글자 크기의 배수). 글자가 충분히 큰데 자리가 남으면 여백을 늘린다
    가장 작은 글자로도 넘치거나 사용자가 글자를 키우면 스크롤되게 둔다. */
 
-const FIT_FONT = { min: 5, max: 12 }; // 기본은 12px, 들어가지 않을 때만 줄인다
+const FIT_BASE = 13; // 모든 탭의 기본 글자
+const FIT_FONT = { min: 5, max: FIT_BASE };
 const FIT_MANUAL = { min: 5, max: 22 };
 const FIT_PAD = { min: 0.01, max: 0.75 };
-// 이수모형은 줄이 적어 자리가 남는다. 칸 여백 대신 글자를 키워서 채운다
-const FIT_ROOMY = { curriculum: { font: { min: 5, max: 14 }, pad: { min: 0.01, max: 0.3 } } };
+// 이수모형은 여백을 넓히는 것보다 글자를 지키는 쪽이 낫다
+const FIT_ROOMY = { curriculum: { font: FIT_FONT, pad: { min: 0.01, max: 0.3 } } };
 const fitScreen = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
 let fitOn = true;
 let fitTimer = 0;
 const fitLast = {}; // 탭마다 지난번에 찾은 값
-let fitManual = {}; // 탭마다 사용자가 정한 글자 크기
-try { fitManual = JSON.parse(localStorage.getItem('fitFont')) || {}; } catch (e) { /* 모두 자동 */ }
+let fitManual = {}; // 탭마다 사용자가 정한 글자 크기. 없으면 FIT_BASE, 'auto'면 한 화면에 들어가는 크기
+try { fitManual = JSON.parse(localStorage.getItem('fitFont13')) || {}; } catch (e) { /* 모두 자동 */ }
 try { fitOn = localStorage.getItem('fitPage') !== 'off'; } catch (e) { /* 처음 값 */ }
 
 const isFitActive = () => fitOn && fitScreen.matches && !document.querySelector('.fullscreen-active');
@@ -27,21 +29,24 @@ function withoutFit(work) {
     try { return work(); } finally { if (had) document.body.classList.add('fit'); }
 }
 
-// 글자 크기를 직접 정한다. 탭마다 따로 기억하고, 가운데를 누르면 자동(한 화면에 들어가는 가장 큰 글자)으로 돌아간다
+// 글자 크기를 직접 정한다. 탭마다 따로 기억하고, 가운데를 누르면 기본 크기와 자동(한 화면에 들어가는 가장 큰 글자)을 오간다
+const getFitFont = id => (fitManual[id] === 'auto' ? 0 : fitManual[id] || FIT_BASE); // 0이면 자동
+
 function stepFitFont(step) {
-    const id = document.querySelector('.content.active')?.id, now = fitManual[id] || fitLast[id]?.font;
+    const id = document.querySelector('.content.active')?.id, now = getFitFont(id) || fitLast[id]?.font;
     if (!id || !now) return;
     if (step) fitManual[id] = Math.min(FIT_MANUAL.max, Math.max(FIT_MANUAL.min, step > 0 ? Math.floor(now + 1) : Math.ceil(now - 1)));
-    else delete fitManual[id];
-    try { localStorage.setItem('fitFont', JSON.stringify(fitManual)); } catch (e) { /* 이번에만 */ }
+    else if (fitManual[id]) delete fitManual[id];
+    else fitManual[id] = 'auto';
+    try { localStorage.setItem('fitFont13', JSON.stringify(fitManual)); } catch (e) { /* 이번에만 */ }
     fitPage();
 }
 
 function showFitFont(id, font) {
-    const manual = !!fitManual[id], value = document.getElementById('fitFontValue');
-    value.textContent = manual ? `${font}px` : `자동 ${Math.round(font * 10) / 10}px`;
+    const manual = Number(fitManual[id]) > 0, value = document.getElementById('fitFontValue');
+    value.textContent = fitManual[id] === 'auto' ? `자동 ${Math.round(font * 10) / 10}px` : `${font}px`;
     value.classList.toggle('manual', manual);
-    value.title = manual ? '누르면 한 화면에 맞는 크기로 돌아갑니다' : '한 화면에 들어가는 가장 큰 글자입니다';
+    value.title = fitManual[id] ? `누르면 기본 크기(${FIT_BASE}px)로 돌아갑니다` : '누르면 한 화면에 다 들어가도록 글자를 줄입니다';
     document.getElementById('fitFontDown').disabled = font <= FIT_MANUAL.min;
     document.getElementById('fitFontUp').disabled = font >= FIT_MANUAL.max;
 }
@@ -98,20 +103,20 @@ function fitPage() {
     body.style.setProperty('--fit-room', `${room}px`);
     // 지난번 값이 아직도 꼭 맞으면 그대로 쓴다
     const fontRange = FIT_ROOMY[tab.id]?.font || FIT_FONT, padRange = FIT_ROOMY[tab.id]?.pad || FIT_PAD, snug = FIT_ROOMY[tab.id] ? 0.16 : FIT_PAD.min;
-    const last = fitLast[tab.id];
+    const last = fitLast[tab.id], manual = getFitFont(tab.id);
     let next = last;
-    const stillBest = last && works(last.font, last.pad) && (last.pad < padRange.max ? !works(last.font, last.pad + 0.05) : last.font === fontRange.max);
+    const stillBest = manual || last && works(last.font, last.pad) && (last.pad < padRange.max ? !works(last.font, last.pad + 0.05) : last.font === fontRange.max);
     if (!stillBest) {
         const roomy = largest(fontRange, 0.15, v => works(v, snug)), font = Math.max(roomy, Math.min(FIT_FONT.max, largest(fontRange, 0.15, v => works(v, FIT_PAD.min))));
         next = fitLast[tab.id] = { font, pad: font > FIT_FONT.min ? largest(padRange, 0.02, v => works(font, v)) : FIT_PAD.min };
     }
-    const manual = fitManual[tab.id];
-    if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(FIT_PAD, 0.02, v => works(manual, v)) : FIT_PAD.min };
+    if (manual) next = { font: manual, pad: works(manual, FIT_PAD.min) ? largest(padRange, 0.02, v => works(manual, v)) : FIT_PAD.min };
     apply(next.font, next.pad);
     // 브라우저는 앞서 잰 글자 폭을 다시 써서 실제보다 한 줄 적게 잴 때가 있다. 표를 새로 배치해 확인하고, 넘치면 조금씩 줄인다
     const settle = () => { tables.forEach(t => { t.style.display = 'none'; }); void body.offsetHeight; tables.forEach(t => { t.style.display = ''; }); return fits(); };
-    for (let i = 0; !manual && !settle() && i < 8 && next.font > FIT_FONT.min; i++) {
-        next = fitLast[tab.id] = { font: Math.max(FIT_FONT.min, next.font - 0.15), pad: next.pad };
+    for (let i = 0; !settle() && i < 8 && (manual ? next.pad > FIT_PAD.min : next.font > FIT_FONT.min); i++) {
+        if (manual) next = { font: manual, pad: Math.max(FIT_PAD.min, next.pad - 0.03) };
+        else next = fitLast[tab.id] = { font: Math.max(FIT_FONT.min, next.font - 0.15), pad: next.pad };
         apply(next.font, next.pad);
     }
     body.classList.toggle('fit-over', !fits());

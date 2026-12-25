@@ -1134,7 +1134,7 @@ function hideDeleteZone() {
 }
 
 // 공통가치대응 탭 글씨크기 상태 변수
-let commonValuesFontSize = 12;
+let commonValuesFontSize = 13;
 
 function updateCommonValuesFontSize() {
     // CSS 변수로 폰트 크기 적용 (공통가치대응 탭에만 영향)
