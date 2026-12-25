@@ -26,17 +26,24 @@ function getVersionContent(name) {
 
 const criteriaMark = value => value === 0.5 ? '◐' : value > 0 ? '●' : '';
 
-function compareVersions(beforeName, afterName) {
-    const before = getVersionContent(beforeName);
-    const after = getVersionContent(afterName);
-    const partner = new Map(); // 뒤 과목 → 앞 과목
-    const left = new Map(before.courses.map(c => [c.id, c]));
+// 뒤 과목 → 앞 과목 짝. id가 같은 것부터, 나머지는 이름으로
+function pairCourses(beforeList, afterList) {
+    const partner = new Map();
+    const left = new Map(beforeList.map(c => [c.id, c]));
     const pair = (course, match) => { if (match) { partner.set(course, match); left.delete(match.id); } };
-    after.courses.forEach(c => pair(c, left.get(c.id)));
-    after.courses.filter(c => !partner.has(c)).forEach(c => {
+    afterList.forEach(c => pair(c, left.get(c.id)));
+    afterList.filter(c => !partner.has(c)).forEach(c => {
         pair(c, [...left.values()].find(o => o.courseName === c.courseName && o.yearSemester === c.yearSemester)
              || [...left.values()].find(o => o.courseName === c.courseName));
     });
+    return partner;
+}
+
+function compareVersions(beforeName, afterName) {
+    const before = getVersionContent(beforeName);
+    const after = getVersionContent(afterName);
+    const partner = pairCourses(before.courses, after.courses);
+    const paired = new Set(partner.values());
 
     const changed = [];
     after.courses.forEach(course => {
@@ -57,7 +64,7 @@ function compareVersions(beforeName, afterName) {
     return {
         before, after, changed,
         added: after.courses.filter(c => !partner.has(c)),
-        removed: [...left.values()]
+        removed: before.courses.filter(c => !paired.has(c))
     };
 }
 

@@ -719,13 +719,14 @@ function highlightChangeHistoryItem(courseId) {
     
     // 현재 diff summary 가져오기
     const diffSummary = getCurrentDiffSummary();
-    if (!diffSummary || diffSummary.length === 0) return;
+    if (!baselineVersion && !diffSummary?.length) return;
     
     // 해당 courseId와 일치하는 항목 찾기
     const historyItems = panelList.querySelectorAll('li');
     historyItems.forEach((item, index) => {
         const entry = diffSummary[index];
-        if (entry && entry.course && entry.course.id === courseId) {
+        const id = baselineVersion ? item.dataset.id : entry?.course?.id;
+        if (id === courseId) {
             // 하이라이트 적용
             item.classList.add('highlighted-history-item');
             item.style.backgroundColor = '#fff3cd';

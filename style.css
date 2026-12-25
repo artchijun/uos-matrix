@@ -7015,3 +7015,21 @@ body.fit .content.active { animation: none !important; }
 .version-tabs button span { font-size: 12px; color: #666; }
 .version-tabs button[aria-selected="true"] { border-bottom-color: #1f5fbf; font-weight: 700; color: #1f5fbf; }
 #versionList.hide-drafts .version-item.draft:not(.current-version, .archived) { display: none; }
+
+/* 변경 이력 창의 기준 고르기 */
+#baselineBar { position: sticky; top: 0; z-index: 1; padding: 8px 12px; border-bottom: 1px solid #e0e0e0; background: #f4f7fb; font-size: 12px; color: #333; }
+#baselineBar label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+#baselineBar select { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid #c3cdd9; border-radius: 6px; background: #fff; font: inherit; font-weight: 400; }
+#baselineBar p { margin: 8px 0 0; line-height: 1.5; }
+:is(#confirmLog, #changeHistoryPanelList.comparing) .confirm-type { flex: none; align-self: flex-start; padding: 0 6px; border-radius: 4px; background: #e3f0ff; color: #1558a6; }
+:is(#confirmLog, #changeHistoryPanelList.comparing) .confirm-type[data-type="추가"] { background: #e6f5ea; color: #1d6f35; }
+:is(#confirmLog, #changeHistoryPanelList.comparing) .confirm-type[data-type="삭제"] { background: #fdeaea; color: #a92a2a; }
+#changeHistoryPanelList.comparing li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 12px; font-size: 12px; line-height: 1.5; }
+#changeHistoryPanelList.comparing small { font-size: 11px; color: #666; }
+#changeHistoryPanelList.comparing i { color: #666; font-style: normal; }
+#changeHistoryPanel > div:has(> .comparing) { max-height: calc(100% - 52px) !important; }
+
+/* 매트릭스의 이전 과목명. 한 화면 맞춤에서는 옆에 붙여 행이 높아지지 않게 한다 */
+.prior-name { margin-top: 1px; color: #767676; font-size: .83em; line-height: 1.1; }
+body.fit #matrixTable td:has(> .prior-name) { width: auto !important; white-space: nowrap !important; }
+body.fit #matrixTable td:has(> .prior-name) > div { display: inline; margin: 0; white-space: nowrap; }

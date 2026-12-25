@@ -1678,7 +1678,7 @@ function renderMatrix() {
                     // 과목명이 변경된 경우
                     nameCell.innerHTML = `
                         <div style="line-height: 1.2;">${course.courseName}</div>
-                        <div style="font-size: 10px; color: #999; margin-top: 1px; line-height: 1;">
+                        <div class="prior-name">
                             (이전: ${initialCourse.courseName})
                         </div>
                     `;

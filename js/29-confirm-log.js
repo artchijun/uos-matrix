@@ -13,12 +13,12 @@ const CONFIRM_JOIN = 10 * 60 * 1000; // 하나씩 확정(✓)할 때 이 시간 
 function listPendingChanges(id) {
     const before = new Map(initialCourses.map(c => [c.id, c])), after = new Map(courses.map(c => [c.id, c]));
     const pick = c => !id || c.id === id;
-    const added = courses.filter(c => pick(c) && !before.has(c.id)).map(c => ({ type: '추가', name: c.courseName, detail: `${c.yearSemester} · ${c.credits}학점 · ${c.isRequired}` }));
-    const removed = initialCourses.filter(c => pick(c) && !after.has(c.id)).map(c => ({ type: '삭제', name: c.courseName, detail: `${c.yearSemester} · ${c.credits}학점 · ${c.isRequired}` }));
+    const added = courses.filter(c => pick(c) && !before.has(c.id)).map(c => ({ type: '추가', id: c.id, name: c.courseName, detail: `${c.yearSemester} · ${c.credits}학점 · ${c.isRequired}` }));
+    const removed = initialCourses.filter(c => pick(c) && !after.has(c.id)).map(c => ({ type: '삭제', id: c.id, name: c.courseName, detail: `${c.yearSemester} · ${c.credits}학점 · ${c.isRequired}` }));
     const edited = courses.filter(c => pick(c) && before.has(c.id)).map(c => {
         const old = before.get(c.id);
         const marks = tempMatrixData[c.id] || matrixData[c.id] || [], oldMarks = initialMatrixData[c.id] || [];
-        return { type: '수정', name: c.courseName, changes: [
+        return { type: '수정', id: c.id, name: c.courseName, changes: [
             ...CONFIRM_FIELDS.filter(([key]) => String(old[key] ?? '') !== String(c[key] ?? '')).map(([key, label]) => [label, String(old[key] ?? ''), String(c[key] ?? '')]),
             ...CRITERIA_NAMES.map((name, i) => [`${i + 1}. ${name}`, criteriaMark(oldMarks[i]), criteriaMark(marks[i])]).filter(([, a, b]) => a !== b)
         ] };
@@ -52,6 +52,12 @@ function setConfirmLog(log) {
     renderConfirmLog();
 }
 
+const changeValue = text => text === '' ? '<i>없음</i>' : escapeHtml(text.length > 24 ? `${text.slice(0, 24)}…` : text);
+
+// 바뀐 과목 한 줄. 기준 버전과 견줄 때도 쓴다
+const renderChangeLine = item => `<li data-id="${escapeHtml(item.id || '')}"><span class="confirm-type" data-type="${escapeHtml(item.type)}">${escapeHtml(item.type)}</span><div><b>${escapeHtml(item.name)}</b>${item.detail ? ` <small>${escapeHtml(item.detail)}</small>` : ''}${
+        (item.changes || []).map(([label, a, b]) => `<div><small>${escapeHtml(label)}</small> ${changeValue(a || '')} → <strong>${changeValue(b || '')}</strong></div>`).join('')}</div></li>`;
+
 function renderConfirmLog() {
     const list = document.getElementById('changeHistoryPanelList');
     if (!list) return;
@@ -61,12 +67,9 @@ function renderConfirmLog() {
         list.after(box);
     }
     box.hidden = !confirmLog.length;
-    const value = text => text === '' ? '<i>없음</i>' : escapeHtml(text.length > 24 ? `${text.slice(0, 24)}…` : text);
-    const line = item => `<li><span class="confirm-type" data-type="${escapeHtml(item.type)}">${escapeHtml(item.type)}</span><div><b>${escapeHtml(item.name)}</b>${item.detail ? ` <small>${escapeHtml(item.detail)}</small>` : ''}${
-        (item.changes || []).map(([label, a, b]) => `<div><small>${escapeHtml(label)}</small> ${value(a || '')} → <strong>${value(b || '')}</strong></div>`).join('')}</div></li>`;
     box.innerHTML = `<h4>지난 확정 기록</h4>${confirmLog.map((log, i) => {
         const items = log.items || [], count = ['수정', '추가', '삭제'].map(t => [t, items.filter(x => x.type === t).length]).filter(([, n]) => n);
         const when = new Date(log.at).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        return `<details${i ? '' : ' open'}><summary><b>${when}</b>${log.by ? ` · ${escapeHtml(log.by)}` : ''}<span>${count.map(([t, n]) => `${t} ${n}`).join(' · ')}</span></summary><ul>${items.map(line).join('')}</ul></details>`;
+        return `<details${i ? '' : ' open'}><summary><b>${when}</b>${log.by ? ` · ${escapeHtml(log.by)}` : ''}<span>${count.map(([t, n]) => `${t} ${n}`).join(' · ')}</span></summary><ul>${items.map(renderChangeLine).join('')}</ul></details>`;
     }).join('')}`;
 }

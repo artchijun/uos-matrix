@@ -12,6 +12,10 @@ let undoTimer = null;
 let undoPaused = false; // 저장하는 동안에는 자료가 정리되는 중간 모습이 기록되지 않게 멈춘다
 
 function captureEditState() {
+    return withOwnBaseline(readEditState);
+}
+
+function readEditState() {
     const version = versions[currentVersion] || {};
     return JSON.stringify({
         courses, initialCourses, deletedCoursesData, tempCourses,
@@ -29,6 +33,8 @@ function captureEditState() {
 }
 
 function restoreEditState(json) {
+    const compared = baselineVersion;
+    forgetBaselineVersion();
     const s = JSON.parse(json);
     ({
         courses, initialCourses, deletedCoursesData, tempCourses,
@@ -61,6 +67,7 @@ function restoreEditState(json) {
     renderMatrixExtraTable();
     toggleMatrixExtraTableEditMode();
     renderChangeHistoryPanel();
+    if (compared) setBaselineVersion(compared);
 }
 
 function resetUndo() {

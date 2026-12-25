@@ -245,9 +245,12 @@ async function saveCurrentVersion() {
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
 async function writeVersion(...args) {
     pauseUndo();
+    const compared = baselineVersion; // 다른 버전과 견주는 중이어도 원래 기준으로 저장한다
+    leaveBaselineVersion();
     try {
         return await writeVersionData(...args);
     } finally {
+        if (compared) setBaselineVersion(compared);
         rebaseUndo();
     }
 }
@@ -501,6 +504,7 @@ async function restoreVersion(versionName) {
         
         // 임시 저장소 초기화
         clearTempStorage();
+        forgetBaselineVersion();
         
         // 1. 교과목 관리 탭 데이터 복원 (깊은 복사 적용)
         if (versionData.coursesTab) {

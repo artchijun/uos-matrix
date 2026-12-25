@@ -712,6 +712,41 @@ test('버전 관리는 확정과 수정중 포함 탭으로 나뉜다', async ()
     same(page.failed, [], '오류');
 });
 
+test('변경 이력의 기준을 다른 버전으로 바꿔 보고, 저장에는 새어 들어가지 않는다', async () => {
+    const old = JSON.parse(JSON.stringify(FIXTURE.versions[VERSION])), other = '예전 버전';
+    const list = Object.values(old.coursesTab.courses), [renamed, gone] = list;
+    renamed.courseName = '예전 이름';
+    const key = Object.keys(old.coursesTab.courses).find(k => old.coursesTab.courses[k] === gone);
+    old.coursesTab.courses[key] = { ...gone, id: 'old-only', courseName: '없어진 과목' };
+    await api('PUT', `versions/${other}`, old);
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), other]);
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => { showTab('curriculum'); toggleChangeHistoryPanel(); });
+    const own = await page.evaluate(() => JSON.stringify([initialCourses, initialMatrixData]));
+    const start = await page.evaluate(() => listPendingChanges().length);
+    await page.selectOption('#baselineBar select', other);
+    const lines = await page.evaluate(() => [...document.querySelectorAll('#changeHistoryPanelList li')].map(li => li.textContent));
+    yes(lines.some(t => t.includes('예전 이름')) && lines.some(t => t.startsWith('삭제없어진 과목')) && lines.some(t => t.startsWith(`추가${gone.courseName}`)), `목록: ${lines}`);
+    yes((await page.textContent('#curriculumVersionText')).includes(other), '기준 이름');
+    same(await page.evaluate(() => hasUnsavedChanges()), false, '기준을 바꾼 것은 수정이 아니다');
+    // 견주는 동안 고치고 되돌리고 저장
+    await page.evaluate(() => { courses[3].credits = 9; recordUndo(); undoEdit(); });
+    same(await page.evaluate(() => [courses[3].credits === 9, baselineVersion]), [false, other], '되돌리기');
+    await page.evaluate(() => { courses[3].credits = 9; });
+    await page.evaluate(() => saveCurrentVersion());
+    const saved = await page.evaluate(() => { const v = versions[currentVersion]; return JSON.stringify([v.coursesTab.initialCourses, v.matrixTab.initialMatrixData]); });
+    yes(saved === own, '저장된 기준은 원래 것이어야 한다');
+    same(await page.evaluate(() => [baselineVersion, hasUnsavedChanges()]), [other, false], '저장 뒤');
+    await page.selectOption('#baselineBar select', '');
+    same(await page.evaluate(() => [listPendingChanges().length, JSON.stringify([initialCourses, initialMatrixData])]), [start + 1, own], '원래 기준');
+    // 다른 버전을 열면 기준은 처음으로
+    await page.selectOption('#baselineBar select', other);
+    await page.evaluate(v => restoreVersion(v), other);
+    same(await page.evaluate(() => baselineVersion), '', '버전을 열면');
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;

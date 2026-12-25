@@ -14,6 +14,10 @@ function effectiveMatrix() {
 }
 
 function takeDataSnapshot() {
+    return withOwnBaseline(readDataSnapshot);
+}
+
+function readDataSnapshot() {
     const version = versions[currentVersion] || {};
     return JSON.stringify([
         courses, initialCourses, deletedCoursesData, tempCourses, effectiveMatrix(), initialMatrixData,

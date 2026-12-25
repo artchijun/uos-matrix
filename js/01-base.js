@@ -568,6 +568,8 @@ function renderChangeHistoryPanel() {
     const panelList = document.getElementById('changeHistoryPanelList');
     const actionsDiv = document.getElementById('changeHistoryActions');
     if (!panelList) return;
+    panelList.classList.remove('comparing');
+    if (renderBaselinePanel()) return;
     
     let diffSummary = restoredVersionChangeHistory || getCurrentDiffSummary() || [];
     if (restoredVersionChangeHistory) {
@@ -843,6 +845,7 @@ async function handleChangeHistoryDelete(entry) {
 // 모든 변경사항 확정
 async function confirmAllChanges() {
     if (!requireEditor()) return;
+    if (baselineVersion) setBaselineVersion('');
     if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 '확정' 버전을 새로 만듭니다.\n\n변경 표시가 있는 지금 모습은 ${hasUnsavedChanges() ? "'수정중' 버전으로 함께 남습니다." : `'${currentVersion}' 버전에 그대로 남아 있습니다.`}`, { yes: '확정' })) {
         return;
     }
@@ -932,6 +935,7 @@ async function confirmAllChanges() {
 // 모든 변경사항 초기화 (원래 상태로 되돌리기)
 async function resetAllChanges() {
     if (!requireEditor()) return;
+    if (baselineVersion) setBaselineVersion('');
     if (!await askUser('모든 변경사항을 초기 상태로 되돌리시겠습니까?\n현재 변경사항은 모두 사라집니다.', { yes: '모두 되돌리기', danger: true })) {
         return;
     }
