@@ -34,6 +34,7 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Edit lock**: viewing is public, editing needs a password checked by `database.rules.json` (never in client code). Any new function that changes data must start with `if (!requireEditor()) return;`.
 
 - **Matrix keys**: `matrixData` and `initialMatrixData` are keyed by course `id`, never by name (two courses may share a name). Old versions in the database are keyed by name; `keyMatrixById()` converts them on load, and they are stored by id the next time they are saved.
+- **Criteria sets**: `CRITERIA_SETS` in `js/01-base.js` holds the accreditation criteria (2024: 18, 2018: 26). A version names its set in `matrixTab.criteriaSet` (missing = 2024); `useCriteria()` swaps `CRITERIA_NAMES`, `CRITERIA_GROUPS` and the matrix header on load. Never write 18 in code: use `CRITERIA_NAMES.length`, `emptyMarks()`, `getMarkClass()`.
 - **Undo** (`js/13-undo.js`): snapshot based. After each click/drop/input it compares `takeDataSnapshot()`; anything that function covers is undoable without extra code. New editable state must be added to `takeDataSnapshot()`, `captureEditState()` and `restoreEditState()`.
 - **Automatic backup** (`js/17-backup.js`): any code that overwrites or removes `versions/<name>` must spread `...await getBackupChanges(name, reason)` into the same `updateFirebase()` call, so the backup and the write succeed or fail together. Stored under `settings/backups` and `settings/backupIndex` (world-readable, like everything in `settings`), newest 20 per version.
 - **Plan checks** (`js/18-plan-check.js`): rules live in `getPlanChecks()`; add one `add()` line per rule. `fix` is for likely mistakes, `look` for things to review.
@@ -72,7 +73,7 @@ The application uses a tab-based interface with distinct responsibilities:
    - Real-time filtering and search
 
 2. **수행평가 매트릭스 (Performance Matrix)** - `showTab('matrix')`
-   - 18 performance criteria columns
+   - One column per performance criterion (see Criteria sets)
    - Inline cell editing with change tracking
    - Excel/PDF export with custom formatting
 

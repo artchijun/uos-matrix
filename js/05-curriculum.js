@@ -297,7 +297,7 @@ function calculateAndDisplayCredits() {
                         electiveTotal += credits;
                         if (credits > 0) {
                             const semesterCourses = activeCourses.filter(c => 
-                                c.yearSemester === key && c.isRequired === '선택'
+                                c.yearSemester === key && c.isRequired === '선택' && c.category !== '교양'
                             );
                             electiveCount += semesterCourses.length;
                         }
@@ -365,8 +365,8 @@ function getCurriculumCellId(course) {
         category = '이론';
     }
     
-    // 기술 카테고리의 세부 분류
-    if (category === '기술') {
+    // 기술 카테고리의 세부 분류. 매트릭스에서는 건축적사고여도 이수모형에서는 기술 줄에 놓는 필수과목(디지털미디어 등)은 techField를 적어 둔다
+    if (category === '기술' || (course.techField && course.isRequired === '필수' && category === '건축적사고')) {
         // 기술분야가 이미 설정되어 있으면 그것을 사용
         if (course.techField) {
             subCategory = course.techField;
@@ -661,7 +661,7 @@ function positionCourseTooltip(event, tooltip) {
 
 // 교과목 툴팁 HTML 생성 (diff 기반 상태표시 포함)
 function getCourseTooltipHTML(course) {
-    const matrixValues = matrixData[course.id] || new Array(18).fill(0);
+    const matrixValues = matrixData[course.id] || emptyMarks();
     const performanceCriteria = getPerformanceCriteria(matrixValues);
     
     // 변경 상태 확인

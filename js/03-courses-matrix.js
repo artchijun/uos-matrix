@@ -136,7 +136,7 @@ function handleMatrixCellClickSimple(cell) {
                 if (!course.matrixValues && matrixData[course.id]) {
                     course.matrixValues = [...matrixData[course.id]];
                 } else if (!course.matrixValues) {
-                    course.matrixValues = new Array(18).fill(0);
+                    course.matrixValues = emptyMarks();
                 }
             }
         }
@@ -157,7 +157,7 @@ function handleMatrixCellClickSimple(cell) {
     if (isDeleted && course.id && deletedCoursesData[course.id]) {
         // matrixValues가 없으면 초기화
         if (!deletedCoursesData[course.id].matrixValues) {
-            deletedCoursesData[course.id].matrixValues = new Array(18).fill(0);
+            deletedCoursesData[course.id].matrixValues = emptyMarks();
         }
         
         // 먼저 data-current-value 속성 확인
@@ -217,15 +217,7 @@ function handleMatrixCellClickSimple(cell) {
     }
     // 일반 과목은 카테고리별 색상
     else {
-        if (colIndex >= 0 && colIndex <= 3) {
-            markClass = 'matrix-mark-thinking';
-        } else if (colIndex >= 4 && colIndex <= 10) {
-            markClass = 'matrix-mark-design';
-        } else if (colIndex >= 11 && colIndex <= 15) {
-            markClass = 'matrix-mark-tech';
-        } else if (colIndex >= 16 && colIndex <= 17) {
-            markClass = 'matrix-mark-practice';
-        }
+        markClass = getMarkClass(colIndex);
     }
     
     // 초기 값 확인 (수정 흔적 표시용)
@@ -292,12 +284,12 @@ function handleMatrixCellClickSimple(cell) {
     
     
     // 매트릭스 데이터 업데이트
-    if (colIndex >= 0 && colIndex < 18) {
+    if (colIndex >= 0 && colIndex < CRITERIA_NAMES.length) {
         // 삭제된 과목인 경우 deletedCoursesData를 직접 업데이트
         if (isDeleted && course.id && deletedCoursesData[course.id]) {
             if (!deletedCoursesData[course.id].matrixValues) {
                 // 기존 값이 없으면 새로 생성
-                deletedCoursesData[course.id].matrixValues = new Array(18).fill(0);
+                deletedCoursesData[course.id].matrixValues = emptyMarks();
             }
             deletedCoursesData[course.id].matrixValues[colIndex] = newMatrixValue;
             
@@ -309,13 +301,13 @@ function handleMatrixCellClickSimple(cell) {
             if (!tempMatrixData[course.id]) {
                 // 기존 데이터가 있으면 복사, 없으면 새로 생성
                 tempMatrixData[course.id] = matrixData[course.id] ? 
-                    [...matrixData[course.id]] : new Array(18).fill(0);
+                    [...matrixData[course.id]] : emptyMarks();
             }
             tempMatrixData[course.id][colIndex] = newMatrixValue;
             
             // 실제 데이터에도 반영
             if (!matrixData[course.id]) {
-                matrixData[course.id] = new Array(18).fill(0);
+                matrixData[course.id] = emptyMarks();
             }
             matrixData[course.id][colIndex] = newMatrixValue;
         }
@@ -538,15 +530,7 @@ function handleMatrixCellClick(cell) {
     // 실제 매트릭스 컬럼 인덱스 계산 (첫 5개 컬럼 제외)
     const matrixColIndex = cellIndex - 5;
     
-    if (matrixColIndex >= 0 && matrixColIndex <= 3) {
-        markClass = 'matrix-mark-thinking';
-    } else if (matrixColIndex >= 4 && matrixColIndex <= 10) {
-        markClass = 'matrix-mark-design';
-    } else if (matrixColIndex >= 11 && matrixColIndex <= 15) {
-        markClass = 'matrix-mark-tech';
-    } else if (matrixColIndex >= 16 && matrixColIndex <= 17) {
-        markClass = 'matrix-mark-practice';
-    }
+    markClass = getMarkClass(matrixColIndex);
     
     // 순환 토글: 빈 값(0) → ●(1) → ◐(0.5) → 빈 값(0)
     if (currentValue === 0) {
@@ -569,17 +553,17 @@ function handleMatrixCellClick(cell) {
     
     
     // 임시 매트릭스 데이터 업데이트
-    if (matrixColIndex >= 0 && matrixColIndex < 18) {
+    if (matrixColIndex >= 0 && matrixColIndex < CRITERIA_NAMES.length) {
         if (!tempMatrixData[course.id]) {
             // 기존 데이터가 있으면 복사, 없으면 새로 생성
             tempMatrixData[course.id] = matrixData[course.id] ? 
-                [...matrixData[course.id]] : new Array(18).fill(0);
+                [...matrixData[course.id]] : emptyMarks();
         }
         tempMatrixData[course.id][matrixColIndex] = newMatrixValue;
         
         // 실제 데이터에도 반영 (임시 데이터는 버전 저장 시 사용)
         if (!matrixData[course.id]) {
-            matrixData[course.id] = new Array(18).fill(0);
+            matrixData[course.id] = emptyMarks();
         }
         matrixData[course.id][matrixColIndex] = newMatrixValue;
     }
@@ -703,15 +687,7 @@ function setMatrixCellValue(cell, value) {
     // 실제 매트릭스 컬럼 인덱스 계산 (첫 5개 컬럼 제외)
     const matrixColIndex = cellIndex - 5;
     
-    if (matrixColIndex >= 0 && matrixColIndex <= 3) {
-        markClass = 'matrix-mark-thinking';
-    } else if (matrixColIndex >= 4 && matrixColIndex <= 10) {
-        markClass = 'matrix-mark-design';
-    } else if (matrixColIndex >= 11 && matrixColIndex <= 15) {
-        markClass = 'matrix-mark-tech';
-    } else if (matrixColIndex >= 16 && matrixColIndex <= 17) {
-        markClass = 'matrix-mark-practice';
-    }
+    markClass = getMarkClass(matrixColIndex);
     
     if (value === 1) {
         displayContent = `<span class="matrix-mark ${markClass}">●</span>`;
@@ -720,18 +696,18 @@ function setMatrixCellValue(cell, value) {
     }
     
     // 매트릭스 데이터 업데이트
-    if (matrixColIndex >= 0 && matrixColIndex < 18) {
+    if (matrixColIndex >= 0 && matrixColIndex < CRITERIA_NAMES.length) {
         // 임시 저장소에 먼저 저장
         if (!tempMatrixData[course.id]) {
             // 기존 데이터가 있으면 복사, 없으면 새로 생성
             tempMatrixData[course.id] = matrixData[course.id] ? 
-                [...matrixData[course.id]] : new Array(18).fill(0);
+                [...matrixData[course.id]] : emptyMarks();
         }
         tempMatrixData[course.id][matrixColIndex] = value;
         
         // 실제 데이터에도 반영 (임시 데이터는 버전 저장 시 사용)
         if (!matrixData[course.id]) {
-            matrixData[course.id] = new Array(18).fill(0);
+            matrixData[course.id] = emptyMarks();
         }
         matrixData[course.id][matrixColIndex] = value;
     }
@@ -891,18 +867,18 @@ function handleMatrixCellEdit(cell, newValue, originalContent) {
     // 매트릭스 셀 수정 로그 출력
     
     // 매트릭스 데이터 업데이트 (임시 저장소와 실제 데이터 모두 업데이트)
-    if (colIndex >= 0 && colIndex < 18) {
+    if (colIndex >= 0 && colIndex < CRITERIA_NAMES.length) {
         // 임시 저장소에 먼저 저장
         if (!tempMatrixData[course.id]) {
             // 기존 데이터가 있으면 복사, 없으면 새로 생성
             tempMatrixData[course.id] = matrixData[course.id] ? 
-                [...matrixData[course.id]] : new Array(18).fill(0);
+                [...matrixData[course.id]] : emptyMarks();
         }
         tempMatrixData[course.id][colIndex] = newMatrixValue;
         
         // 실제 데이터에도 반영
         if (!matrixData[course.id]) {
-            matrixData[course.id] = new Array(18).fill(0);
+            matrixData[course.id] = emptyMarks();
         }
         matrixData[course.id][colIndex] = newMatrixValue;
     }
@@ -1202,7 +1178,7 @@ function renderCourses() {
         const isDeleted = deletedCourses.some(d => d.id === course.id); // 삭제된 과목인지 확인
         
         // 매트릭스 데이터 가져오기
-        const matrixValues = matrixData[course.id] || new Array(18).fill(0);
+        const matrixValues = matrixData[course.id] || emptyMarks();
         const performanceCriteria = getPerformanceCriteria(matrixValues);
         
         const row = tbody.insertRow();
@@ -1465,14 +1441,8 @@ function editCourse(index) {
     // 모달 제목 항상 '교과목 수정'
     document.querySelector('#courseModal .modal-header h2').textContent = '교과목 수정';
     // 수행평가기준 리스트 표시
-    const matrixValues = matrixData[course.id] || new Array(18).fill(0);
-    const criteriaNames = [
-        '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
-        '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
-        '건물시스템 통합설계', '건축과 도시설계', '연구기반 종합설계', '구조원리',
-        '구조시스템', '환경조절 시스템', '건축설비 시스템', '시공 및 건설관리',
-        '프로젝트수행과 건축사무소운영', '건축사법과 건축법 및 관계법령'
-    ];
+    const matrixValues = matrixData[course.id] || emptyMarks();
+    const criteriaNames = CRITERIA_NAMES;
     let listHtml = '<ul style="margin:0; padding-left:18px;">';
     let hasAny = false;
     matrixValues.forEach((value, idx) => {
@@ -1508,7 +1478,7 @@ async function deleteCourse(index) {
             deletedCoursesData[course.id].matrixValues = [...matrixData[course.id]];
         } else {
             // 매트릭스 데이터가 없으면 빈 배열로 초기화
-            deletedCoursesData[course.id].matrixValues = new Array(18).fill(0);
+            deletedCoursesData[course.id].matrixValues = emptyMarks();
         }
         
         // localStorage에 저장
@@ -1756,24 +1726,16 @@ function renderMatrix() {
                 // 삭제된 과목의 매트릭스 값이 없으면 초기화
                 if (!deletedCoursesData[course.id].matrixValues) {
                     // 기존 matrixData에서 가져오거나 새로 생성
-                    deletedCoursesData[course.id].matrixValues = matrixData[course.id] || new Array(18).fill(0);
+                    deletedCoursesData[course.id].matrixValues = matrixData[course.id] || emptyMarks();
                 }
                 matrixValues = deletedCoursesData[course.id].matrixValues;
             } else {
-                matrixValues = matrixData[course.id] || new Array(18).fill(0);
+                matrixValues = matrixData[course.id] || emptyMarks();
             }
             matrixValues.forEach((value, colIndex) => {
                 const cell = row.insertCell();
                 let markClass = '';
-                if (colIndex >= 0 && colIndex <= 3) {
-                    markClass = 'matrix-mark-thinking';
-                } else if (colIndex >= 4 && colIndex <= 10) {
-                    markClass = 'matrix-mark-design';
-                } else if (colIndex >= 11 && colIndex <= 15) {
-                    markClass = 'matrix-mark-tech';
-                } else if (colIndex >= 16 && colIndex <= 17) {
-                    markClass = 'matrix-mark-practice';
-                }
+                markClass = getMarkClass(colIndex);
                 
                 // 초기값 확인 (삭제된 점 흔적 표시용)
                 let initialValue = 0;
@@ -2073,7 +2035,7 @@ async function handleCourseSubmit(e) {
     if (editingIndex === -1) {
         courses.push(course);
         // 새 교과목에 대한 매트릭스 데이터 초기화
-        matrixData[course.id] = new Array(18).fill(0);
+        matrixData[course.id] = emptyMarks();
         // 추가 이력 기록
         addChangeHistory('추가', course.courseName, Object.keys(course).map(k => ({field: k, before: '', after: course[k]})));
         showToast('교과목이 추가되었습니다. 저장해야 반영됩니다.');
@@ -2092,7 +2054,7 @@ async function handleCourseSubmit(e) {
         }
         // 창에 없는 속성(기술분야 등)은 그대로 둔다
         courses[editingIndex] = { ...oldCourse, ...course };
-        if (course.category !== '기술') delete courses[editingIndex].techField;
+        if (course.category !== '기술' && !(course.category === '건축적사고' && course.isRequired === '필수')) delete courses[editingIndex].techField;
         showToast('교과목이 수정되었습니다. 저장해야 반영됩니다.');
         editingIndex = -1;
     }
@@ -2320,7 +2282,7 @@ window.onload = function() {
                     if (matrixData[course.id]) {
                         deletedCoursesData[course.id].matrixValues = [...matrixData[course.id]];
                     } else {
-                        deletedCoursesData[course.id].matrixValues = new Array(18).fill(0);
+                        deletedCoursesData[course.id].matrixValues = emptyMarks();
                     }
                 }
             }
@@ -2453,14 +2415,8 @@ function editCourseFromMatrix(course, isDeleted = false) {
     form.professor.value = course.professor || '';
     form.description.value = course.description || '';
     // 수행평가기준 리스트 표시 (editCourse와 동일하게)
-    const matrixValues = matrixData[course.id] || new Array(18).fill(0);
-    const criteriaNames = [
-        '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
-        '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
-        '건물시스템 통합설계', '건축과 도시설계', '연구기반 종합설계', '구조원리',
-        '구조시스템', '환경조절 시스템', '건축설비 시스템', '시공 및 건설관리',
-        '프로젝트수행과 건축사무소운영', '건축사법과 건축법 및 관계법령'
-    ];
+    const matrixValues = matrixData[course.id] || emptyMarks();
+    const criteriaNames = CRITERIA_NAMES;
     let listHtml = '<ul style="margin:0; padding-left:18px;">';
     let hasAny = false;
     matrixValues.forEach((value, idx) => {

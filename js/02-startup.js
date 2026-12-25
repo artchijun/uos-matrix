@@ -16,6 +16,7 @@ function restoreSelectedVersionData() {
         }
         
         // 2. 수행평가 매트릭스 탭 데이터 복원 (깊은 복사 적용)
+        useCriteria(v.matrixTab?.criteriaSet);
         if (v.matrixTab) {
             matrixData = v.matrixTab.matrixData ? 
                 JSON.parse(JSON.stringify(v.matrixTab.matrixData)) : {};
@@ -267,7 +268,7 @@ function initializeUI() {
     
     // 삭제된 과목에 매트릭스 값이 없으면 채운다
     Object.values(deletedCoursesData).forEach(course => {
-        if (!course.matrixValues) course.matrixValues = [...(matrixData[course.id] || new Array(18).fill(0))];
+        if (!course.matrixValues) course.matrixValues = [...(matrixData[course.id] || emptyMarks())];
     });
 
     loadDesignSettings();

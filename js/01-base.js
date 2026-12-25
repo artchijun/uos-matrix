@@ -233,26 +233,67 @@ let courses = [];
 
 
 // 수행평가 매트릭스 데이터
-// 구조: { "교과목명": [18개 컬럼의 값 배열] }
+// 구조: { "교과목명": [평가기준마다 하나씩, 값 배열] }
 // 값 의미: 0=없음, 0.5=◐(부분), 1=●(완전)
-// 컬럼 순서: 18개 수행평가 기준 (0~17 인덱스)
+// 컬럼 순서: CRITERIA_NAMES의 순서
 let matrixData = {};
 
 // 수행평가 기준 배열
-const performanceCriteria = [
-    'PO1', 'PO2', 'PO3', 'PO4',  // 건축적 사고 (0-3)
-    'PO5', 'PO6', 'PO7', 'PO8', 'PO9', 'PO10', 'PO11',  // 설계 (4-10)
-    'PO12', 'PO13', 'PO14', 'PO15', 'PO16',  // 기술 (11-15)
-    'PO17', 'PO18'  // 실무 (16-17)
-];
+const performanceCriteria = Array.from({ length: 40 }, (_, i) => `PO${i + 1}`);
 
-const CRITERIA_NAMES = [
-    '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
-    '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
-    '건물시스템 통합설계', '건축과 도시설계', '연구기반 종합설계', '구조원리',
-    '구조시스템', '환경조절 시스템', '건축설비 시스템', '시공 및 건설관리',
-    '프로젝트수행과 건축사무소운영', '건축사법과 건축법 및 관계법령'
-];
+/* 건축학교육인증 기준이 바뀌면 평가기준의 수와 이름도 바뀐다. 버전마다 matrixTab.criteriaSet에 어느 기준인지 적고, 없으면 2024년 기준이다.
+   이름과 묶음은 useCriteria()가 바꾸므로 18이라는 수를 코드에 직접 쓰지 않는다. */
+const CRITERIA_SETS = {
+    2024: {
+        groups: [['건축적사고', 4], ['설계', 7], ['기술', 5], ['실무', 2]],
+        joinAt: [1, 2, 4, 9, 15], // 아래 표의 세로선이 맞닿는 기준 (0부터)
+        names: ['건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
+            '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법', '건물시스템 통합설계', '건축과 도시설계', '연구기반 종합설계',
+            '구조원리', '구조시스템', '환경조절 시스템', '건축설비 시스템', '시공 및 건설관리',
+            '프로젝트수행과 건축사무소운영', '건축사법과 건축법 및 관계법령']
+    },
+    2018: {
+        groups: [['건축적사고', 6], ['설계', 10], ['기술', 6], ['실무', 4]],
+        joinAt: [2, 4, 7, 14, 21],
+        names: ['건축과 과학기술 및 예술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회', '인간행태와 공간', '지속가능한 건축과 도시',
+            '건축 소통능력', '형태 및 공간구성', '조사 및 분석', '대지 계획', '무장애 설계', '안전 및 피난 설계', '건물시스템 통합설계', '리모델링 설계', '건축과 도시설계', '종합 설계',
+            '구조원리와 시스템', '환경 조절 시스템', '건축 설비 시스템', '디지털 활용기술', '건축재료와 구성방법', '시공 및 건설관리',
+            '건축사의 책임과 직업윤리', '프로젝트 수행과 건축사의 역할', '건축사 사무소의 운영과 관리', '건축법 및 관계 법령']
+    }
+};
+let criteriaSet = '2024';
+let CRITERIA_NAMES = CRITERIA_SETS[criteriaSet].names;
+let CRITERIA_GROUPS = groupCriteria(criteriaSet); // [이름, 시작, 끝]
+
+function groupCriteria(id) {
+    let at = 0;
+    return CRITERIA_SETS[id].groups.map(([name, count]) => [name, at, at += count]);
+}
+
+const emptyMarks = () => new Array(CRITERIA_NAMES.length).fill(0);
+
+// 기준 번호가 속한 묶음의 색 이름
+function getMarkClass(index) {
+    return ['matrix-mark-thinking', 'matrix-mark-design', 'matrix-mark-tech', 'matrix-mark-practice'][CRITERIA_GROUPS.findIndex(([, from, to]) => index >= from && index < to)] || '';
+}
+
+// 버전을 열 때 그 버전의 평가기준으로 바꾼다. 매트릭스 머리글도 다시 그린다
+function useCriteria(id) {
+    id = CRITERIA_SETS[id] ? String(id) : '2024';
+    if (id === criteriaSet) return;
+    criteriaSet = id;
+    CRITERIA_NAMES = CRITERIA_SETS[id].names;
+    CRITERIA_GROUPS = groupCriteria(id);
+    const rows = document.querySelectorAll('#matrixTable thead tr');
+    const group = i => CRITERIA_GROUPS.findIndex(([, from, to]) => i >= from && i < to);
+    rows[0].cells[1].colSpan = CRITERIA_NAMES.length;
+    [...rows[1].cells].slice(5).forEach(th => th.remove());
+    rows[1].insertAdjacentHTML('beforeend', CRITERIA_GROUPS.map(([name, from, to], g) => `<th colspan="${to - from}" data-group="${g}">${name}</th>`).join(''));
+    rows[2].innerHTML = CRITERIA_NAMES.map((_, i) => `<th data-group="${group(i)}">${i + 1}</th>`).join('');
+    rows[3].innerHTML = CRITERIA_NAMES.map((name, i) => `<th data-group="${group(i)}">${name}</th>`).join('');
+    document.getElementById('matrixTable').classList.toggle('many-criteria', CRITERIA_NAMES.length > 18);
+    window.dispatchEvent(new Event('criteriachange'));
+}
 
 /* 매트릭스 값은 과목 id로 찾는다. 예전 버전은 과목명으로 저장되어 있어 읽을 때 id로 바꾼다.
    같은 이름의 과목이 둘이면 값을 각각 나눠 갖는다. 앞에 준 과목 목록이 먼저다. */
@@ -398,7 +439,7 @@ function getCurrentDiffSummary() {
                 if (matrixData[courseData.id]) {
                     courseData.matrixValues = [...matrixData[courseData.id]];
                 } else {
-                    courseData.matrixValues = new Array(18).fill(0);
+                    courseData.matrixValues = emptyMarks();
                 }
                 deletedCoursesData[id] = courseData;
                 // localStorage에 저장
@@ -429,11 +470,11 @@ function getCurrentDiffSummary() {
     // 매트릭스 변경사항 추가
     // 현재 courses에 있는 모든 과목의 매트릭스 데이터를 초기 데이터와 비교
     courses.forEach(course => {
-        const currentMatrix = matrixData[course.id] || new Array(18).fill(0);
-        const initialMatrix = initialMatrixData[course.id] || new Array(18).fill(0);
+        const currentMatrix = matrixData[course.id] || emptyMarks();
+        const initialMatrix = initialMatrixData[course.id] || emptyMarks();
         
         const matrixChanges = [];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < CRITERIA_NAMES.length; i++) {
             if (currentMatrix[i] !== initialMatrix[i]) {
                 const criteriaName = performanceCriteria[i];
                 const oldValueText = (initialMatrix[i] === 1 || initialMatrix[i] === 2) ? '●' : 
@@ -699,7 +740,7 @@ function handleChangeHistoryApply(entry) {
         // 매트릭스 수정 (임시): 현재 매트릭스 데이터를 초기 데이터로 확정
         if (entry.course && entry.course.courseName) {
             if (!initialMatrixData[entry.course.id]) {
-                initialMatrixData[entry.course.id] = new Array(18).fill(0);
+                initialMatrixData[entry.course.id] = emptyMarks();
             }
             // 현재 matrixData의 값을 initialMatrixData로 복사
             if (matrixData[entry.course.id]) {
@@ -765,7 +806,7 @@ async function handleChangeHistoryDelete(entry) {
             
             // matrixData를 원래 값으로 되돌림
             if (!matrixData[entry.course.id]) {
-                matrixData[entry.course.id] = new Array(18).fill(0);
+                matrixData[entry.course.id] = emptyMarks();
             }
             matrixData[entry.course.id][colIndex] = oldValue;
             
@@ -854,15 +895,7 @@ async function confirmAllChanges() {
                     const colIndex = cellIndex - 5;  // 첫 5개 컬럼 제외
                     
                     let markClass = '';
-                    if (colIndex >= 0 && colIndex <= 3) {
-                        markClass = 'matrix-mark-thinking';
-                    } else if (colIndex >= 4 && colIndex <= 10) {
-                        markClass = 'matrix-mark-design';
-                    } else if (colIndex >= 11 && colIndex <= 15) {
-                        markClass = 'matrix-mark-tech';
-                    } else if (colIndex >= 16 && colIndex <= 17) {
-                        markClass = 'matrix-mark-practice';
-                    }
+                    markClass = getMarkClass(colIndex);
                     
                     if (markClass && !mark.classList.contains(markClass)) {
                         mark.classList.add(markClass);

@@ -601,11 +601,41 @@ test('한 화면 맞춤에서 가리킨 칸을 큰 글자로 보여 준다', asy
     same(page.failed, [], '오류');
 });
 
+test('평가기준이 26개인 옛 버전도 열고 고치고 비교할 수 있다', async () => {
+    const old = JSON.parse(JSON.stringify(FIXTURE.versions[VERSION]));
+    const id = old.coursesTab.courses[0].id;
+    old.matrixTab.criteriaSet = '2018';
+    old.matrixTab.matrixData = old.matrixTab.initialMatrixData = Object.fromEntries(old.coursesTab.courses.map(c => [c.id, new Array(26).fill(0)]));
+    old.matrixTab.matrixData[id][3] = 1;
+    old.metadata.timestamp = 1;
+    await api('PUT', 'versions/옛 기준', old);
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), '옛 기준']);
+    const page = await openApp();
+    const heads = () => page.evaluate(() => [CRITERIA_NAMES.length, document.querySelectorAll('#matrixTable thead tr:nth-child(4) th').length, document.querySelector('#matrixTable tbody tr').querySelectorAll('td[data-col-index]').length]);
+    same(await heads(), [18, 18, 18], '지금 기준');
+    await page.evaluate(() => { showTab('matrix'); return restoreVersion('옛 기준'); });
+    await page.waitForTimeout(700);
+    same(await heads(), [26, 26, 26], '옛 기준');
+    same(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight > 1), false, '한 화면을 넘침');
+    const compared = await page.evaluate(v => compareVersions('옛 기준', v).changed.flatMap(x => x.criteria.map(c => c.label.replace(/^\d+\. /, ''))), VERSION);
+    yes(compared.every(name => ['세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회', '형태 및 공간구성', '건물시스템 통합설계', '건축과 도시설계', '시공 및 건설관리', '건축재료와 구성방법'].includes(name)), `이름이 다른 기준을 견주었다: ${compared}`);
+    await unlock(page);
+    await page.evaluate(k => { matrixData[k][25] = 1; }, id);
+    await save(page);
+    const saved = await api('GET', 'versions/옛 기준/matrixTab');
+    same([saved.criteriaSet, saved.matrixData[id].length, saved.matrixData[id][25]], ['2018', 26, 1], '저장');
+    await page.evaluate(v => restoreVersion(v), VERSION);
+    await page.waitForTimeout(500);
+    same(await heads(), [18, 18, 18], '되돌아온 기준');
+    same(page.failed, [], '오류');
+});
+
 /* ---------- 실행 ---------- */
 let stored;
 const before = () => stored;
 let failures = 0;
-for (const [name, run] of tests) {
+const chosen = tests.filter(([name]) => name.includes(process.env.ONLY || ''));
+for (const [name, run] of chosen) { // ONLY=낱말 이면 그 시험만
     await api('PUT', '', FIXTURE);
     stored = await api('GET', '');
     try {
@@ -619,5 +649,5 @@ for (const [name, run] of tests) {
 }
 await browser.close();
 server.close();
-console.log(failures ? `\n${tests.length}개 중 ${failures}개 실패` : `\n${tests.length}개 모두 통과`);
+console.log(failures ? `\n${chosen.length}개 중 ${failures}개 실패` : `\n${chosen.length}개 모두 통과`);
 process.exit(failures ? 1 : 0);

@@ -1,10 +1,8 @@
-/* 수행평가 기준 18개별 충족 분석 (분석 및 통계 탭)
+/* 수행평가 기준별 충족 분석 (분석 및 통계 탭)
    과목이 하나라도 ●나 ◐로 표시되어 있으면 담당 과목이 있는 것으로 본다. */
 
-const CRITERIA_GROUPS = [['건축적사고', 0, 4], ['설계', 4, 11], ['기술', 11, 16], ['실무', 16, 18]];
-
-function getCriteriaCoverage(courseList, matrix) {
-    return CRITERIA_NAMES.map((name, index) => {
+function getCriteriaCoverage(courseList, matrix, names = CRITERIA_NAMES) {
+    return names.map((name, index) => {
         const marked = courseList
             .map(course => ({ course, value: matrix[course.id]?.[index] || 0 }))
             .filter(x => x.value > 0)

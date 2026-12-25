@@ -369,6 +369,7 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
                 deletedCoursesData: typeof deletedCoursesData === 'object' ? JSON.parse(JSON.stringify(deletedCoursesData)) : {}
             },
             matrixTab: {
+                criteriaSet,
                 matrixData: typeof matrixData === 'object' ? JSON.parse(JSON.stringify(matrixData)) : {},
                 initialMatrixData: typeof initialMatrixData === 'object' ? JSON.parse(JSON.stringify(initialMatrixData)) : {},
         matrixTitleText: tempMatrixData._newTitle || versions[currentVersion]?.matrixTab?.matrixTitleText || '수행평가 매트릭스',
@@ -514,6 +515,7 @@ async function restoreVersion(versionName) {
         }
         
         // 2. 수행평가 매트릭스 탭 데이터 복원 (깊은 복사 적용)
+        useCriteria(versionData.matrixTab?.criteriaSet);
         if (versionData.matrixTab) {
             matrixData = versionData.matrixTab.matrixData ? 
                 JSON.parse(JSON.stringify(versionData.matrixTab.matrixData)) : {};

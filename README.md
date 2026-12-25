@@ -50,7 +50,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/12-value-graph.js` | 공통가치 버블 그래프 (원리는 파일 첫머리에 적어 둠) |
 | `js/13-undo.js` | 되돌리기·다시 하기 |
 | `js/14-compare.js` | 두 버전 비교 |
-| `js/15-criteria-coverage.js` | 수행평가 기준 18개별 충족 분석 |
+| `js/15-criteria-coverage.js` | 수행평가 기준별 충족 분석 |
 | `js/16-value-views.js` | 공통가치 보기 네 가지: 버블 그래프, 학년별 흐름, 분야별 흐름, 눌러서 배정 |
 | `js/17-backup.js` | 자동 백업, 저장 기록, 지운 버전 되살리기 |
 | `js/18-plan-check.js` | 개편안 자동 점검 |

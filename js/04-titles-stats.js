@@ -172,13 +172,7 @@ function cancelCurriculumCellEdit(cell, originalContent) {
 
 // 수행평가 기준 텍스트 생성
 function getPerformanceCriteria(matrixValues) {
-    const criteriaNames = [
-        '건축과 예술 및 과학기술', '세계 건축의 역사와 문화', '한국 건축과 전통', '건축과 사회',
-        '형태 및 공간구성', '대지와 외부공간 계획', '안전 설계', '건축재료와 구성방법',
-        '건물시스템 통합설계', '건축과 도시설계', '연구기반 종합설계', '구조원리',
-        '구조시스템', '환경조절 시스템', '건축설비 시스템', '시공 및 건설관리',
-        '프로젝트수행과 건축사무소운영', '건축사법과 건축법 및 관계법령'
-    ];
+    const criteriaNames = CRITERIA_NAMES;
     
     const activeCriteria = [];
     matrixValues.forEach((value, index) => {
@@ -243,7 +237,7 @@ function updateTableContent() {
         const originalIndex = courses.findIndex(c => c === course);
         
         // 매트릭스 데이터 가져오기
-        const matrixValues = matrixData[course.id] || new Array(18).fill(0);
+        const matrixValues = matrixData[course.id] || emptyMarks();
         const performanceCriteria = getPerformanceCriteria(matrixValues);
         
         const row = tbody.insertRow();
@@ -314,8 +308,8 @@ function sortCourses(column, direction) {
                 break;
             case 'performanceCriteria':
                 // 수행평가기준은 매트릭스 데이터 기반으로 정렬
-                const aMatrix = matrixData[a.id] || new Array(18).fill(0);
-                const bMatrix = matrixData[b.id] || new Array(18).fill(0);
+                const aMatrix = matrixData[a.id] || emptyMarks();
+                const bMatrix = matrixData[b.id] || emptyMarks();
                 const aCount = aMatrix.filter(v => v > 0).length;
                 const bCount = bMatrix.filter(v => v > 0).length;
                 aValue = aCount;

@@ -17,11 +17,11 @@ function addCompareExtra(label, data) {
 }
 
 function getVersionContent(name) {
-    if (name === SCREEN_VERSION) return { courses, matrix: matrixData };
+    if (name === SCREEN_VERSION) return { courses, matrix: matrixData, names: CRITERIA_NAMES };
     const v = compareExtras.get(name)?.data || versions[name] || {};
     const list = JSON.parse(JSON.stringify(v.coursesTab?.courses || v.courses || []));
     ensureCourseIds(list);
-    return { courses: list, matrix: keyMatrixById(v.matrixTab?.matrixData || v.matrixData, list) };
+    return { courses: list, matrix: keyMatrixById(v.matrixTab?.matrixData || v.matrixData, list), names: (CRITERIA_SETS[v.matrixTab?.criteriaSet] || CRITERIA_SETS[2024]).names };
 }
 
 const criteriaMark = value => value === 0.5 ? '◐' : value > 0 ? '●' : '';
@@ -47,8 +47,10 @@ function compareVersions(beforeName, afterName) {
             .map(([key, label]) => ({ label, before: String(old[key] ?? ''), after: String(course[key] ?? '') }));
         const oldMarks = before.matrix[old.id] || [];
         const newMarks = after.matrix[course.id] || [];
-        const criteria = CRITERIA_NAMES
-            .map((label, i) => ({ label: `${i + 1}. ${label}`, before: criteriaMark(oldMarks[i]), after: criteriaMark(newMarks[i]) }))
+        // 평가기준이 다른 버전끼리는 이름이 같은 기준만 견준다
+        const criteria = after.names
+            .map((label, i) => ({ label: `${i + 1}. ${label}`, at: before.names.indexOf(label), after: criteriaMark(newMarks[i]) })).filter(c => c.at >= 0)
+            .map(c => ({ ...c, before: criteriaMark(oldMarks[c.at]) }))
             .filter(c => c.before !== c.after);
         if (fields.length || criteria.length) changed.push({ course, fields, criteria });
     });
@@ -76,7 +78,7 @@ function renderComparison() {
         ['총학점', c => sum(c.courses)],
         ['전공필수', c => c.courses.filter(x => x.category !== '교양' && x.isRequired === '필수').length],
         ['전공선택', c => c.courses.filter(x => x.category !== '교양' && x.isRequired === '선택').length],
-        ['담당 과목 없는 기준', c => getCriteriaCoverage(c.courses, c.matrix).filter(x => !x.courses.length).length]
+        ['담당 과목 없는 기준', c => getCriteriaCoverage(c.courses, c.matrix, c.names).filter(x => !x.courses.length).length]
     ];
     const change = (items, side) => items.map(x => `<div><span class="compare-label">${escapeHtml(x.label)}</span> ${x[side] ? `<b>${escapeHtml(x[side])}</b>` : '<span class="compare-none">없음</span>'}</div>`).join('');
     const rows = [
@@ -90,7 +92,7 @@ function renderComparison() {
             const [a, b] = [count(result.before), count(result.after)];
             return `<div><span>${label}</span><b>${a === b ? a : `${a} → ${b}`}</b></div>`;
         }).join('')}</div>
-        <p class="compare-summary">추가 ${result.added.length} · 삭제 ${result.removed.length} · 변경 ${result.changed.length}</p>
+        <p class="compare-summary">추가 ${result.added.length} · 삭제 ${result.removed.length} · 변경 ${result.changed.length}${result.before.names === result.after.names ? '' : `<br>평가기준이 달라(${result.before.names.length}개 → ${result.after.names.length}개) 이름이 같은 기준만 비교했습니다.`}</p>
         ${rows.length ? `<table class="compare-table">
             <thead><tr><th>상태</th><th>과목</th><th>앞 버전</th><th>뒤 버전</th></tr></thead>
             <tbody>${rows.map(([type, label, name, a, b]) => `<tr><td><span class="compare-tag ${type}">${label}</span></td><td>${escapeHtml(name)}</td><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody>

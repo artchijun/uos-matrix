@@ -6984,3 +6984,11 @@ body.fit .content.active { animation: none !important; }
 #curriculum .course-block.ghost :is(.course-block-title, .course-block-info) { color: #999 !important; }
 #curriculum .course-block.ghost:is(:hover, .arrow-hover) { border-color: #707070 !important; }
 #curriculum .course-block.ghost:is(:hover, .arrow-hover) :is(.course-block-title, .course-block-info) { color: #555 !important; }
+
+/* 옛 인증기준(26개)처럼 기준 수가 다른 버전의 매트릭스 머리글. 묶음 색은 18개일 때와 같다 */
+.matrix-table.matrix-table thead tr th[data-group][data-group] { color: #333 !important; font-weight: 400 !important; font-size: 14px; }
+.matrix-table.matrix-table thead tr th[data-group="0"][data-group] { background: #e3f2fd !important; }
+.matrix-table.matrix-table thead tr th[data-group="1"][data-group] { background: #ffebee !important; }
+.matrix-table.matrix-table thead tr th[data-group="2"][data-group] { background: #fff3e0 !important; }
+.matrix-table.matrix-table thead tr th[data-group="3"][data-group] { background: #e8f5e8 !important; }
+.matrix-table.many-criteria :is(th, td):nth-child(n+6):nth-last-child(n+2) { width: 3.85% !important; min-width: 0; }
