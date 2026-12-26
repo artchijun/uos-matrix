@@ -132,7 +132,7 @@ test('이름을 붙일 때 이미 있는 이름은 막고, 백업 단추는 없�
     await page.evaluate(() => { courses[3].courseName = '또 바뀜'; });
     await page.evaluate(() => saveCurrentVersion());
     await page.click('#draftRecordButton');
-    await page.click('#draftRecords [data-rename]');
+    await page.click('#draftRecords li:has([aria-current]) [data-rename]');
     await nameIt(page, '둘째 안');
     same(await page.evaluate(() => [currentVersion, versions['새 이름'].coursesTab.courses[3].courseName, versions['둘째 안'].coursesTab.courses[3].courseName, hasUnsavedChanges()]), ['둘째 안', '바뀐 과목', '또 바뀜', false], '둘째 안');
     await page.evaluate(() => showVersionManager());
@@ -961,10 +961,11 @@ test('이름을 붙인 기록은 안이 되고, 안과 확정본을 서로 바�
     same([await status(), await page.evaluate(() => [isDraftVersion('회의안'), hasUnsavedChanges()])], ['draft', [true, false]], '저장');
     await page.evaluate(() => showVersionManager());
     const line = page.locator('.version-item[data-version-name="회의안"]');
-    same(await line.locator('.version-item-name').innerText(), '회의안 안', '딱지');
+    await page.click('.version-item.working [data-action=records]'); // 지금 고치는 것의 기록은 위쪽 창에서 다룬다
     const content = await api('GET', 'versions/회의안/coursesTab');
-    await line.locator('[data-action=status]').click();
+    await page.click('#draftRecords [data-final="회의안"]');
     await page.waitForTimeout(500);
+    await page.evaluate(() => showVersionManager());
     same([await status(), await line.locator('.version-status').innerText(), await page.evaluate(() => [listPendingChanges().length, hasUnsavedChanges()])], ['final', '확정', [0, false]], '확정본으로');
     await line.locator('[data-action=status]').click();
     await page.waitForTimeout(500);
@@ -1013,7 +1014,8 @@ test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 �
     same(names.slice(0, 2), [now, final], '맨 위');
     yes(names.includes(first) && !names.includes(older), `접힌 작업: ${names}`);
     same(await page.evaluate(() => [...document.querySelectorAll('.version-heading')].map(h => h.textContent)), ['지금 고치는 중', '확정본'], '제목');
-    yes((await page.textContent('.version-item .version-item-name')).includes(`'${final}'에서 이어 고치는 중`), '시작한 버전');
+    yes((await page.textContent('.version-item .version-item-name')).includes(`${final}에서 이어 고치는 중`), '시작한 버전');
+    same(await page.evaluate(() => [document.querySelector('.version-item.working').dataset.versionName, document.querySelectorAll('.version-item.working').length]), [now, 1], '지금 고치는 것은 한 줄');
     same(await page.evaluate(() => [...document.querySelectorAll('.version-item:not(.draft)')].every(i => i.querySelector('.version-status.final'))), true, '확정 딱지');
     same(await page.locator('.version-now').count(), 1, '지금 보는 중은 한 곳');
     // 숨은 버전도 순서에서 빠지지 않는다
@@ -1249,8 +1251,8 @@ test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름
     await edit(3);
     now = await autos();
     same(now.length, 1, '새 저장 전 작업');
-    await page.evaluate(() => showVersionManager());
-    await page.click('.version-item.pending [data-action=discard]');
+    await page.evaluate(() => toggleDraftRecords(true));
+    await page.click('#draftRecords [data-pending=discard]');
     await page.waitForTimeout(900);
     same([await autos(), await page.evaluate(() => [currentVersion, hasUnsavedChanges()]), !!(await api('GET', `settings/backupIndex/${now[0][0]}`))], [[], [final, false], true], '버리기');
     // 되살리면 보통 기록이다
@@ -1292,7 +1294,13 @@ test('수정중 기록마다 어느 버전에서 시작했는지 남는다', asy
     await page.evaluate(() => renameVersion('A 확정', '2027 최종', ''));
     same([await start(first), await start(second)], ['2027 최종', 'B 확정'], '이름 바꾸기');
     await page.click('#draftRecordButton');
-    same(await page.locator('#draftRecords .started-from').allInnerTexts(), ["'2027 최종'에서 시작", "'B 확정'에서 시작", "'2027 최종'에서 시작"], '창');
+    same(await page.locator('#draftRecords .started-from').allInnerTexts(), ["'B 확정'에서 시작"], '묶음과 다른 시작만 적는다');
+    // 긴 저장 이름 대신 버전 이름과 기록 번호로 부르고, 기록은 위쪽 창에서 지운다
+    same(await page.evaluate(() => [document.getElementById('currentVersion').textContent, document.getElementById('curriculumVersionText').textContent]), ['2027 최종에서 이어 고치는 중', '2027 최종에서 이어 고치는 중 · 기록 4'], '이름'); // 시험 자료에 옛 기록이 하나 더 있다
+    page.accept = true;
+    await page.click(`#draftRecords [data-delete="${third}"]`);
+    await page.waitForTimeout(900);
+    same([await page.evaluate(() => currentVersion), await api('GET', `versions/${third}`), await page.locator('#draftRecords li').count()], [second, null, 3], '기록 삭제');
     same(page.failed, [], '오류');
 });
 

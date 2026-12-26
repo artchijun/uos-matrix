@@ -202,7 +202,7 @@ function init() {
             // 버전 표시 업데이트
             const versionElement = document.getElementById('currentVersion');
             if (versionElement) {
-                versionElement.textContent = currentVersion || '기본';
+                versionElement.textContent = getMainName();
             }
         }
         

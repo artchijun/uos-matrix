@@ -285,8 +285,8 @@ function getReadableName(name) {
 }
 
 // 버전 한 줄
-// 한 줄에는 '열기'와 '삭제'만 두고, 나머지 단추는 줄이나 '더보기'를 누르면 바로 아래에 펼친다. title: 이름 대신 크게 보일 말
-function createVersionItem(name, title = '') {
+// 한 줄에는 '열기'와 '삭제'만 두고, 나머지 단추는 줄이나 '더보기'를 누르면 바로 아래에 펼친다.
+function createVersionItem(name) {
     const data = versions[name];
     const metadata = data.metadata || {};
     const isCurrent = name === currentVersion;
@@ -294,9 +294,9 @@ function createVersionItem(name, title = '') {
     const saveDate = new Date(metadata.saveDate || metadata.timestamp || NaN);
     const dateString = isNaN(saveDate) ? '' : saveDate.toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
     const count = Object.keys(data.coursesTab?.courses || data.courses || {}).length;
-    const start = title ? '' : describeStart(name), confirmed = getConfirmedAs(name);
+    const start = describeStart(name), confirmed = getConfirmedAs(name);
     const summary = [
-        metadata.description && escapeHtml(metadata.description), `교과목 ${count}개`, dateString && (title || getReadableName(name) === name) && `${dateString} 저장`,
+        metadata.description && escapeHtml(metadata.description), `교과목 ${count}개`, dateString && getReadableName(name) === name && `${dateString} 저장`,
         metadata.savedBy && escapeHtml(metadata.savedBy), start && `<span class="started-from">${escapeHtml(start)}</span>`,
         confirmed && `<b class="confirmed-as">'${escapeHtml(confirmed)}'(으)로 확정됨</b>`
     ].filter(Boolean).join(' · ');
@@ -307,7 +307,7 @@ function createVersionItem(name, title = '') {
     item.innerHTML = `
         ${archived || draft && !isNamedProposal(name) ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
         <div class="version-item-info">
-            <div class="version-item-name" title="${escapeHtml(name)}">${escapeHtml(title || getReadableName(name))}${draft ? isNamedProposal(name) ? ' <span class="version-status">안</span>' : '' : ' <span class="version-status final">확정</span>'}</div>
+            <div class="version-item-name" title="${escapeHtml(name)}">${escapeHtml(getReadableName(name))}${draft ? isNamedProposal(name) ? ' <span class="version-status">안</span>' : '' : ' <span class="version-status final">확정</span>'}</div>
             <div class="version-item-summary">${summary}</div>
         </div>
         <div class="version-item-main">
@@ -554,7 +554,7 @@ function setupVersionDragAndDrop() {
     const versionItems = versionList.querySelectorAll('.version-item:not(.archived)');
     
     versionItems.forEach(item => {
-        item.draggable = isEditor;
+        item.draggable = isEditor && !item.classList.contains('working');
         item.addEventListener('dragstart', function(e) {
             draggedItem = this;
             this.style.opacity = '0.5';
@@ -619,7 +619,7 @@ async function saveVersionOrder() {
     if (!versionList) return;
     
     const versionItems = versionList.querySelectorAll('.version-item');
-    const order = Array.from(versionItems).map(item => item.dataset.versionName);
+    const order = Array.from(versionItems).flatMap(item => item.dataset.records ? JSON.parse(item.dataset.records) : item.dataset.versionName);
     
     // 메모리에 저장
     window.versionOrder = order;

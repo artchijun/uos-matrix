@@ -9,13 +9,13 @@
 function updateVersionDisplay() {
     const versionElement = document.getElementById('currentVersion');
     if (versionElement) {
-        versionElement.textContent = currentVersion || '기본';
+        versionElement.textContent = getMainName();
     }
     
     // 매트릭스 버전 텍스트도 업데이트
     const matrixVersionText = document.getElementById('matrixVersionText');
     if (matrixVersionText) {
-        matrixVersionText.textContent = currentVersion || '기본';
+        matrixVersionText.textContent = getFullLabel();
     }
     
     console.log('현재 버전:', currentVersion);
@@ -126,7 +126,7 @@ function loadAllVersions() {
 function updateCurrentVersionDisplay() {
     const versionElement = document.getElementById('currentVersion');
     if (versionElement) {
-        versionElement.textContent = currentVersion;
+        versionElement.textContent = getMainName();
     }
     updateAllVersionLabels();
 }
@@ -622,7 +622,7 @@ async function restoreVersion(versionName) {
         updateAllVersionLabels();
         updateCurrentVersionDisplay();
         
-        showToast(`'${versionName}' 버전을 열었습니다.`);
+        showToast(isDraftVersion(versionName) ? `열었습니다: ${describeRecord(versionName)}` : `'${versionName}' 버전을 열었습니다.`);
         
         // 현재 활성화된 탭 유지 (탭 전환 제거)
         // 현재 탭에 시각적 피드백만 추가
@@ -654,12 +654,13 @@ async function restoreVersion(versionName) {
 }
 
 // 버전 삭제
-async function deleteVersion(versionName) {
+async function deleteVersion(versionName, next) {
     if (!requireEditor()) return;
-    if (!await askUser(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
+    const label = isDraftVersion(versionName) ? describeRecord(versionName) : versionName;
+    if (!await askUser(`'${label}'을(를) 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
         return;
     }
-    if (await removeVersion(versionName)) showToast(`'${versionName}' 버전이 삭제되었습니다.`);
+    if (await removeVersion(versionName, next)) showToast(`삭제했습니다: ${label}`);
 }
 
 // 묻지 않고 지운다. next: 보고 있던 버전이면 그다음에 열 버전. 지운 내용은 '지운 버전'에 남는다
@@ -697,13 +698,13 @@ async function removeVersion(versionName, next) {
 
 // 버전명 라벨 동기화 함수
 function updateAllVersionLabels() {
-    const version = currentVersion || '기본';
+    const version = getFullLabel() + getBaselineNote();
     const matrixLabel = document.getElementById('matrixVersionText');
     const curriculumLabel = document.getElementById('curriculumVersionText');
     const commonValuesLabel = document.getElementById('commonValuesVersionText');
     if (matrixLabel) matrixLabel.textContent = version;
     if (curriculumLabel) curriculumLabel.textContent = version;
-    if (commonValuesLabel) commonValuesLabel.textContent = version;
+    if (commonValuesLabel) commonValuesLabel.textContent = getFullLabel();
 }
 
 // 복원 후 새로고침 시 restoredVersionChangeHistory를 null로 초기화

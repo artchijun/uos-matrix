@@ -70,7 +70,7 @@ function rebuildMatrixChanges() {
 // 이 수정중 안의 기록들. 최신이 앞
 const getSiblings = () => { const group = getCurrentGroup(); return group?.draft ? group.names : []; };
 const getPreviousRecord = () => { const names = getSiblings(); return names[names.indexOf(currentVersion) + 1] || ''; };
-const describeRecord = name => { const names = getSiblings().filter(n => !isPending(n)), i = names.indexOf(name); return isPending(name) ? `저장 전 작업 · ${getSaveTime(name)}` : i < 0 ? name : `기록 ${names.length - i} · ${getSaveTime(name) || name}`; };
+const describeRecord = name => [getRecordLabel(name), isDraftVersion(name) && getSaveTime(name)].filter(Boolean).join(' · ');
 
 // 기록을 넘기거나 새 기록이 생긴 뒤, 그 바로 앞 기록을 다시 기준으로. 첫 기록이면 시작 버전과 견준다
 function followPreviousRecord() {
@@ -124,9 +124,10 @@ function getKnownStart() {
 
 const getBaselineName = () => baselineVersion === STORED_BASELINE ? '저장돼 있던 옛 기준' : describeRecord(baselineVersion);
 
+const getBaselineNote = () => baselineVersion ? ` · 기준: ${getBaselineName()}` : '';
+
 function redrawBaseline() {
-    const label = `${currentVersion}${baselineVersion ? ` · 기준: ${getBaselineName()}` : ''}`;
-    ['matrixVersionText', 'curriculumVersionText'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = label; });
+    updateAllVersionLabels();
     filterCourses();
     renderMatrix();
     renderCurriculumTable();
@@ -157,7 +158,7 @@ function renderBaselinePanel() {
         ${storedBaseline ? option(STORED_BASELINE, '저장돼 있던 옛 기준') : ''}
         ${group('이 수정중 안에서', others.length ? [`<option value="${PREVIOUS_RECORD}"${stepCompare ? ' selected' : ''}>바로 앞 기록${previous ? '' : ' (첫 기록이라 없음)'}</option>`, ...others.map(name => option(name, describeRecord(name)))] : [])}
         ${group('확정본', names.filter(n => !isDraftVersion(n)).map(n => option(n)))}
-        ${group('다른 수정중 기록', names.filter(n => isDraftVersion(n) && !siblings.includes(n)).map(n => option(n)))}</select></label>
+        ${group('다른 수정중 기록', names.filter(n => isDraftVersion(n) && !siblings.includes(n)).map(n => option(n, getReadableName(n))))}</select></label>
         ${others.length ? `<div class="record-steps">지금 보는 것: <b>${escapeHtml(describeRecord(currentVersion))}</b><button type="button" data-step="1" ${previous ? '' : 'disabled'}>◀ 이전</button><button type="button" data-step="-1" ${at > 0 ? '' : 'disabled'}>다음 ▶</button></div>` : ''}`;
     const log = document.getElementById('confirmLog');
     if (!baselineVersion) {

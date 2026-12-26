@@ -127,8 +127,8 @@ function openVersionCompare(beforeName) {
         dialog.querySelector('.close-btn').onclick = () => dialog.close();
     }
     const names = getVersionOrder();
-    const options = `<option value="">지금 화면 (${escapeHtml(currentVersion)})</option>` +
-        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    const options = `<option value="">지금 화면 (${escapeHtml(getFullLabel())})</option>` +
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(getWorkGroup().includes(n) ? describeRecord(n) : getReadableName(n))}</option>`).join('');
     const [before, after] = dialog.querySelectorAll('select');
     before.innerHTML = after.innerHTML = options;
     // 따로 고르지 않았으면 바로 앞 버전과 견준다
