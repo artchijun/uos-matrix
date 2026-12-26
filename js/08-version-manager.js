@@ -313,7 +313,6 @@ function createVersionItem(name, title = '') {
         </div>
         <div class="version-item-actions">
             ${isCurrent ? '' : '<button type="button" class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
-            <button type="button" class="btn btn-sm" data-action="history" title="덮어쓰기 전 내용 보기">백업</button>
             <button type="button" class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
             ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
             <span class="version-locked">이름 바꾸기·보관·삭제는 '편집 시작'을 누르면 나옵니다.</span>
@@ -329,7 +328,6 @@ function createVersionItem(name, title = '') {
         open: () => restoreVersion(name),
         more: () => expand(!item.classList.contains('expanded')),
         compare: () => openVersionCompare(name),
-        history: () => openVersionHistory(name),
         rename: () => openVersionRename(name),
         archive: () => setVersionsArchived([name], !archived),
         delete: () => deleteVersion(name)

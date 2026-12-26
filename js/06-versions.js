@@ -265,7 +265,7 @@ async function writeVersion(...args) {
 
 // lastRecord: 이 확정본과 내용이 같은 수정중 기록. 그 기록에 확정본의 이름을 적어 둔다
 // auto: 자동 저장. 묻거나 알리는 창을 띄우지 않고, 제 기록을 다시 쓰는 것이라 백업도 남기지 않는다
-async function writeVersionData(versionName, versionDescription, confirmOverwrite, status, lastRecord, auto) {
+async function writeVersionData(versionName, versionDescription, isNewName, status, lastRecord, auto) {
     const fail = text => { if (auto) console.warn('자동 저장:', text); else tellUser(text); };
     
     // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
@@ -278,10 +278,12 @@ async function writeVersionData(versionName, versionDescription, confirmOverwrit
             const loaded = versions[versionName]?.metadata?.timestamp;
             const changedByOther = !!serverMeta && serverMeta.timestamp !== loaded;
             if (auto && changedByOther) return false;
-            const warning = changedByOther
-                ? `'${versionName}' 버전은 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 그 내용은 이 버전의 '기록'으로 옮겨집니다. 덮어쓰시겠습니까?`
-                : `'${versionName}' 버전이 이미 있습니다. 덮어쓰시겠습니까?\n(전 내용은 '기록'에 남습니다)`;
-            if ((changedByOther || confirmOverwrite) && !await askUser(warning, { yes: '덮어쓰기', danger: changedByOther })) return false;
+            if (isNewName) { // 이름을 적어 새로 저장할 때: 있는 버전은 덮어쓰지 않는다
+                tellUser(`'${versionName}'은(는) 이미 있는 이름입니다.\n다른 이름을 적어 주세요.`);
+                return false;
+            }
+            const warning = `'${versionName}'은(는) 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 다른 곳에서 고친 내용은 보이지 않게 됩니다.\n\n둘 다 남기려면 취소하고 '새 버전으로 저장'을 누르세요.`;
+            if (changedByOther && !await askUser(warning, { yes: '덮어쓰기', danger: true })) return false;
         }
     } catch (error) {
         fail(`저장하지 못했습니다.\n${error.message}\n\n수정한 내용은 화면에 그대로 있습니다.`);

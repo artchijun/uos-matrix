@@ -1,4 +1,7 @@
-/* 자동 백업과 저장 기록
+/* 자동 보관과 '지운 버전'
+
+   화면에는 '지운 버전' 되살리기만 있다. 작업하던 내용은 수정중 기록에 모두 남으므로 따로 보여 주지 않는다(사용자가 둘의 차이를 헷갈려 했다).
+   덮어쓴 내용(버전 묶음으로 공통가치를 채운 때 등)은 콘솔에서 restoreBackup(버전, 시각)으로 되돌릴 수 있다.
 
    버전을 덮어쓰거나 지우거나 되살리기 직전에, 서버에 있던 내용을 함께 옮겨 둔다.
    백업은 원래 쓰기와 같은 updateFirebase() 한 번에 들어가므로 둘 다 되거나 둘 다 안 된다.
@@ -114,56 +117,6 @@ const formatSavedTime = value => {
 
 const sortBackups = index => Object.entries(index || {}).sort((a, b) => b[0] - a[0]);
 
-async function openVersionHistory(name) {
-    document.getElementById('historyDialog')?.remove();
-    const dialog = document.createElement('dialog');
-    dialog.id = 'historyDialog';
-    dialog.innerHTML = `
-        <div class="history-head"><h2>저장 기록</h2><button type="button" class="close-btn" aria-label="닫기">&times;</button></div>
-        <p class="history-name">${escapeHtml(name)}</p>
-        <div class="history-body"><p class="empty-row">불러오는 중…</p></div>
-        <p class="history-note">덮어쓰거나 지울 때 그 전 내용이 자동으로 남습니다. 버전마다 최근 ${BACKUP_KEEP}개까지 둡니다.</p>`;
-    dialog.querySelector('.close-btn').onclick = () => dialog.close();
-    dialog.addEventListener('close', () => dialog.remove());
-    document.body.appendChild(dialog);
-    dialog.showModal();
-    const body = dialog.querySelector('.history-body');
-    let list;
-    try {
-        list = sortBackups(await loadDataFromFirebase(`settings/backupIndex/${name}`));
-    } catch (error) {
-        body.innerHTML = `<p class="empty-row">기록을 불러오지 못했습니다.<br>${escapeHtml(error.message)}</p>`;
-        return;
-    }
-    const line = (time, by, count, note, actions) => `<div class="history-item"><div><b>${escapeHtml(time)}</b>${by ? ` · ${escapeHtml(by)}` : ''}<small>교과목 ${count}개 · ${note}</small></div><div class="version-item-actions">${actions}</div></div>`;
-    const now = versions[name];
-    body.innerHTML = (now ? line(formatSavedTime(now.metadata?.timestamp || now.metadata?.saveDate), now.metadata?.savedBy, (now.coursesTab?.courses || []).length, '지금 저장되어 있는 내용', '') : '')
-        + (list.map(([stamp, b]) => line(formatSavedTime(b.savedAt), b.savedBy, b.count, `${formatSavedTime(Number(stamp))} ${BACKUP_REASON[b.reason] || ''} 남김`,
-            `<button type="button" class="btn btn-sm" data-compare="${stamp}">비교</button><button type="button" class="btn btn-sm editor-only" data-restore="${stamp}">되살리기</button>`)).join('')
-        || '<p class="empty-row">아직 남은 기록이 없습니다.<br>다음에 이 버전을 덮어쓰면 그 전 내용이 여기에 남습니다.</p>');
-    body.querySelectorAll('[data-restore]').forEach(b => {
-        b.onclick = async () => {
-            b.disabled = true;
-            if (await restoreBackup(name, b.dataset.restore)) dialog.close();
-            b.disabled = false;
-        };
-    });
-    body.querySelectorAll('[data-compare]').forEach(b => {
-        b.onclick = async () => {
-            b.disabled = true;
-            try {
-                const data = await loadDataFromFirebase(`settings/backups/${name}/${b.dataset.compare}`);
-                if (!data) throw new Error('이 기록은 이미 정리되었습니다.');
-                const saved = list.find(([stamp]) => stamp === b.dataset.compare)[1].savedAt;
-                openVersionCompare(addCompareExtra(`${name} (${formatSavedTime(saved)} 기록)`, data));
-            } catch (error) {
-                tellUser(`비교하지 못했습니다.\n${error.message}`);
-            }
-            b.disabled = false;
-        };
-    });
-}
-
 // 버전 목록 아래의 '지운 버전'. 서버에서 기록 목록을 읽어 뒤늦게 붙인다
 async function renderDeletedVersions(versionList) {
     const ticket = ++deletedListTicket;
@@ -181,10 +134,9 @@ async function renderDeletedVersions(versionList) {
     box.className = 'version-archive version-deleted';
     box.innerHTML = `<summary>지운 버전 (${gone.length}개)</summary>${gone.map(([name, [stamp, b]]) => `
         <div class="history-item" data-name="${escapeHtml(name)}" data-stamp="${stamp}"><div><b>${escapeHtml(name)}</b><small>교과목 ${b.count}개 · ${formatSavedTime(Number(stamp))} ${BACKUP_REASON[b.reason] || ''} 남김</small></div>
-            <div class="version-item-actions"><button type="button" class="btn btn-sm" data-act="history">기록</button><button type="button" class="btn btn-sm btn-primary editor-only" data-act="restore">되살리기</button><button type="button" class="btn btn-sm btn-secondary editor-only" data-act="purge" title="기록까지 모두 없앱니다">없애기</button></div></div>`).join('')}`;
+            <div class="version-item-actions"><button type="button" class="btn btn-sm btn-primary editor-only" data-act="restore">되살리기</button><button type="button" class="btn btn-sm btn-secondary editor-only" data-act="purge" title="기록까지 모두 없앱니다">없애기</button></div></div>`).join('')}`;
     box.addEventListener('click', event => {
         const act = event.target.dataset.act, row = event.target.closest('.history-item');
-        if (act === 'history') openVersionHistory(row.dataset.name);
         if (act === 'restore') restoreBackup(row.dataset.name, row.dataset.stamp);
         if (act === 'purge') purgeBackups(row.dataset.name);
     });

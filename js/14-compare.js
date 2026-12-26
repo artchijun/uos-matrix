@@ -7,18 +7,9 @@ const COMPARE_FIELDS = [
 ];
 const SCREEN_VERSION = ''; // 지금 화면 (저장 안 한 수정 포함)
 
-const compareExtras = new Map(); // 저장 기록처럼 버전 목록에 없는 것을 견줄 때 { 열쇠: { label, data } }
-
-function addCompareExtra(label, data) {
-    const key = `기록|${label}`;
-    compareExtras.clear();
-    compareExtras.set(key, { label, data });
-    return key;
-}
-
 function getVersionContent(name) {
     if (name === SCREEN_VERSION) return { courses, matrix: matrixData, names: CRITERIA_NAMES };
-    const v = compareExtras.get(name)?.data || versions[name] || {};
+    const v = versions[name] || {};
     const list = JSON.parse(JSON.stringify(v.coursesTab?.courses || v.courses || []));
     ensureCourseIds(list);
     return { courses: list, matrix: keyMatrixById(v.matrixTab?.matrixData || v.matrixData, list), names: (CRITERIA_SETS[v.matrixTab?.criteriaSet] || CRITERIA_SETS[2024]).names };
@@ -137,7 +128,6 @@ function openVersionCompare(beforeName) {
     }
     const names = getVersionOrder();
     const options = `<option value="">지금 화면 (${escapeHtml(currentVersion)})</option>` +
-        [...compareExtras].map(([key, x]) => `<option value="${escapeHtml(key)}">${escapeHtml(x.label)}</option>`).join('') +
         names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
     const [before, after] = dialog.querySelectorAll('select');
     before.innerHTML = after.innerHTML = options;

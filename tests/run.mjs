@@ -106,6 +106,25 @@ test('저장하면 전 내용이 백업되고 되살릴 수 있다', async () =>
     same(await page.evaluate(() => courses[3].courseName), original.coursesTab.courses[3].courseName, '화면');
 });
 
+test('새 이름으로 저장할 때 이미 있는 이름은 막고, 백업 단추는 없다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    const original = await api('GET', `versions/${VERSION}`), count = (await api('GET', 'versionList')).length;
+    await page.evaluate(() => { autoSaveOn = false; courses[3].courseName = '바뀐 과목'; saveVersion(); });
+    await page.fill('#versionNameInput', VERSION);
+    await page.click('#versionSaveForm [type=submit]');
+    await page.waitForTimeout(500);
+    yes(page.said.some(m => m.includes('이미 있는 이름')), `알림: ${page.said}`);
+    same(await api('GET', `versions/${VERSION}`), original, '그대로');
+    await page.fill('#versionNameInput', '새 이름');
+    await page.click('#versionSaveForm [type=submit]');
+    await page.waitForTimeout(500);
+    same([(await api('GET', 'versionList')).length, (await api('GET', 'versions/새 이름/coursesTab/courses/3/courseName'))], [count + 1, '바뀐 과목'], '새 이름');
+    await page.evaluate(() => showVersionManager());
+    same(await page.evaluate(() => [...document.querySelectorAll('#versionList button')].filter(b => /백업|기록$/.test(b.textContent)).length), 0, '백업 단추');
+    same(page.failed, [], '오류');
+});
+
 test('지운 버전을 되살릴 수 있다', async () => {
     const page = await openApp();
     await unlock(page);

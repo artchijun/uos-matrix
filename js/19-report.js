@@ -53,7 +53,7 @@ function openPlanReport() {
         </div></div>`, `점검 보고서 ${currentVersion}`);
 }
 
-const compareLabel = name => name === SCREEN_VERSION ? `지금 화면 (${currentVersion})` : compareExtras.get(name)?.label || name;
+const compareLabel = name => name === SCREEN_VERSION ? `지금 화면 (${currentVersion})` : name;
 
 function openCompareReport() {
     const [before, after] = [...document.querySelectorAll('#compareDialog select')].map(s => s.value);
