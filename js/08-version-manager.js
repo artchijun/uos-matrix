@@ -251,7 +251,7 @@ function getReadableName(name) {
     if (isPending(name)) return '자동 저장';
     const m = name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중| 확정)?$/);
     if (!m || !m[6] && !isDraftVersion(name)) return name;
-    return `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} ${isDraftVersion(name) ? '작업' : '확정'}`;
+    return `${m[1]}.${m[2]}.${m[3]} ${m[4]}${isDraftVersion(name) ? '' : ' 확정'}`;
 }
 
 // 버전 한 줄. 줄에는 단추를 두지 않는다. 줄을 누르면 골라지고, 창 아래의 단추 한 벌이 고른 버전에 작동한다
@@ -261,7 +261,7 @@ function createVersionItem(name) {
     const isCurrent = name === currentVersion;
     const archived = isArchived(name), draft = isDraftVersion(name);
     const saveDate = new Date(metadata.saveDate || metadata.timestamp || NaN);
-    const dateString = isNaN(saveDate) ? '' : saveDate.toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    const dateString = isNaN(saveDate) ? '' : formatStamp(saveDate);
     const count = Object.keys(data.coursesTab?.courses || data.courses || {}).length;
     const start = describeStart(name), confirmed = getConfirmedAs(name);
     const summary = [
@@ -482,6 +482,47 @@ async function renameVersion(oldName, newName, description) {
     return true;
 }
 
+// '저장'을 누르면 이름부터 묻는다. 채워 둔 날짜·시각을 그대로 두면 보통 기록이고, 이름을 적으면 안이 된다
+function openSaveDialog() {
+    if (!requireEditor() || document.querySelector('dialog[open]')) return;
+    if (!hasUnsavedChanges() && !isPending(currentVersion)) return showToast('바뀐 내용이 없습니다.');
+    const stamp = formatStamp(new Date()), dialog = document.createElement('dialog');
+    dialog.id = 'versionRenameDialog';
+    dialog.innerHTML = `
+        <form>
+            <h2>저장</h2>
+            <label>이름<input type="text" name="name" required maxlength="80" autocomplete="off"></label>
+            <p>그대로 저장하면 날짜와 시각으로 남고, 이름을 적으면 안으로 표시됩니다.</p>
+            <div class="edit-lock-error" role="alert"></div>
+            <div class="edit-lock-actions">
+                <button type="button" class="btn btn-secondary">취소</button>
+                <button type="submit" class="btn btn-primary">저장</button>
+            </div>
+        </form>`;
+    const form = dialog.querySelector('form'), input = form.elements.name, error = dialog.querySelector('.edit-lock-error');
+    input.value = stamp;
+    dialog.querySelector('[type=button]').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => dialog.remove());
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const name = input.value.trim() === stamp ? '' : cleanVersionName(input.value), submit = form.querySelector('[type=submit]');
+        error.textContent = input.value.trim() ? name && getVersionNameError(name) : '이름을 적어 주세요.';
+        if (error.textContent) return;
+        submit.disabled = true;
+        try {
+            if (name && (versions[name] || (await loadServerVersionList()).includes(name))) error.textContent = '같은 이름이 이미 있습니다. 다른 이름을 적어 주세요.';
+            else if (await saveCurrentVersion(name, true)) dialog.close();
+        } catch (problem) {
+            error.textContent = `저장하지 못했습니다. ${problem.message}`;
+        } finally {
+            submit.disabled = false;
+        }
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    input.select();
+}
+
 // 이름이 없는 수정중 기록에 이름을 붙이면 안이 된다
 function openVersionRename(name) {
     if (!requireEditor() || !versions[name]) return;
@@ -510,7 +551,7 @@ function openVersionRename(name) {
         const submit = form.querySelector('[type=submit]');
         submit.disabled = true;
         try {
-            if (await renameVersion(name, form.elements.name.value.trim(), form.elements.description.value.trim())) {
+            if (await renameVersion(name, cleanVersionName(form.elements.name.value), form.elements.description.value.trim())) {
                 dialog.close();
                 showToast(naming ? '이름을 붙였습니다.' : '버전 이름과 설명을 바꿨습니다.');
             }

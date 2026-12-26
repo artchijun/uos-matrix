@@ -49,9 +49,15 @@ function getFullLabel(name = currentVersion) {
 
 const getCurrentGroup = () => getVersionGroups().find(group => group.names.includes(currentVersion));
 
-function getSaveTime(name, options) {
+// 화면에 적는 날짜와 시각: 2026.12.26 17:41
+function formatStamp(date) {
+    const two = n => String(n).padStart(2, '0');
+    return `${date.getFullYear()}.${two(date.getMonth() + 1)}.${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+function getSaveTime(name) {
     const metadata = versions[name]?.metadata || {}, date = new Date(metadata.saveDate || metadata.timestamp || NaN);
-    return isNaN(date) ? '' : date.toLocaleString('ko-KR', options || { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    return isNaN(date) ? '' : formatStamp(date);
 }
 
 /* ---------- 이름 옆의 기록 단추와 창 ---------- */
@@ -104,6 +110,7 @@ window.addEventListener('DOMContentLoaded', () => {
     panel.onclick = event => {
         const target = event.target.closest('button'), names = getCurrentGroup()?.names || [];
         if (!target) return;
+        if (target.dataset.pending === 'keep' && isPending(currentVersion)) return openSaveDialog();
         if (target.dataset.pending) return (target.dataset.pending === 'keep' ? keepPending : discardPending)(names.find(isPending));
         // 아래쪽 단추는 지금 보는 기록 하나에 작동한다. 줄마다 되풀이하지 않는다
         const at = names.indexOf(currentVersion), tools = {

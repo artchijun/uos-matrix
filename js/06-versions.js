@@ -151,18 +151,24 @@ function describeChanges(items) {
     return ['수정', '추가', '삭제', '공통가치'].map(type => [type, items.filter(x => x.type === type).length]).filter(([, n]) => n).map(([type, n]) => `${type} ${n}`).join(' · ');
 }
 
-async function saveCurrentVersion() {
+let nameAsked = false; // 이름을 이미 물었으면 저장 알림에 '이름 붙이기'를 두지 않는다
+
+// name이 없으면 날짜와 시각이 이름이다
+async function saveCurrentVersion(name = '', asked = false) {
     if (!requireEditor()) return false;
     if (autoSaving) await autoSaving;
-    // '자동 저장'이면 그것이 기록이 된다. 다시 고치면 새 '자동 저장'이 시작된다
-    if (isPending(currentVersion)) {
-        return writeVersion(currentVersion, describeChanges(listAllChanges()), 'draft');
-    }
-    if (!hasUnsavedChanges()) {
+    const pending = isPending(currentVersion);
+    if (!pending && !hasUnsavedChanges()) {
         showToast('바뀐 내용이 없습니다.');
         return false;
     }
-    return writeVersion(makeVersionName('draft'), describeChanges(listAllChanges()), 'draft');
+    nameAsked = asked;
+    try {
+        // '자동 저장'이면 그것이 기록이 된다(이름을 적었으면 그 이름으로 옮겨 간다). 다시 고치면 새 '자동 저장'이 시작된다
+        return await writeVersion(name || (pending ? currentVersion : makeVersionName('draft')), describeChanges(listAllChanges()), 'draft');
+    } finally {
+        nameAsked = false;
+    }
 }
 
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
@@ -410,7 +416,7 @@ async function writeVersionData(versionName, versionDescription, status, lastRec
     const toFix = countCheckItems(getPlanChecks(), 'fix');
     if (!auto) {
         const plain = getReadableName(versionName) !== versionName, more = toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : '';
-        showToast((plain ? status === 'final' ? '확정했습니다.' : '저장했습니다.' : `'${versionName}' 버전이 저장되었습니다.`) + more, 'info', plain ? { text: '이름 붙이기', run: () => openVersionRename(versionName) } : null);
+        showToast((plain ? status === 'final' ? '확정했습니다.' : '저장했습니다.' : `'${versionName}'(으)로 저장했습니다.`) + more, 'info', plain && !nameAsked ? { text: '이름 붙이기', run: () => openVersionRename(versionName) } : null);
     }
     if (editedMeanwhile) savedDataSnapshot = savedKey; else markDataSaved();
         

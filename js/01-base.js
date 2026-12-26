@@ -134,9 +134,12 @@ async function loadServerVersionList() {
 }
 
 // Firebase 경로에 쓸 수 없는 글자 검사
+// 이름은 DB의 열쇠라 마침표를 쓸 수 없다. '2026.12.26 회의안'처럼 적으면 똑같이 보이는 글자(U+2024)로 바꿔 저장한다
+const cleanVersionName = text => text.trim().replace(/\./g, '\u2024');
+
 function getVersionNameError(name) {
     if (!name) return '버전 이름을 입력해주세요.';
-    if (/[.#$\[\]\/\x00-\x1f\x7f]/.test(name)) return '버전 이름에는 . # $ [ ] / 를 쓸 수 없습니다.\n예: 2026.1안 → 2026-1안';
+    if (/[.#$\[\]\/\x00-\x1f\x7f]/.test(name)) return '이름에는 # $ [ ] / 를 쓸 수 없습니다.';
     return '';
 }
 

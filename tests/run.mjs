@@ -106,10 +106,9 @@ test('저장하면 전 내용이 백업되고 되살릴 수 있다', async () =>
     same(await page.evaluate(() => courses[3].courseName), original.coursesTab.courses[3].courseName, '화면');
 });
 
-// 저장한 뒤 알림의 '이름 붙이기'로 이름을 적는다
+// 저장을 눌러 이름을 적는다
 async function saveAndName(page, name) {
-    await page.evaluate(() => saveCurrentVersion());
-    await page.click('#globalToast button');
+    await page.click('.btn-save');
     await nameIt(page, name);
 }
 async function nameIt(page, name) {
@@ -1017,7 +1016,7 @@ test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 �
     same(names.slice(0, 2), [now, final], '맨 위');
     yes(names.includes(first) && !names.includes(older), `접힌 작업: ${names}`);
     same(await page.evaluate(() => [...document.querySelectorAll('.version-heading')].map(h => h.textContent)), ['지금 고치는 중', '확정본'], '제목');
-    yes((await page.textContent('.version-item .version-item-name')).includes('2026년 1월 2일 10:00 확정에서 이어 고치는 중'), '시작한 버전');
+    yes((await page.textContent('.version-item .version-item-name')).includes('2026.01.02 10:00 확정에서 이어 고치는 중'), '시작한 버전');
     same(await page.evaluate(() => [document.querySelector('.version-item.working').dataset.versionName, document.querySelectorAll('.version-item.working').length]), [now, 1], '지금 고치는 것은 한 줄');
     same(await page.evaluate(() => [...document.querySelectorAll('.version-item:not(.draft)')].every(i => i.querySelector('.version-status.final'))), true, '확정 딱지');
     same(await page.locator('.version-now').count(), 1, '지금 보는 중은 한 곳');
@@ -1032,7 +1031,7 @@ test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 �
     const keys = () => page.evaluate(() => [document.querySelector('#versionActions b').textContent, ...[...document.querySelectorAll('#versionActions button')].filter(b => b.offsetWidth).map(b => b.dataset.action)]);
     const line = page.locator(`.version-item[data-version-name="${final}"]`);
     await line.click();
-    same(await keys(), ['2026년 1월 2일 10:00 확정', 'open', 'compare', 'rename', 'status', 'archive', 'delete'], '고른 확정본');
+    same(await keys(), ['2026.01.02 10:00 확정', 'open', 'compare', 'rename', 'status', 'archive', 'delete'], '고른 확정본');
     await page.evaluate(() => setEditor(false));
     same((await keys()).slice(1), ['open', 'compare'], '잠겼을 때');
     await page.click('#versionActions [data-action=open]');
@@ -1461,6 +1460,37 @@ test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과
     same(page.failed, [], '오류');
 });
 
+test('저장을 누르면 이름을 묻고, 그대로 두면 날짜와 시각으로 남는다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => { autoSaveOn = false; });
+    await page.click('.btn-save');
+    same(await page.locator('#versionRenameDialog').count(), 0, '바뀐 것이 없으면 묻지 않는다');
+    const edit = n => page.evaluate(k => { courses[0].credits = k; recordUndo(); }, n), credits = async name => (await api('GET', `versions/${name}/coursesTab/courses/0/credits`));
+    await edit(7);
+    await page.click('.btn-save');
+    yes(/^\d{4}\.\d\d\.\d\d \d\d:\d\d$/.test(await page.inputValue('#versionRenameDialog [name=name]')), '기본 이름');
+    await page.keyboard.press('Escape');
+    same(await page.evaluate(() => hasUnsavedChanges()), true, '취소하면 저장하지 않는다');
+    await page.keyboard.press('Control+s');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(700);
+    const plain = await page.evaluate(() => currentVersion);
+    yes(/^\d{8}_\d\d:\d\d:\d\d 수정중$/.test(plain), plain);
+    same([await credits(plain), await page.evaluate(() => [hasUnsavedChanges(), isNamedProposal(currentVersion), document.querySelectorAll('dialog[open], #globalToast button').length])], [7, [false, false, 0]], '그대로 저장');
+    // 자동 저장된 것을 이름 붙여 저장하면 그리로 옮겨 가고, 마침표도 적을 수 있다
+    await page.evaluate(() => { autoSaveOn = true; AUTO_SAVE.wait = 300; });
+    await edit(8);
+    await page.waitForTimeout(1300);
+    const auto = await page.evaluate(() => [currentVersion, isPending(currentVersion)]);
+    same(auto[1], true, '자동 저장');
+    await page.click('.btn-save');
+    await nameIt(page, '2026.12.26 회의안');
+    const named = await page.evaluate(() => currentVersion);
+    same([named.normalize('NFKC'), await credits(named), await api('GET', `versions/${auto[0]}`), await page.evaluate(() => isNamedProposal(currentVersion))], ['2026.12.26 회의안', 8, null, true], '이름 붙여 저장');
+    same(page.failed, [], '오류');
+});
+
 test('매트릭스에서 고친 여러 점을 변경 이력에서 한 번에 취소하고, 확정본을 안으로 바꾸면 시작 버전이 남는다', async () => {
     const page = await openApp();
     await unlock(page);
@@ -1486,7 +1516,7 @@ test('매트릭스에서 고친 여러 점을 변경 이력에서 한 번에 취
     await page.evaluate(v => setVersionStatus(v, 'draft'), final);
     await page.waitForTimeout(600);
     const meta = await api('GET', `versions/${final}/metadata`);
-    same([meta.status, meta.startedFrom, await page.evaluate(v => getReadableName(v).endsWith('작업'), final)], ['draft', start, true], '안으로 바꾼 확정본');
+    same([meta.status, meta.startedFrom, await page.evaluate(v => /^\d{4}\.\d\d\.\d\d \d\d:\d\d$/.test(getReadableName(v)), final)], ['draft', start, true], '안으로 바꾼 확정본');
     same(page.failed, [], '오류');
 });
 

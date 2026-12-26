@@ -2178,7 +2178,7 @@ document.addEventListener('keydown', function(event) {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's' || !isEditor) return;
     event.preventDefault();
     if (document.activeElement) document.activeElement.blur(); // 입력 중인 칸을 먼저 반영
-    saveCurrentVersion();
+    openSaveDialog();
 });
 
 function isDialogOpen() {
