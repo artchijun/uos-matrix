@@ -324,6 +324,7 @@ function renderCommonValuesTable() {
     
     // 모든 렌더링 작업 끝난 후 그래프도 갱신
     renderCommonValuesNetworkGraph();
+    if (!window.isRestoringVersion) refreshValueChanges(); // 변경 이력 창이 열려 있으면 함께
 }
 
 // 공통가치대응 드래그 오버/드롭 이벤트 (curriculum과 유사하게)

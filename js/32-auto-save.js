@@ -28,7 +28,7 @@ async function autoSave() {
     const fresh = autoRecord !== currentVersion, from = currentVersion, wasFinal = !isDraftVersion(from);
     const name = fresh ? makeVersionName('draft') : autoRecord;
     showAutoSave('저장 중…');
-    autoSaving = writeVersion(name, describeChanges(listPendingChanges()), false, 'draft', null, true);
+    autoSaving = writeVersion(name, describeChanges(listAllChanges()), false, 'draft', null, true);
     const saved = await autoSaving;
     autoSaving = null;
     if (!saved) {

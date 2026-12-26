@@ -1,7 +1,7 @@
 /* 지난 확정 기록
    '확정'은 지금 모습을 새 기준으로 삼아 변경 표시를 지운다. 그때 무엇이 바뀌어 있었는지를 버전 안(settings.confirmLog)에 남기고
    변경 이력 창 아래에 보여 준다. 확정 버전에 함께 저장된다. 최신이 앞이다.
-   { at: 시각(ms), by: 이름, items: [{ type: 추가|삭제|수정, name, detail?, changes?: [[항목, 전, 후]] }] } */
+   { at: 시각(ms), by: 이름, items: [{ type: 추가|삭제|수정|공통가치, name, detail?, changes?: [[항목, 전, 후]] }] } */
 let confirmLog = [];
 const CONFIRM_FIELDS = [
     ['courseName', '교과목명'], ['yearSemester', '학년학기'], ['courseNumber', '과목번호'], ['credits', '학점'], ['category', '구분'],
@@ -68,7 +68,7 @@ function renderConfirmLog() {
     }
     box.hidden = !confirmLog.length;
     box.innerHTML = `<h4>지난 확정 기록</h4>${confirmLog.map((log, i) => {
-        const items = log.items || [], count = ['수정', '추가', '삭제'].map(t => [t, items.filter(x => x.type === t).length]).filter(([, n]) => n);
+        const items = log.items || [], count = ['수정', '추가', '삭제', '공통가치'].map(t => [t, items.filter(x => x.type === t).length]).filter(([, n]) => n);
         const when = new Date(log.at).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         return `<details${i ? '' : ' open'}><summary><b>${when}</b>${log.by ? ` · ${escapeHtml(log.by)}` : ''}<span>${count.map(([t, n]) => `${t} ${n}`).join(' · ')}</span></summary><ul>${items.map(renderChangeLine).join('')}</ul></details>`;
     }).join('')}`;

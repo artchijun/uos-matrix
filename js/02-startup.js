@@ -77,8 +77,9 @@ function restoreSelectedVersionData() {
         
         // 4. 공통가치대응 탭 데이터 복원
         if (v.commonValuesTab) {
-            commonValuesCellTexts = v.commonValuesTab.commonValuesCellTexts || {};
-            commonValuesCopiedBlocks = v.commonValuesTab.commonValuesCopiedBlocks || {};
+            commonValuesCellTexts = JSON.parse(JSON.stringify(v.commonValuesTab.commonValuesCellTexts || {}));
+            commonValuesCopiedBlocks = JSON.parse(JSON.stringify(v.commonValuesTab.commonValuesCopiedBlocks || {})); // 저장된 버전은 그대로 둔다
+            dropBlockTexts();
             // 비교과 병합 텍스트 복원 추가
             extracurricularMergedTexts = v.commonValuesTab.extracurricularMergedTexts || [];
             if (v.commonValuesTab.commonValuesTitleText) {

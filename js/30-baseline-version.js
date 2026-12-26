@@ -164,7 +164,7 @@ function renderBaselinePanel() {
         renderConfirmLog();
         return false;
     }
-    const items = listPendingChanges(), base = baselineVersion === STORED_BASELINE ? CRITERIA_NAMES : (CRITERIA_SETS[versions[baselineVersion]?.matrixTab?.criteriaSet] || CRITERIA_SETS[2024]).names;
+    const items = [...listPendingChanges(), ...listValueChanges()], base = baselineVersion === STORED_BASELINE ? CRITERIA_NAMES : (CRITERIA_SETS[versions[baselineVersion]?.matrixTab?.criteriaSet] || CRITERIA_SETS[2024]).names;
     bar.insertAdjacentHTML('beforeend', `<p>${escapeHtml(getBaselineName())}에서 <b>${describeChanges(items) || '달라진 것 없음'}</b>${base === CRITERIA_NAMES ? '' : `<br>평가기준이 달라(${base.length}개 → ${CRITERIA_NAMES.length}개) 이름이 같은 기준만 비교했습니다.`}</p>`);
     if (isDraftVersion(currentVersion) && versions[baselineVersion] && !isDraftVersion(baselineVersion)) {
         const adopt = Object.assign(document.createElement('button'), { type: 'button', id: 'adoptBaseline', className: 'editor-only', textContent: '이 버전을 시작 버전으로 삼기', title: '앞으로 이 수정중의 변경 이력을 이 버전과의 차이로 남깁니다', onclick: adoptBaseline });

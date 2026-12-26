@@ -565,75 +565,14 @@ function collectCommonValuesTableData() {
     
     
     subjectTypes.forEach(subjectType => {
-        // 공통가치대응I, II, III 셀들만 수집
-        const value1Cell = document.getElementById(`commonValues-cell-${subjectType}-value1`);
-        const value2Cell = document.getElementById(`commonValues-cell-${subjectType}-value2`);
-        const value3Cell = document.getElementById(`commonValues-cell-${subjectType}-value3`);
-        
-        // 2차원 구조로 데이터 수집
-        if (!collectedData[subjectType]) {
-            collectedData[subjectType] = {};
-        }
-        
-        // value1 셀 수집
-        if (value1Cell) {
-            const blockWrap = value1Cell.querySelector('.block-wrap');
-            let cellContent = '';
-            
-            if (blockWrap) {
-                cellContent = blockWrap.innerHTML || '';
-                cellContent = cellContent.replace(/<br\s*\/?>/gi, '\n');
-                cellContent = cellContent.replace(/<[^>]*>/g, '');
-                cellContent = cellContent.trim();
-            } else {
-                cellContent = value1Cell.innerHTML || '';
-                cellContent = cellContent.replace(/<br\s*\/?>/gi, '\n');
-                cellContent = cellContent.replace(/<[^>]*>/g, '');
-                cellContent = cellContent.trim();
-            }
-            
-            collectedData[subjectType].value1 = cellContent;
-        }
-        
-        // value2 셀 수집
-        if (value2Cell) {
-            const blockWrap = value2Cell.querySelector('.block-wrap');
-            let cellContent = '';
-            
-            if (blockWrap) {
-                cellContent = blockWrap.innerHTML || '';
-                cellContent = cellContent.replace(/<br\s*\/?>/gi, '\n');
-                cellContent = cellContent.replace(/<[^>]*>/g, '');
-                cellContent = cellContent.trim();
-            } else {
-                cellContent = value2Cell.innerHTML || '';
-                cellContent = cellContent.replace(/<br\s*\/?>/gi, '\n');
-                cellContent = cellContent.replace(/<[^>]*>/g, '');
-                cellContent = cellContent.trim();
-            }
-            
-            collectedData[subjectType].value2 = cellContent;
-        }
-        
-        // value3 셀 수집
-        if (value3Cell) {
-            const blockWrap = value3Cell.querySelector('.block-wrap');
-            let cellContent = '';
-            
-            if (blockWrap) {
-                cellContent = blockWrap.innerHTML || '';
-                cellContent = cellContent.replace(/<br\s*\/?>/gi, '\n');
-                cellContent = cellContent.replace(/<[^>]*>/g, '');
-                cellContent = cellContent.trim();
-            } else {
-                cellContent = value3Cell.innerHTML || '';
-                cellContent = cellContent.replace(/<br\s*\/?>/gi, '\n');
-                cellContent = cellContent.replace(/<[^>]*>/g, '');
-                cellContent = cellContent.trim();
-            }
-            
-            collectedData[subjectType].value3 = cellContent;
-        }
+        // 배정된 블록의 글자는 글이 아니다. 블록이 없는 칸에 적힌 글만 모은다
+        collectedData[subjectType] = {};
+        ['value1', 'value2', 'value3'].forEach(key => {
+            const cell = document.getElementById(`commonValues-cell-${subjectType}-${key}`);
+            if (!cell) return;
+            const wrap = cell.querySelector('.block-wrap') || cell;
+            collectedData[subjectType][key] = wrap.querySelector('.course-block') ? '' : wrap.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').trim();
+        });
     });
     
     // 미분류 테이블의 편집 가능한 셀들도 수집 (필요한 경우)

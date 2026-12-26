@@ -25,7 +25,7 @@ npx http-server -p 8000
 ## Architecture Overview
 
 ### Source Files
-Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/33-value-layout.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
+Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-base.js` … `js/34-value-changes.js`). Order matters: do not turn them into modules or reorder them. See the file table in `README.md`. Bump every `?v=` in `index.html` together with `package.json`.
 
 ### Data Flow and State Management
 - **Storage**: Firebase Realtime Database only. Nothing is written on page open or on reconnect.
@@ -45,6 +45,7 @@ Plain scripts sharing one global scope, loaded in order by `index.html` (`js/01-
 - **Import links** (`js/28-import-versions.js`): `#import=<file>` reads `imports/<file>.json` after asking. A plain bundle adds missing versions only; a `commonValues` bundle fills empty 공통가치 assignments of `into` and its newest draft, with a backup.
 - **Version manager list** (`js/08-version-manager.js`, `createDraftGroup()` in `js/31-draft-records.js`): drafts above the newest 확정 are '지금 고치는 중'; drafts below a 확정 are folded as '이 완성본이 나오기 전 작업'. Each row shows 열기 and 삭제 (the owner missed 삭제 when it was folded), the rest opens below the row; while locked the row says that editing must be opened. '지금 보는 중' appears once. There are no tabs (the owner could not read the earlier tabbed list).
 - **Activities (비교과)** (`js/09-common-values.js`): stored by name only. `getActivityNames()` joins the typed list and the assigned names; change them only through `setActivityNames()` / `toggleActivityValue()`. The owner manages them in 공통가치대응 > 비교과 관리 (`drawActivities()` in `js/16-value-views.js`), also shown inside 눌러서 배정.
+- **Value changes** (`js/34-value-changes.js`): 공통가치 and 비교과 differences are read straight from `versions[<baseline>]`, so loaded state must be a deep copy of the stored version. `listPendingChanges()` covers courses and matrix only; use `listAllChanges()` for save descriptions and the confirm log. `commonValuesCellTexts` holds typed text only, never the text of blocks.
 - **Archived versions**: `metadata.archived` hides a version from ◀▶ and the main list; the data stays.
 - **Fit to screen** (`js/20-fit-page.js`, `body.fit` rules in `style.css`): on desktop every tab uses 13px (`FIT_BASE`, the owner's rule) and only cell padding shrinks to fit one screen; what still does not fit scrolls. Clicking the size value switches the tab to 'auto', which also shrinks the font until it fits. Tables must keep the composition of the normal view: same rows, cells, spans and block stacking. A−/A+ sets a font per tab (`fitManual`); if it overflows, `body.fit-over` lets the table scroll. It re-fits on DOM, tab, edit-lock and resize changes; never let it react to its own class changes. Exports must run inside `withoutFit()`.
 - **Editing opens by itself**: after unlocking, `openTabEditing()` in `js/20-fit-page.js` turns on the edit mode of the matrix, curriculum or common-values tab when it is shown, unless the user switched it off there. Do not re-render a table while a drag may be in progress.

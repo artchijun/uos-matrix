@@ -7017,7 +7017,7 @@ body.fit .content.active { animation: none !important; }
 #versionList .version-item-main { display: flex; align-items: center; gap: 6px; }
 #versionList .version-more { color: #5b6472; background: none; border: 1px solid transparent; }
 #versionList .version-more:hover { border-color: #ccd3dc; }
-#versionList .version-item-actions { flex: 0 0 100%; }
+#versionList .version-item > .version-item-actions { flex: 0 0 100%; } /* 지운 버전 줄(.history-item)에는 걸리지 않게 */
 #versionList .version-item:not(.expanded) .version-item-actions, #versionList .version-item.folded { display: none; }
 .version-status { white-space: nowrap; }
 .version-now { padding: 0 6px; font-size: 13px; color: #1f5fbf; white-space: nowrap; }
@@ -7133,3 +7133,8 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 .version-locked { align-self: center; font-size: 12px; color: #6b7482; }
 .is-editor .version-locked { display: none; }
 @media (max-width: 768px), (pointer: coarse) { .version-locked { display: none; } }
+.version-deleted .history-item { flex-wrap: wrap; gap: 6px 12px; padding: 10px 12px; }
+.version-deleted .history-item > div:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+#draftRecords li button[data-name] { flex: 1; min-width: 0; } /* 비교 단추가 밖으로 밀려 가로 스크롤이 생기지 않게 */
+:is(#confirmLog, #changeHistoryPanelList.comparing) .confirm-type[data-type="공통가치"], .change-history-type.공통가치 { background: #f0e9fb; color: #5b3a9b; }
+#changeHistoryPanelList small { color: #6b7482; }

@@ -114,6 +114,8 @@ test('지운 버전을 되살릴 수 있다', async () => {
     await page.evaluate(n => deleteVersion(n), name);
     same(await api('GET', `versions/${name}`), null, '삭제');
     await page.click('.version-deleted summary');
+    // 이름이 짓눌리거나 단추가 창 밖으로 밀리지 않는다
+    same(await page.evaluate(() => { const row = document.querySelector('.version-deleted .history-item'), edge = document.getElementById('versionList').getBoundingClientRect().right; return [row.firstElementChild.offsetWidth >= 200, [...row.querySelectorAll('button')].every(b => b.offsetHeight && b.getBoundingClientRect().right <= edge)]; }), [true, true], '줄 모양');
     await page.click('.version-deleted [data-act=restore]');
     await page.waitForTimeout(800);
     same((await api('GET', `versions/${name}`)).coursesTab, original.coursesTab, '되살린 내용');
@@ -829,6 +831,41 @@ test('버전을 열면 공통가치 세 칸의 배정이 모두 보인다', asyn
     await page.evaluate(name => { showTab('commonValues'); restoreVersion(name); }, name);
     await page.waitForTimeout(800);
     same(await page.evaluate(() => ['설계', '비교과'].map(type => ['value1', 'value2', 'value3'].map(key => document.getElementById(`commonValues-cell-${type}-${key}`).querySelectorAll('.course-block').length))), [[1, 1, 1], [1, 1, 1]], '칸마다');
+    same(page.failed, [], '오류');
+});
+
+test('공통가치와 비교과의 변경이 변경 이력과 저장 기록에 남는다', async () => {
+    const bundle = JSON.parse(await readFile(join(ROOT, 'imports/20261225.json'), 'utf8'))['2026 최종'];
+    const [a, b] = Object.values(bundle.coursesTab.courses).filter(c => c.subjectType === '설계');
+    const name = '배정 있는 버전', junk = '가짜(3)\n   옛 블록 글자(3)';
+    await api('PUT', `versions/${name}`, { ...bundle, commonValuesTab: { ...bundle.commonValuesTab,
+        commonValuesCellTexts: { 설계: { value1: '', value2: '', value3: junk } },
+        commonValuesCopiedBlocks: { 설계: { value1: [a.id], value3: [b.id] }, 비교과: { value3: ['extracurricular-공모전', 'extracurricular-답사'] } } } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), name]);
+    await api('PUT', 'currentVersion', name);
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(name => { autoSaveOn = false; if (currentVersion !== name) restoreVersion(name); showTab('commonValues'); toggleChangeHistoryPanel(); }, name);
+    await page.waitForTimeout(500);
+    const lines = () => page.evaluate(() => [...document.querySelectorAll('#changeHistoryPanelList li')].filter(li => li.textContent.includes('공통가치')).map(li => li.querySelector('.change-history-summary, div').textContent.replace(/\s+/g, ' ').trim()));
+    same(await lines(), [], '처음');
+    await page.evaluate(([a, b]) => { toggleCourseValue(a, 'value2'); toggleCourseValue(b, 'value3'); addActivity('특강'); toggleActivityValue('공모전', 'value1'); removeActivity('답사'); }, [a.id, b.id]);
+    await page.waitForTimeout(300);
+    same((await lines()).sort(), [`${a.courseName} 환경→환경·기술`, `${b.courseName} 창의→없음`, '공모전 비교과 창의→환경·창의', '답사 비교과 삭제 창의→없음', '특강 비교과 추가'].sort(), '목록');
+    // 배정을 뺀 칸에 옛 블록 글자가 나타나지 않는다
+    same(await page.evaluate(() => document.getElementById('commonValues-cell-설계-value3').textContent.trim()), '', '빈 칸');
+    await save(page);
+    const saved = await page.evaluate(() => currentVersion), stored = await api('GET', `versions/${saved}`);
+    yes(stored.metadata.description.includes('공통가치 5'), `설명: ${stored.metadata.description}`);
+    same(Object.values(stored.commonValuesTab.commonValuesCellTexts).flatMap(c => Object.values(c)).filter(Boolean), [], '블록 글자는 저장하지 않는다');
+    // 하나씩 되돌리기
+    const undoLine = name => page.evaluate(name => [...document.querySelectorAll('#changeHistoryPanelList li')].find(li => li.querySelector('b')?.textContent === name).querySelector('.change-history-delete-btn').click(), name);
+    for (const n of [a.courseName, '답사', '특강', '공모전']) await undoLine(n);
+    same(await lines(), [`${b.courseName} 창의→없음`], '되돌린 뒤');
+    // 확정하면 비워지고 확정 기록에 남는다
+    await page.evaluate(() => confirmAllChanges());
+    await page.waitForTimeout(800);
+    same([await lines(), await page.evaluate(() => confirmLog[0].items.map(x => x.type))], [[], ['공통가치']], '확정 뒤');
     same(page.failed, [], '오류');
 });
 

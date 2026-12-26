@@ -628,7 +628,8 @@ function renderChangeHistoryPanel() {
     // 확정된 매트릭스 수정은 표시하지 않음 (주석 처리)
     // changeHistory의 매트릭스 수정 항목들은 표시하지 않음
     
-    if (!diffSummary || diffSummary.length === 0) {
+    const valueChanges = listValueChanges();
+    if (!diffSummary.length && !valueChanges.length) {
         panelList.innerHTML = "<li style='text-align:center; color:#888; padding:12px 0;'>변경 이력이 없습니다.</li>";
         // 확정 버튼 숨기기
         if (actionsDiv) actionsDiv.style.display = 'none';
@@ -698,6 +699,7 @@ function renderChangeHistoryPanel() {
             handleChangeHistoryApply(diffSummary[idx]);
         };
     });
+    appendValueChanges(panelList, valueChanges);
 }
 
 // diff 항목 적용(확정) 처리
@@ -850,7 +852,7 @@ async function confirmAllChanges() {
     if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 '확정' 버전을 새로 만듭니다.\n\n변경 표시가 있는 지금 모습은 수정중의 마지막 기록으로 남습니다.`, { yes: '확정' })) {
         return;
     }
-    const pending = listPendingChanges();
+    const pending = listAllChanges();
     if (autoSaving) await autoSaving;
     // 수정중의 마지막 기록은 늘 확정본과 같은 내용이다. 이미 그 기록을 보고 있을 때만 새로 남기지 않는다
     const newest = getVersionGroups()[0], isLastRecord = newest?.draft && newest.names[0] === currentVersion;

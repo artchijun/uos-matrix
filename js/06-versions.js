@@ -230,7 +230,7 @@ function makeVersionName(status) {
 
 // '수정 3 · 추가 1' 처럼 세어 버전 설명에 적는다
 function describeChanges(items) {
-    return ['수정', '추가', '삭제'].map(type => [type, items.filter(x => x.type === type).length]).filter(([, n]) => n).map(([type, n]) => `${type} ${n}`).join(' · ');
+    return ['수정', '추가', '삭제', '공통가치'].map(type => [type, items.filter(x => x.type === type).length]).filter(([, n]) => n).map(([type, n]) => `${type} ${n}`).join(' · ');
 }
 
 async function saveCurrentVersion() {
@@ -240,13 +240,13 @@ async function saveCurrentVersion() {
     if (autoRecord && autoRecord === currentVersion) {
         const name = autoRecord;
         autoRecord = null;
-        return writeVersion(name, describeChanges(listPendingChanges()), false, 'draft');
+        return writeVersion(name, describeChanges(listAllChanges()), false, 'draft');
     }
     if (!hasUnsavedChanges()) {
         showToast('바뀐 내용이 없습니다.');
         return false;
     }
-    return writeVersion(makeVersionName('draft'), describeChanges(listPendingChanges()), false, 'draft');
+    return writeVersion(makeVersionName('draft'), describeChanges(listAllChanges()), false, 'draft');
 }
 
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
@@ -633,6 +633,7 @@ async function restoreVersion(versionName) {
             } else {
                 extracurricularMergedTexts = [];
             }
+            dropBlockTexts();
         
             // 제목은 버전 데이터에서 직접 사용됨 - localStorage 사용 안 함
         }

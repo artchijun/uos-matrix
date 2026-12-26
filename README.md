@@ -65,6 +65,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/28-import-versions.js` | `imports/`의 버전 묶음을 묻고 넣음 (주소 뒤 `#import=이름`). `commonValues` 묶음은 있는 버전의 빈 공통가치 배정만 채움 |
 | `js/29-confirm-log.js` | 확정할 때 바뀐 목록을 남기고 변경 이력 창에 보여 줌 |
 | `js/33-value-layout.js` | 공통가치대응의 그래프·표 너비 조절, 오른쪽 '표 / 눌러서 배정' |
+| `js/34-value-changes.js` | 공통가치·비교과 배정의 변경 이력 (기준 버전과 비교, 되돌리기) |
 | `js/32-auto-save.js` | 고친 내용을 수정중 기록에 자동 저장 |
 | `js/31-draft-records.js` | 두 확정본 사이의 저장을 '수정중' 하나로 묶고 그 안의 기록을 찾아봄, 매트릭스 점의 높이 맞춤 |
 | `js/30-baseline-version.js` | 변경 이력의 기준을 다른 버전으로 바꿔 차이를 표에 표시 |
