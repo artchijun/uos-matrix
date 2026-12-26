@@ -154,10 +154,10 @@ function renderBaselinePanel() {
     const siblings = getSiblings(), others = siblings.filter(name => name !== currentVersion), previous = getPreviousRecord();
     const at = siblings.indexOf(currentVersion);
     bar.innerHTML = `<label>기준 <select>
-        <option value="">${getKnownStart() ? `시작 버전 (${escapeHtml(getKnownStart())})` : '처음 기준 (시작 버전 기록 없음)'}</option>
+        <option value="">${getKnownStart() ? `시작 버전 (${escapeHtml(getReadableName(getKnownStart()))})` : '처음 기준 (시작 버전 기록 없음)'}</option>
         ${storedBaseline ? option(STORED_BASELINE, '저장돼 있던 옛 기준') : ''}
         ${group('이 수정중 안에서', others.length ? [`<option value="${PREVIOUS_RECORD}"${stepCompare ? ' selected' : ''}>바로 앞 기록${previous ? '' : ' (첫 기록이라 없음)'}</option>`, ...others.map(name => option(name, describeRecord(name)))] : [])}
-        ${group('확정본', names.filter(n => !isDraftVersion(n)).map(n => option(n)))}
+        ${group('확정본', names.filter(n => !isDraftVersion(n)).map(n => option(n, getReadableName(n))))}
         ${group('다른 수정중 기록', names.filter(n => isDraftVersion(n) && !siblings.includes(n)).map(n => option(n, getReadableName(n))))}</select></label>
         ${others.length ? `<div class="record-steps">지금 보는 것: <b>${escapeHtml(describeRecord(currentVersion))}</b><button type="button" data-step="1" ${previous ? '' : 'disabled'}>◀ 이전</button><button type="button" data-step="-1" ${at > 0 ? '' : 'disabled'}>다음 ▶</button></div>` : ''}`;
     const log = document.getElementById('confirmLog');

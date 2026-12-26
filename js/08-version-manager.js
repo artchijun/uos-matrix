@@ -248,8 +248,9 @@ const isNamedProposal = name => isDraftVersion(name) && getReadableName(name) ==
 // 저장 시각이 이름인 수정중 기록은 날짜로 읽어 준다. 진짜 이름은 마우스를 올리면 보인다
 function getReadableName(name) {
     if (isPending(name)) return '저장 전 작업';
-    const m = isDraftVersion(name) && name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중)?$/);
-    return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} 작업` : name;
+    const m = name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중| 확정)?$/);
+    if (!m || !m[6] && !isDraftVersion(name)) return name;
+    return `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} ${m[6] === ' 확정' ? '확정' : '작업'}`;
 }
 
 // 버전 한 줄
@@ -285,7 +286,7 @@ function createVersionItem(name) {
         </div>
         <div class="version-item-actions">
             ${isCurrent ? '' : '<button type="button" class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
-            <button type="button" class="btn btn-sm editor-only" data-action="rename">${draft && !isNamedProposal(name) ? '이름 붙이기' : '이름·설명'}</button>
+            <button type="button" class="btn btn-sm editor-only" data-action="rename">${getReadableName(name) !== name ? '이름 붙이기' : '이름·설명'}</button>
             ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
             ${archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="status" title="${draft ? '논의가 끝나 확정된 버전으로 표시합니다' : '확정본이 아니라 논의하던 안으로 표시합니다'}">${draft ? '확정본으로 바꾸기' : '안으로 바꾸기'}</button>`}
             <span class="version-locked">이름 바꾸기·보관·삭제는 '편집 시작'을 누르면 나옵니다.</span>
@@ -472,14 +473,14 @@ async function renameVersion(oldName, newName, description) {
 // 이름이 없는 수정중 기록에 이름을 붙이면 안이 된다
 function openVersionRename(name) {
     if (!requireEditor() || !versions[name]) return;
-    const naming = isDraftVersion(name) && !isNamedProposal(name);
+    const final = !isDraftVersion(name), naming = getReadableName(name) !== name;
     const dialog = document.createElement('dialog');
     dialog.id = 'versionRenameDialog';
     dialog.innerHTML = `
         <form>
             <h2>${naming ? '이름 붙이기' : '버전 이름과 설명'}</h2>
-            ${naming ? '<p>이름을 붙이면 안으로 표시되어 나중에 찾기 쉽습니다.</p>' : ''}
-            <label>이름<input type="text" name="name" required maxlength="80" placeholder="예: 3월 교수회의안"></label>
+            ${naming ? `<p>${final ? '확정본의 이름을 적어 주세요.' : '이름을 붙이면 안으로 표시되어 나중에 찾기 쉽습니다.'}</p>` : ''}
+            <label>이름<input type="text" name="name" required maxlength="80" placeholder="예: ${final ? '2027 최종' : '3월 교수회의안'}"></label>
             <label>설명 (선택)<textarea name="description" rows="3" placeholder="예: 2025-2학기 교과과정위원회 검토안"></textarea></label>
             <div class="edit-lock-error" role="alert"></div>
             <div class="edit-lock-actions">

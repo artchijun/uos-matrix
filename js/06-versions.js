@@ -408,8 +408,8 @@ async function writeVersionData(versionName, versionDescription, status, lastRec
     // 기준(initialMatrixData)은 확정할 때만 바뀐다. 저장해도 바뀐 점의 표시는 남는다
     const toFix = countCheckItems(getPlanChecks(), 'fix');
     if (!auto) {
-        const plain = status === 'draft' && !isNamedProposal(versionName), more = toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : '';
-        showToast((plain ? '저장했습니다.' : `'${versionName}' 버전이 저장되었습니다.`) + more, 'info', plain ? { text: '이름 붙이기', run: () => openVersionRename(versionName) } : null);
+        const plain = getReadableName(versionName) !== versionName, more = toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : '';
+        showToast((plain ? status === 'final' ? '확정했습니다.' : '저장했습니다.' : `'${versionName}' 버전이 저장되었습니다.`) + more, 'info', plain ? { text: '이름 붙이기', run: () => openVersionRename(versionName) } : null);
     }
     if (editedMeanwhile) savedDataSnapshot = savedKey; else markDataSaved();
         
@@ -622,7 +622,7 @@ async function restoreVersion(versionName) {
         updateAllVersionLabels();
         updateCurrentVersionDisplay();
         
-        showToast(isDraftVersion(versionName) ? `열었습니다: ${describeRecord(versionName)}` : `'${versionName}' 버전을 열었습니다.`);
+        showToast(isDraftVersion(versionName) ? `열었습니다: ${describeRecord(versionName)}` : `'${getReadableName(versionName)}' 버전을 열었습니다.`);
         
         // 현재 활성화된 탭 유지 (탭 전환 제거)
         // 현재 탭에 시각적 피드백만 추가
@@ -656,7 +656,7 @@ async function restoreVersion(versionName) {
 // 버전 삭제
 async function deleteVersion(versionName, next) {
     if (!requireEditor()) return;
-    const label = isDraftVersion(versionName) ? describeRecord(versionName) : versionName;
+    const label = isDraftVersion(versionName) ? describeRecord(versionName) : getReadableName(versionName);
     if (!await askUser(`'${label}'을(를) 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
         return;
     }
