@@ -568,9 +568,16 @@ function toggleChangeHistoryPanel() {
 }
 
 // 변경 이력 패널 렌더링
+// 변경 이력 창 아래의 확정과 초기화
+function showHistoryActions(changed) {
+    const box = document.getElementById('changeHistoryActions');
+    box.style.display = changed || isEditor && isDraftVersion(currentVersion) ? 'block' : 'none';
+    box.querySelector('span').textContent = changed ? '변경사항이 있습니다' : '아직 확정하지 않았습니다';
+    document.getElementById('resetChangesBtn').hidden = !changed;
+}
+
 function renderChangeHistoryPanel() {
     const panelList = document.getElementById('changeHistoryPanelList');
-    const actionsDiv = document.getElementById('changeHistoryActions');
     if (!panelList) return;
     panelList.classList.remove('comparing');
     if (renderBaselinePanel()) return;
@@ -634,13 +641,13 @@ function renderChangeHistoryPanel() {
     const valueChanges = listValueChanges();
     if (!diffSummary.length && !valueChanges.length) {
         panelList.innerHTML = "<li style='text-align:center; color:#888; padding:12px 0;'>변경 이력이 없습니다.</li>";
-        // 확정 버튼 숨기기
-        if (actionsDiv) actionsDiv.style.display = 'none';
+        // 줄마다 ✓로 다 반영했어도 아직 확정본이 아니면 확정은 남겨 둔다
+        showHistoryActions(false);
         return;
     }
     
     // 변경사항이 있으면 확정 버튼 표시
-    if (actionsDiv) actionsDiv.style.display = 'block';
+    showHistoryActions(true);
     
     
     const fieldMap = {
@@ -840,10 +847,11 @@ async function handleChangeHistoryDelete(entry) {
 }
 
 // 모든 변경사항 확정
-async function confirmAllChanges() {
+// name: 이름 창에서 이미 물었을 때('' 이면 날짜와 시각). 확정본을 만들었으면 true
+async function confirmAllChanges({ name } = {}) {
     if (!requireEditor()) return;
     if (baselineVersion) setBaselineVersion('');
-    if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 확정본을 새로 만듭니다.\n\n무엇이 바뀌었는지는 확정본의 변경 이력 아래 '지난 확정 기록'에 남습니다.`, { yes: '확정' })) {
+    if (name === undefined && !await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 확정본을 새로 만듭니다.\n\n무엇이 바뀌었는지는 확정본의 변경 이력 아래 '지난 확정 기록'에 남습니다.`, { yes: '확정' })) {
         return;
     }
     const pending = listAllChanges();
@@ -923,12 +931,12 @@ async function confirmAllChanges() {
     updateStats();
     
     // 확정 버전을 저장하지 못하면 변경 표시가 있던 모습으로 되돌린다
-    if (!await writeVersion(makeVersionName('final'), describeChanges(pending), 'final', lastRecord)) {
-        restoreEditState(draftState);
-        renderChangeHistoryPanel();
-        return;
-    }
+    nameAsked = name !== undefined;
+    const done = await writeVersion(name || makeVersionName('final'), describeChanges(pending), 'final', lastRecord);
+    nameAsked = false;
+    if (!done) restoreEditState(draftState);
     renderChangeHistoryPanel();
+    return done;
 }
 
 // 모든 변경사항 초기화 (원래 상태로 되돌리기)

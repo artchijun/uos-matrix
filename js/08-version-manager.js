@@ -307,6 +307,7 @@ function renderVersionActions() {
     const actions = [
         !isCurrent && ['열기', () => restoreVersion(name), 'open'],
         working && [`기록 ${JSON.parse(item.dataset.records).filter(n => !isPending(n)).length}개 보기`, () => openWorkRecords(JSON.parse(item.dataset.records)), 'records'],
+        working && isCurrent && ['확정', openConfirmDialog, 'confirm', '지금 보이는 모습으로 확정본을 만듭니다'],
         ['비교', () => isCurrent ? openVersionCompare() : openVersionCompare(name), 'compare', isCurrent ? '다른 버전과 비교' : '지금 화면과 비교'],
         ...working ? [] : [
             [getReadableName(name) !== name ? '이름 붙이기' : '이름·설명', () => openVersionRename(name), 'rename'],
@@ -319,7 +320,7 @@ function renderVersionActions() {
     actions.forEach(([text, run, key, title = '']) => {
         const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text, title, onclick: run });
         button.dataset.action = key;
-        if (['rename', 'status', 'archive', 'delete'].includes(key)) button.className = 'editor-only';
+        if (['confirm', 'rename', 'status', 'archive', 'delete'].includes(key)) button.className = 'editor-only';
         bar.append(button);
     });
 }
@@ -486,17 +487,31 @@ async function renameVersion(oldName, newName, description) {
 function openSaveDialog() {
     if (!requireEditor() || document.querySelector('dialog[open]')) return;
     if (!hasUnsavedChanges() && !isPending(currentVersion)) return showToast('바뀐 내용이 없습니다.');
+    askVersionName('저장', '그대로 저장하면 날짜와 시각으로 남고, 이름을 적으면 안으로 표시됩니다.', name => saveCurrentVersion(name, true));
+}
+
+// 확정할 것이 있는가: 수정중을 보고 있거나, 확정본을 고쳤는데 아직 저장하지 않았을 때
+const canConfirm = () => isDraftVersion(currentVersion) || hasUnsavedChanges();
+
+function openConfirmDialog() {
+    if (!requireEditor() || document.querySelector('dialog[open]')) return;
+    if (!canConfirm()) return showToast('이미 확정본입니다. 고친 뒤에 다시 확정할 수 있습니다.');
+    askVersionName('확정', '지금 보이는 모습으로 확정본을 만듭니다. 시작한 버전은 그대로 있고, 저장한 기록은 이 확정본 아래에 묶입니다.', name => confirmAllChanges({ name }));
+}
+
+// 날짜와 시각을 채운 이름 창. 그대로 두면 run('')을, 고쳐 적으면 run(이름)을 부른다. run이 true를 돌려주면 닫는다
+function askVersionName(action, note, run) {
     const stamp = formatStamp(new Date()), dialog = document.createElement('dialog');
     dialog.id = 'versionRenameDialog';
     dialog.innerHTML = `
         <form>
-            <h2>저장</h2>
+            <h2>${action}</h2>
             <label>이름<input type="text" name="name" required maxlength="80" autocomplete="off"></label>
-            <p>그대로 저장하면 날짜와 시각으로 남고, 이름을 적으면 안으로 표시됩니다.</p>
+            <p>${note}</p>
             <div class="edit-lock-error" role="alert"></div>
             <div class="edit-lock-actions">
                 <button type="button" class="btn btn-secondary">취소</button>
-                <button type="submit" class="btn btn-primary">저장</button>
+                <button type="submit" class="btn btn-primary">${action}</button>
             </div>
         </form>`;
     const form = dialog.querySelector('form'), input = form.elements.name, error = dialog.querySelector('.edit-lock-error');
@@ -511,7 +526,7 @@ function openSaveDialog() {
         submit.disabled = true;
         try {
             if (name && (versions[name] || (await loadServerVersionList()).includes(name))) error.textContent = '같은 이름이 이미 있습니다. 다른 이름을 적어 주세요.';
-            else if (await saveCurrentVersion(name, true)) dialog.close();
+            else if (await run(name)) dialog.close();
         } catch (problem) {
             error.textContent = `저장하지 못했습니다. ${problem.message}`;
         } finally {

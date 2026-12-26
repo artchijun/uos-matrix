@@ -82,11 +82,11 @@ function renderDraftRecords() {
             const from = startedFrom && `${getReadableName(startedFrom)}에서 이어 고치는 중` !== getMainName() ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''; // 묶음과 다른 버전에서 시작한 것만
             return `<li><button type="button" data-name="${key}" title="${key}"${name === currentVersion ? ' aria-current="true"' : ''}><span>${number(name)}</span><div><b>${escapeHtml(named || !time ? name : time)}</b><small>${escapeHtml([description, named ? time : '', savedBy].filter(Boolean).join(' · '))}</small>${from}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getReadableName(getConfirmedAs(name)))}</small>` : ''}</div>${name === currentVersion ? '<em>보는 중</em>' : ''}</button></li>`;
         }).join('')}</ol>
-        ${pending === currentVersion ? '' : `<footer><b>${escapeHtml(getRecordLabel(currentVersion))}</b>
-            <button type="button" class="editor-only" data-tool="name" title="${isNamedProposal(currentVersion) ? '이름과 설명 바꾸기' : '이름을 붙이면 안이 됩니다'}">이름</button>
+        ${`<footer><b>${escapeHtml(getRecordLabel(currentVersion))}</b>
+            ${pending === currentVersion ? '' : '<button type="button" class="editor-only" data-tool="name" title="이름과 설명을 적습니다. 이름이 붙으면 안으로 표시됩니다">이름</button>'}
             ${at < names.length - 1 ? '<button type="button" data-tool="compare" title="바로 앞 기록에서 무엇이 달라졌는지 봅니다">앞 기록과 비교</button>' : ''}
             <button type="button" class="editor-only" data-tool="confirm" title="지금 보는 모습으로 확정본을 만듭니다">확정</button>
-            <button type="button" class="editor-only" data-tool="delete">삭제</button></footer>`}`;
+            ${pending === currentVersion ? '' : '<button type="button" class="editor-only" data-tool="delete">삭제</button>'}</footer>`}`;
     const list = panel.querySelector('ol');
     list.scrollTop = scroll;
     list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
@@ -115,7 +115,7 @@ window.addEventListener('DOMContentLoaded', () => {
         // 아래쪽 단추는 지금 보는 기록 하나에 작동한다. 줄마다 되풀이하지 않는다
         const at = names.indexOf(currentVersion), tools = {
             name: () => openVersionRename(currentVersion),
-            confirm: () => { toggleDraftRecords(false); confirmAllChanges(); },
+            confirm: () => { toggleDraftRecords(false); openConfirmDialog(); },
             delete: () => deleteVersion(currentVersion, names[at + 1] || names[at - 1]), // 이웃한 기록을 연다
             compare: () => {
                 toggleDraftRecords(false);

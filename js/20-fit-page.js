@@ -201,6 +201,7 @@ const setEditorBeforeEditing = setEditor;
 setEditor = function(on) {
     setEditorBeforeEditing(on);
     if (on) openTabEditing();
+    refreshValueChanges(); // 열려 있는 변경 이력 창의 확정 단추
 };
 
 const howToEdit = what => showToast(`${what} 오른쪽 위 '편집 시작'을 먼저 눌러 주세요.`);

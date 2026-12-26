@@ -1312,7 +1312,6 @@ test('수정중 기록마다 어느 버전에서 시작했는지 남는다', asy
     same([await page.evaluate(() => currentVersion), await api('GET', `versions/${third}`), await page.locator('#draftRecords li').count()], [second, null, 3], '기록 삭제');
     // 여기서 확정하고, 알림에서 확정본 이름을 붙인다
     await page.click('#draftRecords [data-tool=confirm]');
-    await page.click('#globalToast button');
     await nameIt(page, '2028 최종');
     same([await page.evaluate(() => [currentVersion, isDraftVersion('2028 최종'), document.getElementById('currentVersion').textContent, document.getElementById('draftRecordButton').hidden, versions[getVersionOrder()[1]].metadata.confirmedAs]), (await api('GET', 'versions/2028 최종/metadata')).status], [['2028 최종', false, '2028 최종', true, '2028 최종'], 'final'], '확정');
     same(page.failed, [], '오류');
@@ -1457,6 +1456,43 @@ test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과
     same(await page.evaluate(() => [Number(courses[0].credits), courses[0].professor === '새 교수', matrixData[courses[1].id].slice(0, 2), courses.some(c => c.id === 'new-one')]), [9, false, marksBefore, false], '한 줄씩 취소');
     await page.click('#endCompare'); await settle();
     same(await page.evaluate(() => [baselineVersion, document.getElementById('changeHistoryActions').style.display]), ['', 'block'], '비교 끝내기');
+    same(page.failed, [], '오류');
+});
+
+test('확정은 버전 관리, 기록 창, 변경 이력에 있고, 변경을 모두 반영한 뒤에도 남아 있다', async () => {
+    const start = 'A 확정본';
+    await api('PUT', `versions/${start}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1.79e12 } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), start]);
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(v => restoreVersion(v), start);
+    await page.evaluate(() => { autoSaveOn = false; toggleChangeHistoryPanel(); });
+    const box = '#changeHistoryActions', confirm = page.locator('#confirmChangesBtn');
+    same(await page.locator(box).isVisible(), false, '확정본에서는 확정할 것이 없다');
+    const edit = async n => { await page.evaluate(k => { courses[0].credits = k; renderChangeHistoryPanel(); recordUndo(); }, n); };
+    await edit(7);
+    await page.evaluate(() => saveCurrentVersion());
+    await page.waitForTimeout(600);
+    await page.locator('#changeHistoryPanelList li').first().hover();
+    await page.locator('#changeHistoryPanelList .change-history-apply-btn').first().click();
+    await page.waitForTimeout(400);
+    same([await page.locator('#changeHistoryPanelList .change-history-apply-btn').count(), await confirm.isVisible(), await page.locator('#resetChangesBtn').isVisible()], [0, true, false], '모두 반영한 뒤');
+    await page.evaluate(() => { toggleChangeHistoryPanel(); showVersionManager(); });
+    yes(await page.locator('#versionActions [data-action=confirm]').isVisible(), '버전 관리');
+    await page.evaluate(() => { closeVersionManager(); autoSaveOn = true; AUTO_SAVE.wait = 300; });
+    await edit(5);
+    await page.waitForTimeout(1300);
+    same(await page.evaluate(() => isPending(currentVersion)), true, '자동 저장');
+    await page.click('#draftRecordButton');
+    same(await page.locator('#draftRecords footer button').allInnerTexts().then(t => t.includes('확정') && !t.includes('삭제')), true, '자동 저장을 볼 때의 기록 창');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => showVersionManager());
+    await page.click('#versionActions [data-action=confirm]');
+    await nameIt(page, start);
+    yes((await page.innerText('#versionRenameDialog .edit-lock-error')).includes('이미 있습니다'), '같은 이름');
+    await nameIt(page, '2027 최종');
+    const made = await api('GET', 'versions/2027 최종');
+    same([made.metadata.status, made.metadata.startedFrom, Object.values(made.coursesTab.courses)[0].credits, await page.evaluate(() => [currentVersion, getPendingRecord(), hasUnsavedChanges(), document.querySelectorAll('dialog[open]').length])], ['final', start, 5, ['2027 최종', '', false, 0]], '이름 붙여 확정');
     same(page.failed, [], '오류');
 });
 
