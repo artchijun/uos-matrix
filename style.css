@@ -7150,15 +7150,8 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 
 /* ===== 위쪽 단추 정리 (2.18.21): 색과 테두리는 저장·편집에만. 버전과 저장은 맨 위 줄, 표를 다루는 단추는 표 바로 위 ===== */
 [id^="editModeToggle"][hidden] { display: none !important; }
-.save-split { display: inline-flex; }
 [id^="viewModeToggle"]::before { content: ''; display: inline-block; flex: none; width: 24px; height: 14px; margin-right: 6px; border-radius: 7px; vertical-align: -2px; background: radial-gradient(circle at 7px 7px, #fff 4.6px, transparent 5.2px) #b4bcc7; }
 [id^="viewModeToggle"][aria-checked=true]::before { background: radial-gradient(circle at 17px 7px, #fff 4.6px, transparent 5.2px) #2563b8; }
-#saveMenu { position: fixed; z-index: 1200; box-sizing: border-box; min-width: 230px; padding: 6px; background: #fff; border: 1px solid #d5dbe3; border-radius: 12px; box-shadow: 0 14px 36px rgba(20, 35, 60, .2); }
-#saveMenu[hidden], body:not(.is-editor) #saveMenu { display: none; }
-#saveMenu button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: #1f2937; font: inherit; text-align: left; cursor: pointer; }
-#saveMenu button:is(:hover, :focus-visible) { background: #e8f1fd; outline: 0; }
-#saveMenu b { display: block; font-size: 13px; font-weight: 600; }
-#saveMenu small { display: block; margin-top: 2px; font-size: 12px; color: #5b6472; }
 @media (min-width: 769px) and (pointer: fine) {
     .version-buttons-line { align-items: center; gap: 2px; }
     .version-controls { gap: 8px 6px; }
@@ -7168,8 +7161,6 @@ body:not(.is-editor) #adoptBaseline { display: none; }
     .version-buttons-line .undo-buttons .btn { height: 26px; }
     .version-buttons-line .btn-edit-lock { margin-left: 6px; }
     .version-info-line #draftRecordButton { background: none; }
-    .save-split .btn-save:first-child { border-radius: 8px 0 0 8px; }
-    .save-split #saveMenuButton { min-width: 0; width: 26px; padding: 0; border-left-color: #7ea3d8; border-radius: 0 8px 8px 0; }
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
     body.fit .tabs .fit-font, .tabs .fit-toggle, .tabs .fit-toggle[aria-pressed=true] { border-color: transparent; background: none; }
@@ -7195,3 +7186,6 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 @media (min-width: 1024px) and (max-width: 1239px) and (hover: hover) and (pointer: fine) {
     body .content.active:not(.fullscreen-active) > :is(.filters, .matrix-controls) { flex-wrap: wrap; height: auto; }
 }
+#globalToast button { margin-left: 14px; padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 7px; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#globalToast button:hover { background: rgba(255, 255, 255, .16); }
+#versionRenameDialog p { margin: 6px 0 14px; font-size: 13px; color: #5b6472; }

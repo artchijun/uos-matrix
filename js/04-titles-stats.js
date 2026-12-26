@@ -473,7 +473,8 @@ let currentMatrixVersion = '기본';
 
 
 // 토스트 메시지 함수
-function showToast(msg, type = 'info') {
+// action: { text, run } 알림 안의 단추 하나. 누를 시간을 주려고 오래 띄운다
+function showToast(msg, type = 'info', action = null) {
     let toast = document.getElementById('globalToast');
     if (!toast) {
         toast = document.createElement('div');
@@ -512,13 +513,19 @@ function showToast(msg, type = 'info') {
     }
     
     // 긴 메시지의 경우 줄바꿈을 유지
-    toast.innerHTML = msg;
+    toast.textContent = msg;
+    if (action) {
+        const button = Object.assign(document.createElement('button'), { type: 'button', className: 'editor-only', textContent: action.text });
+        button.onclick = () => { toast.style.display = 'none'; action.run(); };
+        toast.append(button);
+    }
     toast.style.display = 'block';
     
     // 메시지 길이에 따라 표시 시간 조정
-    const displayTime = msg.length > 100 ? 5000 : 3000;
+    const displayTime = action ? 9000 : msg.length > 100 ? 5000 : 3000;
     
-    setTimeout(() => { 
+    clearTimeout(showToast.timer); // 앞 알림의 시계가 새 알림을 끄지 않게
+    showToast.timer = setTimeout(() => { 
         toast.style.display = 'none'; 
     }, displayTime);
 }

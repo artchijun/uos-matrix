@@ -131,91 +131,8 @@ function updateCurrentVersionDisplay() {
     updateAllVersionLabels();
 }
 
-// 전체 데이터를 현재 버전으로 저장
-// 버전 저장/내보내기 모달 표시
-function saveVersion() {
-    if (!requireEditor()) return;
-    const modal = document.getElementById('versionSaveModal');
-    if (modal) {
-        modal.style.display = 'block';
-        
-        // 현재 날짜/시간을 년월일_시:분:초 형식으로 포맷팅
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
-        
-        const defaultName = `${year}${month}${day}_${hours}:${minutes}:${seconds}`;
-        
-        // 현재 데이터 요약 정보 생성
-        let courseCount = Array.isArray(courses) ? courses.length : 0;
-        let matrixDataCount = typeof matrixData === 'object' ? Object.keys(matrixData).length : 0;
-        let curriculumCellCount = typeof curriculumCellTexts === 'object' ? Object.keys(curriculumCellTexts).length : 0;
-        let commonValuesCount = typeof commonValuesCellTexts === 'object' ? Object.keys(commonValuesCellTexts).length : 0;
-        
-        // 요약 정보 표시
-        const summaryElement = document.getElementById('versionSaveSummary');
-        if (summaryElement) {
-            const formattedDate = `${year}${month}${day}_${hours}:${minutes}:${seconds}`;
-            summaryElement.innerHTML = `
-                <div class="alert alert-info">
-                    <strong>저장할 데이터 요약:</strong><br>
-                    - 교과목: ${courseCount}개<br>
-                    - 매트릭스 데이터: ${matrixDataCount}개<br>
-                    - 이수모형 셀: ${curriculumCellCount}개<br>
-                    - 공통가치 셀: ${commonValuesCount}개<br>
-                    <small>현재 시간: ${formattedDate}</small>
-                </div>
-            `;
-        }
-        
-        // 입력 필드 초기화
-        document.getElementById('versionNameInput').value = defaultName;
-        document.getElementById('versionDescriptionInput').value = '';
-        
-
-        
-        // 현재 버전 표시
-        const currentVersionElement = document.getElementById('currentVersionDisplay');
-        if (currentVersionElement) {
-            currentVersionElement.textContent = currentVersion;
-        }
-    }
-}
-
-// 버전 저장 모달 닫기
-function closeVersionSaveModal() {
-    const modal = document.getElementById('versionSaveModal');
-    if (modal) {
-        modal.style.display = 'none';
-    }
-}
-
-// 버전 데이터 저장 (임시 저장소에서 실제 저장소로 이동)
-
-async function saveVersionData(event) {
-    event.preventDefault();
-    if (!requireEditor()) return;
-
-
-    
-    const versionName = document.getElementById('versionNameInput').value.trim();
-    const versionDescription = document.getElementById('versionDescriptionInput').value.trim();
-    
-    const nameError = getVersionNameError(versionName);
-    if (nameError) {
-        tellUser(nameError);
-        return;
-    }
-    // 이름을 붙여도 '안'이다. 확정본은 확정을 눌렀을 때만 생긴다
-    if (await writeVersion(versionName, versionDescription, true, 'draft')) closeVersionSaveModal();
-}
-
 /* 저장과 확정
-   저장: 기준(initialCourses·initialMatrixData)을 그대로 둔 채 '날짜_시간 수정중' 버전을 새로 만든다. 변경 표시가 남는다.
+   저장: 기준(initialCourses·initialMatrixData)을 그대로 둔 채 '날짜_시간 수정중' 버전을 새로 만든다. 변경 표시가 남는다. 이름을 붙이면 '안'이 된다 (nameRecord).
    확정: 저장하지 않은 수정이 있으면 먼저 수정중 버전으로 남기고, 지금 모습을 새 기준으로 삼아 '날짜_시간 확정' 버전을 따로 만든다.
    어느 쪽도 있던 버전을 덮어쓰지 않는다. metadata.status가 'draft' 또는 'final'이다. */
 const VERSION_STATUS = { draft: '수정중', final: '확정' };
@@ -239,13 +156,13 @@ async function saveCurrentVersion() {
     if (autoSaving) await autoSaving;
     // '저장 전 작업'이면 그것이 기록이 된다. 다시 고치면 새 '저장 전 작업'이 시작된다
     if (isPending(currentVersion)) {
-        return writeVersion(currentVersion, describeChanges(listAllChanges()), false, 'draft');
+        return writeVersion(currentVersion, describeChanges(listAllChanges()), 'draft');
     }
     if (!hasUnsavedChanges()) {
         showToast('바뀐 내용이 없습니다.');
         return false;
     }
-    return writeVersion(makeVersionName('draft'), describeChanges(listAllChanges()), false, 'draft');
+    return writeVersion(makeVersionName('draft'), describeChanges(listAllChanges()), 'draft');
 }
 
 // 화면의 데이터를 한 버전으로 저장. 성공하면 true
@@ -264,7 +181,7 @@ async function writeVersion(...args) {
 
 // lastRecord: 이 확정본과 내용이 같은 수정중 기록. 그 기록에 확정본의 이름을 적어 둔다
 // auto: 자동 저장. 묻거나 알리는 창을 띄우지 않고, 제 기록을 다시 쓰는 것이라 백업도 남기지 않는다
-async function writeVersionData(versionName, versionDescription, isNewName, status, lastRecord, auto) {
+async function writeVersionData(versionName, versionDescription, status, lastRecord, auto) {
     const fail = text => { if (auto) console.warn('자동 저장:', text); else tellUser(text); };
     
     // 다른 사람이 같은 이름으로 먼저 저장했을 수 있으므로 서버 기준으로 확인
@@ -280,11 +197,7 @@ async function writeVersionData(versionName, versionDescription, isNewName, stat
                 autoConflict = versionName;
                 return false;
             }
-            if (isNewName) { // 이름을 적어 새로 저장할 때: 있는 버전은 덮어쓰지 않는다
-                tellUser(`'${versionName}'은(는) 이미 있는 이름입니다.\n다른 이름을 적어 주세요.`);
-                return false;
-            }
-            const warning = `'${versionName}'은(는) 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 다른 곳에서 고친 내용은 보이지 않게 됩니다.\n\n둘 다 남기려면 취소하고 '새 버전으로 저장'을 누르세요.`;
+            const warning = `'${versionName}'은(는) 이 화면을 연 뒤 다른 곳에서 저장되었습니다.\n덮어쓰면 다른 곳에서 고친 내용은 보이지 않게 됩니다.\n\n둘 다 남기려면 취소하고, 새로고침한 뒤 다시 고쳐 주세요.`;
             if (changedByOther && !await askUser(warning, { yes: '덮어쓰기', danger: true })) return false;
         }
     } catch (error) {
@@ -494,7 +407,10 @@ async function writeVersionData(versionName, versionDescription, isNewName, stat
     
     // 기준(initialMatrixData)은 확정할 때만 바뀐다. 저장해도 바뀐 점의 표시는 남는다
     const toFix = countCheckItems(getPlanChecks(), 'fix');
-    if (!auto) showToast(`'${versionName}' 버전이 저장되었습니다.${toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : ''}`);
+    if (!auto) {
+        const plain = status === 'draft' && !isNamedProposal(versionName), more = toFix ? `\n고칠 것 ${toFix}건은 분석 및 통계에서 볼 수 있습니다.` : '';
+        showToast((plain ? '저장했습니다.' : `'${versionName}' 버전이 저장되었습니다.`) + more, 'info', plain ? { text: '이름 붙이기', run: () => openVersionRename(versionName) } : null);
+    }
     if (editedMeanwhile) savedDataSnapshot = savedKey; else markDataSaved();
         
     } catch (error) {

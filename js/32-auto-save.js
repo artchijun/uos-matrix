@@ -39,7 +39,7 @@ async function autoSave() {
     }
     const from = currentVersion, wasFinal = !isDraftVersion(from);
     showAutoSave('저장 중…');
-    autoSaving = writeVersion(pending && usable ? pending : makeVersionName('draft'), describeChanges(listAllChanges()), false, 'draft', null, true);
+    autoSaving = writeVersion(pending && usable ? pending : makeVersionName('draft'), describeChanges(listAllChanges()), 'draft', null, true);
     const saved = await autoSaving;
     autoSaving = null;
     if (!saved) {

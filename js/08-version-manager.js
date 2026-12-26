@@ -317,7 +317,7 @@ function createVersionItem(name, title = '') {
         </div>
         <div class="version-item-actions">
             ${isCurrent ? '' : '<button type="button" class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
-            <button type="button" class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
+            <button type="button" class="btn btn-sm editor-only" data-action="rename">${draft && !isNamedProposal(name) ? '이름 붙이기' : '이름·설명'}</button>
             ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
             ${archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="status" title="${draft ? '논의가 끝나 확정된 버전으로 표시합니다' : '확정본이 아니라 논의하던 안으로 표시합니다'}">${draft ? '확정본으로 바꾸기' : '안으로 바꾸기'}</button>`}
             <span class="version-locked">이름 바꾸기·보관·삭제는 '편집 시작'을 누르면 나옵니다.</span>
@@ -493,6 +493,7 @@ async function renameVersion(oldName, newName, description) {
         started.forEach(name => { versions[name].metadata.startedFrom = newName; });
         if (Array.isArray(window.versionOrder)) window.versionOrder = window.versionOrder.map(name => name === oldName ? newName : name);
         if (currentVersion === oldName) currentVersion = newName;
+        if (baselineVersion === oldName) baselineVersion = newName;
     }
     updateCurrentVersionDisplay();
     renderVersionList();
@@ -500,23 +501,26 @@ async function renameVersion(oldName, newName, description) {
     return true;
 }
 
+// 이름이 없는 수정중 기록에 이름을 붙이면 안이 된다
 function openVersionRename(name) {
-    if (!requireEditor()) return;
+    if (!requireEditor() || !versions[name]) return;
+    const naming = isDraftVersion(name) && !isNamedProposal(name);
     const dialog = document.createElement('dialog');
     dialog.id = 'versionRenameDialog';
     dialog.innerHTML = `
         <form>
-            <h2>버전 이름과 설명</h2>
-            <label>이름<input type="text" name="name" required maxlength="80"></label>
+            <h2>${naming ? '이름 붙이기' : '버전 이름과 설명'}</h2>
+            ${naming ? '<p>이름을 붙이면 안으로 표시되어 나중에 찾기 쉽습니다.</p>' : ''}
+            <label>이름<input type="text" name="name" required maxlength="80" placeholder="예: 3월 교수회의안"></label>
             <label>설명 (선택)<textarea name="description" rows="3" placeholder="예: 2025-2학기 교과과정위원회 검토안"></textarea></label>
             <div class="edit-lock-error" role="alert"></div>
             <div class="edit-lock-actions">
                 <button type="button" class="btn btn-secondary">취소</button>
-                <button type="submit" class="btn btn-primary">바꾸기</button>
+                <button type="submit" class="btn btn-primary">${naming ? '붙이기' : '바꾸기'}</button>
             </div>
         </form>`;
     const form = dialog.querySelector('form');
-    form.elements.name.value = name;
+    form.elements.name.value = naming ? '' : name;
     form.elements.description.value = versions[name].metadata?.description || '';
     dialog.querySelector('[type=button]').onclick = () => dialog.close();
     dialog.addEventListener('close', () => dialog.remove());
@@ -527,7 +531,7 @@ function openVersionRename(name) {
         try {
             if (await renameVersion(name, form.elements.name.value.trim(), form.elements.description.value.trim())) {
                 dialog.close();
-                showToast('버전 이름과 설명을 바꿨습니다.');
+                showToast(naming ? '이름을 붙였습니다.' : '버전 이름과 설명을 바꿨습니다.');
             }
         } catch (error) {
             dialog.querySelector('.edit-lock-error').textContent = error.message;

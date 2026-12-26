@@ -52,7 +52,7 @@ function renderDraftRecords() {
         ${pending ? `<div class="pending-work"><button type="button" data-name="${escapeHtml(pending)}"${pending === currentVersion ? ' aria-current="true"' : ''}><div><b>저장 전 작업</b><small>${escapeHtml(describePending(pending))}</small></div>${pending === currentVersion ? '<em>보는 중</em>' : ''}</button><button type="button" class="editor-only" data-pending="keep" title="번호 있는 기록으로 남깁니다">저장</button><button type="button" class="editor-only" data-pending="discard">버리기</button></div>` : ''}
         <ol>${records.map((name, i) => {
             const { description, savedBy, auto } = versions[name].metadata || {}, plain = /^\d{8}_\d{2}:\d{2}(:\d{2})?( 수정중)?$/.test(name), time = getSaveTime(name);
-            return `<li><button type="button" data-name="${escapeHtml(name)}"${name === currentVersion ? ' aria-current="true"' : ''}><span>${number(name)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${describeStart(name) ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${name === currentVersion ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button>${name === currentVersion ? '' : `<button type="button" class="record-compare" data-compare="${escapeHtml(name)}" title="지금 보는 기록이 이 기록에서 무엇이 달라졌는지 봅니다">비교</button>`}</li>`;
+            return `<li><button type="button" data-name="${escapeHtml(name)}"${name === currentVersion ? ' aria-current="true"' : ''}><span>${number(name)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${describeStart(name) ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${name === currentVersion ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button>${name === currentVersion ? `<button type="button" class="record-compare editor-only" data-rename="${escapeHtml(name)}">${plain ? '이름 붙이기' : '이름 바꾸기'}</button>` : `<button type="button" class="record-compare" data-compare="${escapeHtml(name)}" title="지금 보는 기록이 이 기록에서 무엇이 달라졌는지 봅니다">비교</button>`}</li>`;
         }).join('')}</ol>`;
     const list = panel.querySelector('ol');
     list.scrollTop = scroll;
@@ -78,6 +78,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const target = event.target.closest('button'), names = getCurrentGroup()?.names || [];
         if (!target) return;
         if (target.dataset.pending) return (target.dataset.pending === 'keep' ? keepPending : discardPending)(names.find(isPending));
+        if (target.dataset.rename) { toggleDraftRecords(false); return openVersionRename(target.dataset.rename); }
         if (target.dataset.compare) {
             toggleDraftRecords(false);
             if (document.getElementById('changeHistoryPanel').style.display !== 'block') toggleChangeHistoryPanel();

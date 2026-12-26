@@ -2204,8 +2204,7 @@ document.addEventListener('keydown', function(event) {
 document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape' || event.isComposing) return;
     if (document.querySelector('dialog[open]')) return; // 위에 뜬 창이 먼저 닫힌다
-    if (document.getElementById('versionSaveModal').style.display === 'block') closeVersionSaveModal();
-    else if (document.getElementById('versionManagerModal').style.display === 'block') closeVersionManager();
+    if (document.getElementById('versionManagerModal').style.display === 'block') closeVersionManager();
 });
 
 // 모달 외부 클릭 시 닫기 - 외부 클릭 시 아무 반응 없음

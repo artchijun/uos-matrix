@@ -21,31 +21,3 @@ window.addEventListener('DOMContentLoaded', () => {
     fitScreen.addEventListener('change', place);
     place();
 });
-
-/* ---------- 저장 옆 ▾: 어떻게 저장할지 고르기 ---------- */
-window.addEventListener('DOMContentLoaded', () => {
-    const button = document.getElementById('saveMenuButton');
-    const menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'saveMenu', hidden: true }));
-    menu.setAttribute('role', 'menu');
-    menu.innerHTML = `<button type="button" role="menuitem"><b>저장</b><small>수정중의 한 기록으로 남깁니다</small></button>
-        <button type="button" role="menuitem"><b>새 버전으로 저장</b><small>이름을 붙인 안으로 따로 남깁니다</small></button>`;
-    const items = [...menu.children], actions = [() => saveCurrentVersion(), () => saveVersion()];
-    const show = open => {
-        menu.hidden = !open;
-        button.setAttribute('aria-expanded', open);
-        if (!open) return;
-        const box = button.getBoundingClientRect();
-        menu.style.top = `${box.bottom + 6}px`;
-        menu.style.left = `${Math.max(8, box.right - menu.offsetWidth)}px`;
-    };
-    button.onclick = () => { show(menu.hidden); if (!menu.hidden) items[0].focus(); };
-    items.forEach((item, i) => { item.onclick = () => { show(false); actions[i](); }; });
-    menu.onkeydown = event => {
-        const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-        if (step) { event.preventDefault(); items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus(); }
-        if (event.key === 'Escape') { event.stopPropagation(); show(false); button.focus(); }
-        if (event.key === 'Tab') show(false);
-    };
-    document.addEventListener('pointerdown', event => { if (!event.target.closest('#saveMenu, #saveMenuButton')) show(false); });
-    window.addEventListener('resize', () => show(false));
-});

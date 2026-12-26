@@ -106,21 +106,37 @@ test('저장하면 전 내용이 백업되고 되살릴 수 있다', async () =>
     same(await page.evaluate(() => courses[3].courseName), original.coursesTab.courses[3].courseName, '화면');
 });
 
-test('새 이름으로 저장할 때 이미 있는 이름은 막고, 백업 단추는 없다', async () => {
+// 저장한 뒤 알림의 '이름 붙이기'로 이름을 적는다
+async function saveAndName(page, name) {
+    await page.evaluate(() => saveCurrentVersion());
+    await page.click('#globalToast button');
+    await nameIt(page, name);
+}
+async function nameIt(page, name) {
+    await page.fill('#versionRenameDialog [name=name]', name);
+    await page.click('#versionRenameDialog [type=submit]');
+    await page.waitForTimeout(600);
+}
+
+test('이름을 붙일 때 이미 있는 이름은 막고, 백업 단추는 없다', async () => {
     const page = await openApp();
     await unlock(page);
     const original = await api('GET', `versions/${VERSION}`), count = (await api('GET', 'versionList')).length;
-    await page.evaluate(() => { autoSaveOn = false; courses[3].courseName = '바뀐 과목'; saveVersion(); });
-    await page.fill('#versionNameInput', VERSION);
-    await page.click('#versionSaveForm [type=submit]');
-    await page.waitForTimeout(500);
-    yes(page.said.some(m => m.includes('이미 있는 이름')), `알림: ${page.said}`);
+    await page.evaluate(() => { autoSaveOn = false; courses[3].courseName = '바뀐 과목'; });
+    await saveAndName(page, VERSION);
+    yes((await page.innerText('#versionRenameDialog .edit-lock-error')).includes('이미 있습니다'), '알림');
     same(await api('GET', `versions/${VERSION}`), original, '그대로');
-    await page.fill('#versionNameInput', '새 이름');
-    await page.click('#versionSaveForm [type=submit]');
-    await page.waitForTimeout(500);
+    await nameIt(page, '새 이름');
     same([(await api('GET', 'versionList')).length, (await api('GET', 'versions/새 이름/coursesTab/courses/3/courseName'))], [count + 1, '바뀐 과목'], '새 이름');
+    // 고친 것을 이어서 저장하면 이름 붙인 안은 그대로 있고 새 기록이 생긴다. 기록 창에서도 이름을 붙인다
+    await page.evaluate(() => { courses[3].courseName = '또 바뀜'; });
+    await page.evaluate(() => saveCurrentVersion());
+    await page.click('#draftRecordButton');
+    await page.click('#draftRecords [data-rename]');
+    await nameIt(page, '둘째 안');
+    same(await page.evaluate(() => [currentVersion, versions['새 이름'].coursesTab.courses[3].courseName, versions['둘째 안'].coursesTab.courses[3].courseName, hasUnsavedChanges()]), ['둘째 안', '바뀐 과목', '또 바뀜', false], '둘째 안');
     await page.evaluate(() => showVersionManager());
+    yes(await page.locator('#versionManagerModal >> text=버전 파일 내보내기').isVisible(), '파일로 내보내기');
     same(await page.evaluate(() => [...document.querySelectorAll('#versionList button')].filter(b => /백업|기록$/.test(b.textContent)).length), 0, '백업 단추');
     same(page.failed, [], '오류');
 });
@@ -471,15 +487,7 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
     await page.evaluate(() => showTab('matrix'));
     await seen(['text=버전 관리', 'text=변경 이력', '#editLockButton', '#fitToggle', '#viewModeToggleMatrix', '#fullscreen-text']);
     await unlock(page);
-    await seen(['.btn-save', '#saveMenuButton']);
-    await page.click('#saveMenuButton');
-    await seen(['#saveMenu >> text=새 버전으로 저장']);
-    await page.keyboard.press('Escape');
-    yes(!await page.locator('#saveMenu').isVisible(), 'Esc로 닫기');
-    await page.click('#saveMenuButton');
-    await page.click('#saveMenu >> text=새 버전으로 저장');
-    await seen(['#versionNameInput']);
-    await page.evaluate(() => document.querySelector('#versionNameInput').closest('dialog, .modal').querySelector('.close, [onclick*=close]')?.click());
+    await seen(['.btn-save']);
     same(await page.locator('img[alt="uosarch 로고"]').count(), 0, '로고');
     for (const width of [1280, 1366, 1744]) {
         await page.setViewportSize({ width, height: 800 });
@@ -944,13 +952,11 @@ test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async (
     same(page.failed, [], '오류');
 });
 
-test('새 버전으로 저장은 안이 되고, 안과 확정본을 서로 바꿀 수 있다', async () => {
+test('이름을 붙인 기록은 안이 되고, 안과 확정본을 서로 바꿀 수 있다', async () => {
     const page = await openApp();
     await unlock(page);
-    await page.evaluate(() => { autoSaveOn = false; courses[3].courseName = '바뀐 과목'; recordUndo(); saveVersion(); });
-    await page.fill('#versionNameInput', '회의안');
-    await page.click('#versionSaveForm [type=submit]');
-    await page.waitForTimeout(500);
+    await page.evaluate(() => { autoSaveOn = false; courses[3].courseName = '바뀐 과목'; recordUndo(); });
+    await saveAndName(page, '회의안');
     const status = () => api('GET', 'versions/회의안/metadata/status');
     same([await status(), await page.evaluate(() => [isDraftVersion('회의안'), hasUnsavedChanges()])], ['draft', [true, false]], '저장');
     await page.evaluate(() => showVersionManager());
@@ -1237,10 +1243,7 @@ test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름
     same([now.length, now[0][1], !!(await api('GET', `versions/${first}`)).metadata.auto], [1, 5, false], '남기기');
     same(Object.values((await api('GET', `versions/${other}`)).coursesTab.courses)[0].credits === 5, false, '안은 그대로');
     // 이름을 붙여 저장하면 그리로 옮겨 간다
-    await page.evaluate(() => saveVersion());
-    await page.fill('#versionNameInput', '이름 붙인 안');
-    await page.click('#versionSaveForm [type=submit]');
-    await page.waitForTimeout(600);
+    await saveAndName(page, '이름 붙인 안');
     same([await autos(), (await api('GET', 'versionList')).includes(now[0][0]), await api('GET', `versions/${now[0][0]}`), Object.values((await api('GET', 'versions/이름 붙인 안')).coursesTab.courses)[0].credits], [[], false, null, 5], '이름 붙이기');
     // 버리면 시작한 버전으로 돌아가고 지운 버전에 남는다
     await edit(3);
