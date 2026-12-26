@@ -38,6 +38,9 @@ function buildExportStage(source, { points }) {
     [root, ...root.querySelectorAll('.assigning')].forEach(e => e.classList.remove('assigning')); // 배정 화면을 보고 있어도 표를 내보낸다
     root.querySelectorAll('#valueSplitter, #valueSideSwitch, #valueAssignBox, #commonValuesNetworkGraph, .map-ctrls, .column-resizer, canvas, #moveArrowsCanvas, script').forEach(e => e.remove());
     root.querySelectorAll('[contenteditable]').forEach(e => { e.removeAttribute('contenteditable'); e.removeAttribute('style'); });
+    root.querySelectorAll('.majors-folded').forEach(e => e.classList.remove('majors-folded')); // 접어 보고 있어도 전체 표를 내보낸다
+    root.querySelectorAll('.fold-majors').forEach(e => e.remove());
+    root.querySelectorAll('.course-block.assigned').forEach(e => e.classList.remove('assigned')); // 흐린 표시는 화면에서만
     if (points) {
         root.classList.add('export-font');
         root.style.setProperty('--export-font', `${EXPORT_FONT_PX}px`);

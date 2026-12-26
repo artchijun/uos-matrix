@@ -53,7 +53,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/13-undo.js` | 되돌리기·다시 하기 |
 | `js/14-compare.js` | 두 버전 비교 |
 | `js/15-criteria-coverage.js` | 수행평가 기준별 충족 분석 |
-| `js/16-value-views.js` | 공통가치 보기 네 가지: 버블 그래프, 학년별 흐름, 분야별 흐름, 눌러서 배정 |
+| `js/16-value-views.js` | 공통가치 보기 네 가지: 버블 그래프, 학년별 흐름, 분야별 흐름, 과목별 배정 |
 | `js/17-backup.js` | 지우거나 덮어쓴 내용 자동 보관, 지운 버전 되살리기 |
 | `js/18-plan-check.js` | 개편안 자동 점검 |
 | `js/19-report.js` | 점검·비교 보고서 (PDF·이미지·엑셀) |
@@ -66,7 +66,7 @@ python -m http.server 8000   # http://localhost:8000
 | `js/27-joined-tables.js` | 매트릭스 본표와 아래 표의 세로선을 맞춰 한 표처럼 이음 |
 | `js/28-import-versions.js` | `imports/`의 버전 묶음을 묻고 넣음 (주소 뒤 `#import=이름`). `commonValues` 묶음은 있는 버전의 빈 공통가치 배정만 채움 |
 | `js/29-confirm-log.js` | 확정할 때 바뀐 목록을 남기고 변경 이력 창에 보여 줌 |
-| `js/33-value-layout.js` | 공통가치대응의 그래프·표 너비 조절, 오른쪽 '표 / 눌러서 배정' |
+| `js/33-value-layout.js` | 공통가치대응의 그래프·표 너비 조절, 오른쪽 '표 / 과목별 배정' |
 | `js/34-value-changes.js` | 공통가치·비교과 배정의 변경 이력 (기준 버전과 비교, 되돌리기) |
 | `js/32-auto-save.js` | 고친 내용을 수정중 기록에 자동 저장 |
 | `js/31-draft-records.js` | 두 확정본 사이의 저장을 '수정중' 하나로 묶고 그 안의 기록을 찾아봄, 매트릭스 점의 높이 맞춤 |

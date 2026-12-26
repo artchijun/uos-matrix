@@ -1,4 +1,7 @@
 
+// 어느 가치에든 배정한 과목인지. 표의 왼쪽에서 배정한 과목은 흐리게, 남은 과목은 또렷하게 보인다
+const isValueAssigned = (subjectType, id) => ACTIVITY_KEYS.some(key => (commonValuesCopiedBlocks[subjectType]?.[key] || []).includes(id));
+
 // 공통가치대응 테이블 렌더링 (교과목 블럭 포함, 실제 데이터 연동)
 function renderCommonValuesTable() {
     // 셀 편집 중일 때는 렌더링하지 않음 (복원 시에는 제외)
@@ -64,6 +67,7 @@ function renderCommonValuesTable() {
                     if (activityNames.length) {
                         activityNames.forEach(text => {
                             const block = createExtracurricularBlock(text);
+                            block.classList.toggle('assigned', ACTIVITY_KEYS.some(key => getAssignedActivities(key).includes(text)));
                             wrap.appendChild(block);
                         });
                     }
@@ -122,6 +126,7 @@ function renderCommonValuesTable() {
                     if (activityNames.length) {
                         activityNames.forEach(text => {
                             const block = createExtracurricularBlock(text);
+                            block.classList.toggle('assigned', ACTIVITY_KEYS.some(key => getAssignedActivities(key).includes(text)));
                             wrap.appendChild(block);
                         });
                     }
@@ -155,6 +160,7 @@ function renderCommonValuesTable() {
                 wrap.className = 'block-wrap';
                 requiredCourses.forEach(course => {
                     const block = createCourseBlock(course, false, false);
+                    block.classList.toggle('assigned', isValueAssigned(subjectType, course.id));
                     wrap.appendChild(block);
                 });
                 tdRequired.appendChild(wrap);
@@ -180,6 +186,7 @@ function renderCommonValuesTable() {
                 wrap.className = 'block-wrap';
                 electiveCourses.forEach(course => {
                     const block = createCourseBlock(course, false, false);
+                    block.classList.toggle('assigned', isValueAssigned(subjectType, course.id));
                     wrap.appendChild(block);
                 });
                 tdElective.appendChild(wrap);

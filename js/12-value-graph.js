@@ -417,7 +417,7 @@ function linkPath({ a, b, type }) {
 function drawValueMap(items) {
     const assigned = items.filter(i => i.values.length), rest = items.length - assigned.length;
     const touch = isTouchLayout();
-    if (!assigned.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${touch ? '컴퓨터에서 배정하면 버블 그래프가 나타납니다.' : '「눌러서 배정」에서 과목마다 가치를 고르면 버블 그래프가 나타납니다.'}</div>`;
+    if (!assigned.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${touch ? '컴퓨터에서 배정하면 버블 그래프가 나타납니다.' : '「과목별 배정」에서 과목마다 가치를 고르면 버블 그래프가 나타납니다.'}</div>`;
     return `<div class="bubble-graph"><svg role="group" aria-label="공통가치별 과목 버블 그래프"></svg>
             <div class="bubble-bar"><div class="bubble-tools"><button type="button" data-zoom="0.8" aria-label="축소">−</button><button type="button" data-zoom="1.25" aria-label="확대">+</button><button type="button" data-reset title="옮긴 과목을 제자리로 돌리고 전체를 보여 줍니다">처음 배치</button></div>
             <div class="bubble-legend"><button type="button" data-link-type="term" aria-pressed="${graphState.link === 'term'}"><i></i>학년-학기 연결</button><button type="button" data-link-type="field" aria-pressed="${graphState.link === 'field'}"><i class="dashed"></i>과목분류 연결</button></div>

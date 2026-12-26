@@ -1,10 +1,12 @@
 /* 공통가치대응 탭의 두 영역
-   왼쪽은 그래프(버블·학년별·분야별), 오른쪽은 표, '눌러서 배정', '비교과 관리' 가운데 하나. 한 화면 맞춤에서는 사이의 막대를 끌어 너비를 나눈다.
+   왼쪽은 그래프(버블·학년별·분야별), 오른쪽은 표, '과목별 배정', '비교과 관리' 가운데 하나. 한 화면 맞춤에서는 사이의 막대를 끌어 너비를 나눈다.
    막대를 두 번 누르면 처음 너비로 돌아간다. 막대에서 ← → 키로도 옮길 수 있다 */
 const VALUE_SPLIT = { min: 20, max: 80, step: 2 };
 let valueSplits = {};        // 왼쪽 보기마다 정한 너비(%). 없으면 처음 너비
 let valueSide = 'table';     // table | assign | activity
+let majorsFolded = false;    // 표 왼쪽의 전공필수·전공선택을 접었는지
 try {
+    majorsFolded = localStorage.getItem('majorsFolded') === '1';
     valueSplits = JSON.parse(localStorage.getItem('valueSplits')) || {};
     valueSide = ['assign', 'activity'].find(side => side === localStorage.getItem('valueSide')) || 'table';
 } catch (e) { /* 처음 모습으로 */ }
@@ -30,6 +32,13 @@ function setValueSplit(percent) {
     applyValueSplit();
     keepValueLayout();
     scheduleFit(); // 표의 여백과 그래프의 높이를 새 너비에 맞춘다
+}
+
+function foldMajors(fold) {
+    majorsFolded = fold;
+    try { localStorage.setItem('majorsFolded', fold ? '1' : ''); } catch (e) { /* 이번에만 */ }
+    document.getElementById('commonValuesTable').classList.toggle('majors-folded', fold);
+    scheduleFit();
 }
 
 function showValueSide(side) {
@@ -64,12 +73,36 @@ function drawValueAssignBox(items) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+    // 왼쪽과 세 가치의 경계선. 선 어디를 누르거나 끌어도 접히고 펼쳐진다. 머리글 높이에 꼬리표가 붙어 방향을 알린다
+    // 펼쳤을 때는 전공선택의, 접었을 때는 교과분류의 오른쪽 끝에 있고, 길이는 표의 높이를 따른다
+    const table = document.getElementById('commonValuesTable'), heads = table.querySelectorAll('thead th');
+    [[heads[2], true, '전공필수·전공선택 접기'], [heads[0], false, '전공필수·전공선택 펼치기']].forEach(([th, fold, label]) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button', className: `fold-majors ${fold ? 'to-fold' : 'to-open'}`, title: label, innerHTML: '<i></i>' });
+        button.setAttribute('aria-label', label);
+        const act = () => { foldMajors(fold); table.querySelector(fold ? '.to-open' : '.to-fold').focus({ preventScroll: true }); };
+        let from = null;
+        button.addEventListener('pointerdown', event => { if (!event.button) { from = event.clientX; button.setPointerCapture(event.pointerId); } });
+        button.addEventListener('pointermove', event => {
+            if (from === null || (fold ? from - event.clientX : event.clientX - from) < 24) return;
+            from = null;
+            act();
+        });
+        ['pointerup', 'pointercancel'].forEach(type => button.addEventListener(type, () => { from = null; }));
+        button.addEventListener('click', () => { if (majorsFolded !== fold) act(); }); // 끌어서 이미 접었으면 그대로
+        th.append(button);
+    });
+    new ResizeObserver(() => {
+        table.style.setProperty('--table-height', `${table.offsetHeight}px`);
+        table.style.setProperty('--head-height', `${table.tHead.offsetHeight}px`);
+    }).observe(table);
+    table.classList.toggle('majors-folded', majorsFolded);
+
     const graph = document.getElementById('commonValuesNetworkGraph'), side = document.querySelector('.value-table-side'), head = side.querySelector('.matrix-header-bar');
     const bar = Object.assign(document.createElement('div'), { id: 'valueSplitter', tabIndex: 0, title: '끌어서 너비 조절 (두 번 누르면 처음 너비)' });
     Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': '그래프와 표의 너비', 'aria-valuemin': VALUE_SPLIT.min, 'aria-valuemax': VALUE_SPLIT.max }).forEach(([k, v]) => bar.setAttribute(k, v));
     graph.after(bar);
 
-    const toggle = Object.assign(document.createElement('div'), { id: 'valueSideSwitch', innerHTML: '<button type="button" data-side="table">표</button><button type="button" data-side="assign">눌러서 배정</button><button type="button" data-side="activity">비교과 관리</button>' });
+    const toggle = Object.assign(document.createElement('div'), { id: 'valueSideSwitch', innerHTML: '<button type="button" data-side="table">표</button><button type="button" data-side="assign">과목별 배정</button><button type="button" data-side="activity">비교과 관리</button>' });
     toggle.setAttribute('role', 'group');
     toggle.setAttribute('aria-label', '오른쪽 보기');
     toggle.onclick = event => { const button = event.target.closest('button'); if (button) showValueSide(button.dataset.side); };

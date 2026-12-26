@@ -7218,3 +7218,30 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 #versionActions [data-action=confirm] { color: #1d6f35; font-weight: 700; }
 #resetChangesBtn[hidden] { display: none; }
 #versionRenameDialog p { word-break: keep-all; line-height: 1.55; }
+/* 공통가치 표: 세 가치가 주인공. 왼쪽은 좁게, 이미 배정한 과목은 흐리게 */
+#commonValuesTable .course-block.assigned:not(:hover) { opacity: .5; }
+@media (min-width: 1024px) and (hover: hover) {
+    body.fit #commonValuesTable { table-layout: fixed !important; width: 100% !important; }
+    body.fit #commonValuesTable thead th { width: auto !important; word-break: keep-all; }
+    body.fit #commonValuesTable col:nth-child(1) { width: 9.5% !important; }
+    body.fit #commonValuesTable col:is(:nth-child(2), :nth-child(4)) { width: 14.5% !important; }
+    body.fit #commonValuesTable col:is(:nth-child(3), :nth-child(5)) { width: 3.2% !important; min-width: 0 !important; }
+}
+/* 왼쪽 네 칸 접기: 경계선과 머리글 높이의 꼬리표 */
+.fold-majors { display: none; }
+@media (min-width: 1024px) and (hover: hover) {
+    #commonValuesTable thead th:has(> .fold-majors) { position: relative; overflow: visible; z-index: 30; }
+    .fold-majors { position: absolute; top: 0; right: -7px; width: 12px; height: var(--table-height, 100%); padding: 0; border: 0; background: none; cursor: col-resize; touch-action: none; outline: none; }
+    .fold-majors::before { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: #aeb8c5; }
+    .fold-majors i { position: absolute; top: calc(var(--head-height, 80px) / 2 - 24px); right: 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 14px; height: 48px; border: 1px solid #aeb8c5; border-right: 0; border-radius: 8px 0 0 8px; background: #fff; cursor: pointer; }
+    .fold-majors.to-open i { right: auto; left: 6px; border-right: 1px solid #aeb8c5; border-left: 0; border-radius: 0 8px 8px 0; }
+    .fold-majors i::after { content: ""; width: 5px; height: 5px; margin-left: 3px; border: solid #5b6878; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); }
+    .fold-majors.to-open i::after { margin-left: -3px; transform: rotate(225deg); }
+    .fold-majors:is(:hover, :focus-visible)::before { background: #1f5fbf; }
+    .fold-majors:is(:hover, :focus-visible) i { border-color: #1f5fbf; background: #1f5fbf; }
+    .fold-majors:is(:hover, :focus-visible) i::after { border-color: #fff; }
+    body #commonValues #commonValuesTable.majors-folded thead th[data-value-key="value1"] { padding-inline: 20px !important; } /* 꼬리표가 글을 가리지 않게 */
+    #commonValuesTable:not(.majors-folded) .to-fold, #commonValuesTable.majors-folded .to-open { display: flex; }
+    #commonValuesTable.majors-folded :is([class*="col-major-"], thead th[colspan="2"], col:nth-child(n+2):nth-child(-n+5)) { display: none !important; }
+    body.fit #commonValuesTable.majors-folded col:nth-child(1) { width: 13% !important; }
+}

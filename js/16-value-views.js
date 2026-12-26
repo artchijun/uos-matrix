@@ -1,9 +1,9 @@
-/* 공통가치 보기. 왼쪽 그래프 자리에 세 가지, 오른쪽 표 자리에 '눌러서 배정' (33-value-layout.js)
+/* 공통가치 보기. 왼쪽 그래프 자리에 세 가지, 오른쪽 표 자리에 '과목별 배정' (33-value-layout.js)
 
    map     버블 그래프  소속이 겹치는 모습과 과목 사이의 연결 (12-value-graph.js)
    years   학년별 흐름  어느 가치가 어느 학기에 비어 있는지. 편집 중이면 끌어서 배정한다 (23-value-drag.js)
    fields  분야별 흐름  어느 분야가 어느 가치를 받치는지. 배정한 과목만 보인다
-   assign  눌러서 배정  과목마다 가치를 눌러 켜고 끈다 (편집 중일 때만)
+   assign  과목별 배정  과목마다 가치를 눌러 켜고 끈다 (편집 중일 때만)
 
    고른 과목은 graphState.node에 두어 네 보기가 함께 쓴다.
    valueView.detail이 켜져 있으면 과목마다 학점·필수여부·담당 기준까지 보인다. */
@@ -281,7 +281,7 @@ function drawValueCourseFlow(items, boxWidth) {
 // 배정한 과목만 보인다. 아직 배정하지 않은 과목은 몇 과목인지만 알린다
 function drawValueFields(allItems, boxWidth) {
     const items = allItems.filter(i => i.values.length), left = allItems.length - items.length;
-    if (!items.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${isTouchLayout() ? '컴퓨터에서 배정하면 여기에 나타납니다.' : "'학년별 흐름'에서 과목을 끌거나 '눌러서 배정'에서 배정하면 여기에 나타납니다."}</div>`;
+    if (!items.length) return `<div class="value-empty"><strong>아직 공통가치에 배정된 과목이 없습니다.</strong><br>${isTouchLayout() ? '컴퓨터에서 배정하면 여기에 나타납니다.' : "'학년별 흐름'에서 과목을 끌거나 '과목별 배정'에서 배정하면 여기에 나타납니다."}</div>`;
     const note = left ? `<p class="value-note">아직 배정하지 않은 ${left}과목은 넣지 않았습니다.</p>` : '';
     return (valueView.detail ? drawValueCourseFlow(items, boxWidth) : drawValueFieldFlow(items, boxWidth)) + note;
 }
@@ -322,7 +322,7 @@ function drawValueFieldFlow(items, boxWidth) {
         ${valueDetail(items, '띠를 누르면 과목이 나옵니다. 두 가치에 속한 과목은 양쪽에 모두 셉니다.')}</div>`;
 }
 
-/* ---------- 눌러서 배정 ---------- */
+/* ---------- 과목별 배정 ---------- */
 // 비교과 활동: 더하기, 이름 바꾸기, 지우기, 배정
 function drawActivities() {
     const names = getActivityNames(), canEdit = isEditor && !isTouchLayout(), assigned = Object.fromEntries(VALUE_KEYS.map(k => [k, getAssignedActivities(k)]));

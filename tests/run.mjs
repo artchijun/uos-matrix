@@ -343,6 +343,52 @@ test('편집을 시작하면 공통가치 표에서 바로 과목을 끌 수 있
     same(await page.evaluate(() => getValueCourses().filter(c => c.values.includes('value1')).length), 1, '배정');
 });
 
+test('공통가치 표의 왼쪽은 좁고, 배정한 과목만 흐리며, 내보내기에서는 흐리지 않다', async () => {
+    const page = await openApp({ viewport: { width: 1600, height: 900 } });
+    await unlock(page);
+    await page.evaluate(() => showTab('commonValues'));
+    await page.waitForTimeout(600);
+    const dim = () => page.evaluate(() => document.querySelectorAll('#commonValuesTable .assigned').length);
+    const before = await dim();
+    same(await page.evaluate(() => document.querySelectorAll('#commonValuesTable [id*="-value"] .assigned').length), 0, '가치 칸은 흐리지 않다');
+    yes(await page.evaluate(() => document.getElementById('commonValues-cell-설계-필수').offsetWidth < document.getElementById('commonValues-cell-설계-value1').offsetWidth), '너비');
+    await page.locator('#commonValuesTable td:not([id*="-value"]) .course-block:not(.assigned)').first().dragTo(page.locator('#commonValuesTable td[id*="-value1"]').first());
+    await page.waitForTimeout(400);
+    same(await dim(), before + 1, '배정하면 흐려진다');
+    const exported = await page.evaluate(() => { const { root } = withoutFit(() => buildExportStage(document.querySelector('#commonValues .value-table-side'), {})); const n = root.querySelectorAll('.assigned').length; document.getElementById('exportHost').remove(); return n; });
+    same(exported, 0, '내보내기');
+    await page.evaluate(() => undoEdit());
+    await page.waitForTimeout(400);
+    same(await dim(), before, '되돌리기');
+    // 경계선으로 왼쪽 네 칸을 접는다
+    const heads = () => page.evaluate(() => [...document.querySelectorAll('#commonValuesTable thead th')].filter(th => th.offsetWidth).length);
+    const gap = selector => page.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - document.querySelector('#commonValuesTable th[data-value-key=value1]').getBoundingClientRect().left); }, selector);
+    yes(await gap('.to-fold') < 2, '경계선 위');
+    await page.click('.to-fold');
+    await page.waitForTimeout(400);
+    same(await heads(), 4, '접기');
+    yes(await gap('.to-open') < 2, '접은 뒤에도 경계선 위');
+    const full = await page.evaluate(() => { const { root } = withoutFit(() => buildExportStage(document.querySelector('#commonValues .value-table-side'), {})); const n = [!!root.querySelector('.col-major-required').offsetWidth, root.querySelectorAll('.fold-majors').length]; document.getElementById('exportHost').remove(); return n; });
+    same(full, [true, 0], '접어도 전체 표를 내보낸다');
+    await page.evaluate(() => markDataSaved());
+    await page.reload();
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => showTab('commonValues'));
+    await page.waitForTimeout(600);
+    same(await heads(), 4, '접은 채로 기억');
+    await page.click('.to-open i');
+    same(await heads(), 6, '펼치기');
+    // 표 가운데의 선을 끌어도 된다. 표의 다른 곳까지 끌어도 한 번만 바뀐다
+    await page.waitForTimeout(500);
+    const drag = async (selector, by) => { const b = await page.locator(selector).boundingBox(); const y = b.y + b.height * .7; await page.mouse.move(b.x + 6, y); await page.mouse.down(); await page.mouse.move(b.x + 6 + by, y, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500); };
+    await drag('.to-fold', -90);
+    same(await heads(), 4, '왼쪽으로 끌어 접기');
+    await drag('.to-open', 90);
+    same(await heads(), 6, '오른쪽으로 끌어 펼치기');
+    await drag('.to-fold', 60);
+    same(await heads(), 4, '반대쪽으로 끌면 누른 것과 같다');
+});
+
 test('색상 범례를 가리키면 그 분야의 과목만 또렷하다', async () => {
     const page = await openApp(DESKTOP);
     for (const tab of ['curriculum', 'commonValues']) {
@@ -816,7 +862,7 @@ test('배정된 비교과가 왼쪽 목록에도 보이고, 목록을 고치면 
     await page.evaluate(() => undoEdit());
     same(await ids(), [[], ['extracurricular-여름 워크숍']], '되돌리기');
     await page.click('#valueSideSwitch [data-side=assign]');
-    same((await rows()).length, 5, '눌러서 배정에도 있다');
+    same((await rows()).length, 5, '과목별 배정에도 있다');
     same(page.failed, [], '오류');
 });
 
@@ -1313,7 +1359,7 @@ test('수정중 기록마다 어느 버전에서 시작했는지 남는다', asy
     same(page.failed, [], '오류');
 });
 
-test('공통가치의 오른쪽은 표와 눌러서 배정을 오가고, 두 영역의 너비를 끌어서 바꾼다', async () => {
+test('공통가치의 오른쪽은 표와 과목별 배정을 오가고, 두 영역의 너비를 끌어서 바꾼다', async () => {
     const page = await openApp({ viewport: { width: 1600, height: 900 } });
     await unlock(page);
     await page.evaluate(() => showTab('commonValues'));
