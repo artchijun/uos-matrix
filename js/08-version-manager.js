@@ -274,6 +274,9 @@ function isDraftVersion(name) {
     return status ? status === 'draft' : /^\d{8}_\d{2}:\d{2}(:\d{2})?$/.test(name);
 }
 
+// 이름을 붙인 안인가 (저장 시각이 그대로 이름인 작업 기록이 아니라)
+const isNamedProposal = name => isDraftVersion(name) && getReadableName(name) === name;
+
 // 저장 시각이 이름인 수정중 기록은 날짜로 읽어 준다. 진짜 이름은 마우스를 올리면 보인다
 function getReadableName(name) {
     const m = isDraftVersion(name) && name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중)?$/);
@@ -301,9 +304,9 @@ function createVersionItem(name, title = '') {
     item.className = `version-item${isCurrent ? ' current-version' : ''}${archived ? ' archived' : ''}${draft ? ' draft' : ''}`;
     item.dataset.versionName = name;
     item.innerHTML = `
-        ${archived || draft ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
+        ${archived || draft && !isNamedProposal(name) ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
         <div class="version-item-info">
-            <div class="version-item-name" title="${escapeHtml(name)}">${escapeHtml(title || getReadableName(name))}${draft ? '' : ' <span class="version-status final">확정</span>'}</div>
+            <div class="version-item-name" title="${escapeHtml(name)}">${escapeHtml(title || getReadableName(name))}${draft ? isNamedProposal(name) ? ' <span class="version-status">안</span>' : '' : ' <span class="version-status final">확정</span>'}</div>
             <div class="version-item-summary">${summary}</div>
         </div>
         <div class="version-item-main">
@@ -315,6 +318,7 @@ function createVersionItem(name, title = '') {
             ${isCurrent ? '' : '<button type="button" class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
             <button type="button" class="btn btn-sm editor-only" data-action="rename">이름·설명</button>
             ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
+            ${archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="status" title="${draft ? '논의가 끝나 확정된 버전으로 표시합니다' : '확정본이 아니라 논의하던 안으로 표시합니다'}">${draft ? '확정본으로 바꾸기' : '안으로 바꾸기'}</button>`}
             <span class="version-locked">이름 바꾸기·보관·삭제는 '편집 시작'을 누르면 나옵니다.</span>
         </div>`;
     const more = item.querySelector('[data-action=more]');
@@ -329,6 +333,7 @@ function createVersionItem(name, title = '') {
         more: () => expand(!item.classList.contains('expanded')),
         compare: () => openVersionCompare(name),
         rename: () => openVersionRename(name),
+        status: () => setVersionStatus(name, draft ? 'final' : 'draft'),
         archive: () => setVersionsArchived([name], !archived),
         delete: () => deleteVersion(name)
     };
@@ -378,12 +383,12 @@ function renderVersionList() {
     }
     versionList.appendChild(tools);
     
-    // 맨 위의 수정중은 지금 고치는 것이고, 확정본 아래의 수정중은 그 확정본이 나오기 전의 작업이다
+    // 맨 위의 수정중은 지금 고치는 것이고, 확정본 아래의 수정중은 그 확정본이 나오기까지의 안이다
     const heading = text => versionList.appendChild(Object.assign(document.createElement('h3'), { className: 'version-heading', textContent: text }));
     getVersionGroups(names.filter(name => !isArchived(name))).forEach((group, i, groups) => {
         const working = !i && group.draft;
         if (working) heading('지금 고치는 중');
-        else if (i === (groups[0].draft ? 1 : 0)) heading('완성본');
+        else if (i === (groups[0].draft ? 1 : 0)) heading('확정본');
         versionList.append(...group.draft ? createDraftGroup(group.names, working) : [createVersionItem(group.names[0])]);
     });
     
@@ -419,6 +424,29 @@ async function setVersionsArchived(names, archived) {
     renderVersionList();
     updateVersionNavigationButtons();
     showToast(names.length > 1 ? `버전 ${names.length}개를 보관했습니다.` : `'${names[0]}' 버전을 ${archived ? '보관했습니다' : '꺼냈습니다'}.`);
+}
+
+// 확정본과 안을 서로 바꾼다. 내용은 그대로다
+async function setVersionStatus(name, status) {
+    if (!requireEditor()) return;
+    const isOpen = name === currentVersion;
+    if (isOpen && hasUnsavedChanges()) return tellUser('저장되지 않은 수정이 있습니다.\n저장한 뒤 다시 눌러 주세요.');
+    const text = status === 'final' ? `'${name}'을(를) 확정본으로 바꿀까요?\n목록에 따로 한 칸으로 나오고, 그 아래에 있던 안은 이 확정본의 안이 됩니다.` : `'${name}'을(를) 안으로 바꿀까요?\n바로 위 확정본 아래에 묶입니다. 내용은 바뀌지 않습니다.`;
+    if (!await askUser(text, { yes: '바꾸기' })) return;
+    try {
+        await updateFirebase({ [`versions/${name}/metadata/status`]: status });
+    } catch (error) {
+        return tellUser(`바꾸지 못했습니다.\n${error.message}`);
+    }
+    versions[name].metadata = { ...versions[name].metadata, status };
+    if (isOpen && status === 'final') { // 확정본은 제 내용이 기준이다
+        startFromHere(name);
+        markDataSaved();
+        redrawBaseline();
+    }
+    renderVersionList();
+    updateVersionNavigationButtons();
+    showToast(status === 'final' ? '확정본으로 바꿨습니다.' : '안으로 바꿨습니다.');
 }
 
 // 버전 이름과 설명 바꾸기

@@ -210,7 +210,8 @@ async function saveVersionData(event) {
         tellUser(nameError);
         return;
     }
-    if (await writeVersion(versionName, versionDescription, true)) closeVersionSaveModal();
+    // 이름을 붙여도 '안'이다. 확정본은 확정을 눌렀을 때만 생긴다
+    if (await writeVersion(versionName, versionDescription, true, 'draft')) closeVersionSaveModal();
 }
 
 /* 저장과 확정

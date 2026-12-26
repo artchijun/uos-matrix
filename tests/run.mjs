@@ -932,6 +932,55 @@ test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async (
     same(page.failed, [], '오류');
 });
 
+test('새 버전으로 저장은 안이 되고, 안과 확정본을 서로 바꿀 수 있다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => { autoSaveOn = false; courses[3].courseName = '바뀐 과목'; recordUndo(); saveVersion(); });
+    await page.fill('#versionNameInput', '회의안');
+    await page.click('#versionSaveForm [type=submit]');
+    await page.waitForTimeout(500);
+    const status = () => api('GET', 'versions/회의안/metadata/status');
+    same([await status(), await page.evaluate(() => [isDraftVersion('회의안'), hasUnsavedChanges()])], ['draft', [true, false]], '저장');
+    await page.evaluate(() => showVersionManager());
+    const line = page.locator('.version-item[data-version-name="회의안"]');
+    same(await line.locator('.version-item-name').innerText(), '회의안 안', '딱지');
+    const content = await api('GET', 'versions/회의안/coursesTab');
+    await line.locator('[data-action=status]').click();
+    await page.waitForTimeout(500);
+    same([await status(), await line.locator('.version-status').innerText(), await page.evaluate(() => [listPendingChanges().length, hasUnsavedChanges()])], ['final', '확정', [0, false]], '확정본으로');
+    await line.locator('[data-action=status]').click();
+    await page.waitForTimeout(500);
+    same([await status(), await api('GET', 'versions/회의안/coursesTab')], ['draft', content], '다시 안으로');
+    same(page.failed, [], '오류');
+});
+
+test('버전 정리 묶음은 상태와 자리만 바꾸고 내용은 그대로 둔다', async () => {
+    const bundle = JSON.parse(await readFile(join(ROOT, 'imports/20261226-arrange.json'), 'utf8')).arrange, all = [...bundle.finals.flatMap(f => [f.name, ...f.proposals]), ...bundle.archive];
+    for (const name of all) await api('PUT', `versions/${name}`, { ...FIXTURE.versions[VERSION], metadata: { timestamp: 8e12 } });
+    const old = (await api('GET', 'versionList')).filter(n => !all.includes(n)), mine = '새로 저장한 것';
+    await api('PUT', `versions/${mine}`, { ...FIXTURE.versions[VERSION], coursesTab: { courses: [], initialCourses: FIXTURE.versions[VERSION].coursesTab.courses }, metadata: { timestamp: 9e12 } });
+    await api('PUT', 'versionList', [...old, ...all, mine]);
+    await api('PUT', 'versionOrder', [...all].reverse().concat(old));
+    stored = await api('GET', '');
+    const page = await openApp();
+    await unlock(page);
+    page.accept = false;
+    await page.evaluate(() => { location.hash = '#import=20261226-arrange'; });
+    await page.waitForTimeout(1500);
+    same((await api('GET', '')).versions, before().versions, '거절하면 그대로');
+    page.accept = true;
+    await page.evaluate(() => { location.hash = ''; location.hash = '#import=20261226-arrange'; });
+    await page.waitForTimeout(3000);
+    const now = await api('GET', ''), strip = ({ metadata, ...rest }) => rest;
+    for (const name of all) same(strip(now.versions[name]), strip(before().versions[name]), `${name} 내용`);
+    same(old.every(n => JSON.stringify(now.versions[n]) === JSON.stringify(before().versions[n])), true, '다른 버전');
+    same([...now.versionOrder].sort(), [...before().versionOrder].sort(), '빠진 버전이 없다');
+    same(await page.evaluate(names => getVersionGroups().filter(g => g.names.some(n => names.includes(n))).map(g => g.names.filter(n => names.includes(n))), all.slice(0, -bundle.archive.length)), [...bundle.finals].reverse().flatMap(f => [[f.name], f.proposals]), '묶음');
+    same([now.versions[mine].metadata.status, now.versions[mine].metadata.startedFrom], ['draft', bundle.finals[0].name], '상태 없이 저장된 최근 버전');
+    same(await page.evaluate(names => names.map(isArchived), bundle.archive), bundle.archive.map(() => true), '보관');
+    same(page.failed, [], '오류');
+});
+
 test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 나눠 보인다', async () => {
     const [now, final, older, first] = ['20260103_10:00:00 수정중', '20260102_10:00:05 확정', '20260101_10:00:00 수정중', '20251231_10:00:00 확정'];
     const time = { [now]: 4e12, [final]: 3e12, [older]: 2.9e12, [first]: 2.8e12 };
@@ -945,7 +994,7 @@ test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 �
     let names = await shown();
     same(names.slice(0, 2), [now, final], '맨 위');
     yes(names.includes(first) && !names.includes(older), `접힌 작업: ${names}`);
-    same(await page.evaluate(() => [...document.querySelectorAll('.version-heading')].map(h => h.textContent)), ['지금 고치는 중', '완성본'], '제목');
+    same(await page.evaluate(() => [...document.querySelectorAll('.version-heading')].map(h => h.textContent)), ['지금 고치는 중', '확정본'], '제목');
     yes((await page.textContent('.version-item .version-item-name')).includes(`'${final}'에서 이어 고치는 중`), '시작한 버전');
     same(await page.evaluate(() => [...document.querySelectorAll('.version-item:not(.draft)')].every(i => i.querySelector('.version-status.final'))), true, '확정 딱지');
     same(await page.locator('.version-now').count(), 1, '지금 보는 중은 한 곳');

@@ -96,7 +96,7 @@ const openDraftGroups = new Map(); // 펴거나 접은 묶음. 가장 오래된 
 // working: 마지막 확정 뒤의 묶음. 가장 최근 기록을 앞에 크게 두고 앞선 기록만 접는다
 function createDraftGroup(names, working) {
     const from = versions[names[0]].metadata?.startedFrom;
-    const first = working ? [createVersionItem(names[0], from ? `'${from}'에서 이어 고치는 중` : '고치는 중')] : [];
+    const first = working ? [createVersionItem(names[0], isNamedProposal(names[0]) ? '' : from ? `'${from}'에서 이어 고치는 중` : '고치는 중')] : [];
     const rest = working ? names.slice(1) : names;
     if (!rest.length) return first;
     const key = names.at(-1), box = document.createElement('div');
@@ -109,7 +109,7 @@ function createDraftGroup(names, working) {
         const open = isOpen();
         items.forEach(item => item.classList.toggle('folded', !open));
         box.classList.toggle('open', open);
-        toggle.textContent = `${open ? '▾' : '▸'} ${working ? '이번에 고치며 남긴 앞선 기록' : '이 완성본이 나오기 전 작업'} ${rest.length}개`;
+        toggle.textContent = `${open ? '▾' : '▸'} ${working ? '이번에 고치며 남긴 앞선 기록과 안' : '이 확정본이 나오기까지의 안'} ${rest.length}개`;
         toggle.setAttribute('aria-expanded', open);
     };
     toggle.onclick = () => { openDraftGroups.set(key, !isOpen()); show(); };

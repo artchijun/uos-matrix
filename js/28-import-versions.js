@@ -7,6 +7,7 @@ async function importVersions(file) {
         if (!response.ok) throw new Error('버전 묶음을 찾을 수 없습니다.');
         const bundle = await response.json();
         if (bundle.commonValues) return await fillCommonValues(bundle.commonValues);
+        if (bundle.arrange) return await arrangeVersions(bundle.arrange);
         const list = await loadServerVersionList();
         const order = await loadDataFromFirebase('versionOrder');
         const names = [];
@@ -37,6 +38,41 @@ async function importVersions(file) {
     } catch (error) {
         tellUser(`버전을 넣지 못했습니다.\n${error.message}`);
     }
+}
+
+/* 있는 버전의 상태와 자리만 정리한다. 내용은 건드리지 않는다.
+   { finals: [{ name, proposals: [위에서부터] }], archive: [이름] } proposals는 그 확정본 바로 아래로 옮긴다 */
+async function arrangeVersions({ finals, archive }) {
+    if (hasUnsavedChanges()) return tellUser('저장되지 않은 수정이 있습니다.\n저장된 뒤 주소를 다시 열어 주세요.');
+    const list = await loadServerVersionList(), saved = await loadDataFromFirebase('versionOrder');
+    let order = Array.isArray(saved) ? [...saved] : getVersionOrder();
+    const changes = {}, lines = [], here = name => list.includes(name);
+    const groups = finals.filter(({ name }) => here(name)).map(({ name, proposals }) => ({ name, proposals: proposals.filter(here) }));
+    for (const { name, proposals } of groups) {
+        changes[`versions/${name}/metadata/status`] = 'final';
+        proposals.forEach(p => { changes[`versions/${p}/metadata/status`] = 'draft'; });
+        order = order.filter(n => !proposals.includes(n));
+        if (!order.includes(name)) order.unshift(name);
+        order.splice(order.indexOf(name) + 1, 0, ...proposals);
+        if (proposals.length) lines.push(`${name} (확정)`, ...proposals.map(p => `   └ ${p} (안)`));
+    }
+    // 새 버전으로 저장했는데 상태가 안 적힌 최근 버전도 안이다 (v2.18.18까지는 확정으로 보였다)
+    const listed = [...finals.flatMap(f => [f.name, ...f.proposals]), ...archive], base = groups[0]?.name;
+    const outline = list => JSON.stringify(Object.values(list || {}).map(c => [c.courseName, c.yearSemester, c.credits, c.isRequired, c.subjectType]).sort());
+    const recent = list.filter(name => base && versions[name] && !listed.includes(name) && !versions[name].metadata?.status && !isArchived(name) && versions[name].metadata?.timestamp > versions[base].metadata?.timestamp);
+    recent.forEach(name => {
+        changes[`versions/${name}/metadata/status`] = 'draft';
+        if (outline(versions[name].coursesTab.initialCourses) === outline(versions[base].coursesTab.courses)) changes[`versions/${name}/metadata/startedFrom`] = base;
+    });
+    if (recent.length) lines.unshift('지금 고치는 중', ...recent.map(name => `   └ ${name} (안)`));
+    const hidden = archive.filter(name => here(name) && name !== currentVersion);
+    hidden.forEach(name => { changes[`versions/${name}/metadata/archived`] = true; });
+    if (hidden.length) lines.push('', '보관함으로', ...hidden.map(name => `· ${name}`));
+    if (!await askUser(`버전을 이렇게 정리할까요?\n${lines.join('\n')}\n\n내용은 바뀌지 않고, 지우는 것도 없습니다.`, { yes: '정리하기' })) return;
+    await updateFirebase({ ...changes, versionOrder: order });
+    history.replaceState(null, '', location.pathname);
+    await tellUser('버전을 정리했습니다.\n확인을 누르면 새로 불러옵니다.');
+    location.reload();
 }
 
 /* 있는 버전에 공통가치 배정만 채운다. 대상은 into 버전과, 거기서 시작한 가장 최근 수정중 기록.
