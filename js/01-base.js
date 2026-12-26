@@ -641,7 +641,7 @@ function renderChangeHistoryPanel() {
     const valueChanges = listValueChanges();
     if (!diffSummary.length && !valueChanges.length) {
         panelList.innerHTML = "<li style='text-align:center; color:#888; padding:12px 0;'>변경 이력이 없습니다.</li>";
-        // 줄마다 ✓로 다 반영했어도 아직 확정본이 아니면 확정은 남겨 둔다
+        // 달라진 것이 없어도 아직 확정본이 아니면 확정은 남겨 둔다
         showHistoryActions(false);
         return;
     }
@@ -688,7 +688,6 @@ function renderChangeHistoryPanel() {
         return `<li data-idx='${idx}' data-id="${escapeHtml(entry.course?.id || '')}">
             <span class=\"change-history-type ${entry.type.replace(/[\s()]/g, '-')}\">${displayType}</span>
             <span class=\"change-history-summary\">${summary}</span>
-            <button class='change-history-apply-btn' title='이 변경 적용'>&#10003;</button>
             <button class='change-history-delete-btn' title='이 변경 되돌리기'>&times;</button>
         </li>`;
     }).join('');
@@ -701,89 +700,8 @@ function renderChangeHistoryPanel() {
             handleChangeHistoryDelete(diffSummary[idx]);
         };
     });
-    // ✔(적용) 버튼 이벤트
-    const applyBtns = panelList.querySelectorAll('.change-history-apply-btn');
-    applyBtns.forEach(btn => {
-        btn.onclick = function(e) {
-            const idx = parseInt(btn.parentElement.getAttribute('data-idx'));
-            handleChangeHistoryApply(diffSummary[idx]);
-        };
-    });
     appendValueChanges(panelList, valueChanges);
     joinCourseLines(panelList);
-}
-
-// diff 항목 적용(확정) 처리
-function handleChangeHistoryApply(entry) {
-    if (!requireEditor()) return;
-    if (!entry) return;
-    const pending = listPendingChanges(entry.course.id);
-    
-    // 공통가치대응 표의 셀 데이터 보존
-    const currentCommonValuesData = collectCommonValuesTableData();
-    
-    if (entry.type === '수정') {
-        // 수정: 해당 교과목의 변경 필드들을 after 값으로 확정
-        const course = courses.find(c => c.id === entry.course.id);
-        if (course) {
-            entry.changes.forEach(c => {
-                course[c.field] = c.after;
-            });
-        }
-        
-        // initialCourses에서 해당 교과목 찾기
-        let initialCourse = initialCourses.find(c => c.id === entry.course.id);
-        
-        // initialCourses에 없으면 추가
-        if (!initialCourse) {
-            initialCourse = JSON.parse(JSON.stringify(entry.course));
-            initialCourses.push(initialCourse);
-        }
-        
-        // initialCourses의 해당 교과목도 after 값으로 업데이트
-        entry.changes.forEach(c => {
-            initialCourse[c.field] = c.after;
-        });
-        
-    } else if (entry.type === '추가') {
-        // 추가: 해당 교과목을 initialCourses에 추가(확정)
-        const exists = initialCourses.find(c => c.id === entry.course.id);
-        if (!exists) initialCourses.push(JSON.parse(JSON.stringify(entry.course)));
-    } else if (entry.type === '삭제') {
-        // 삭제: initialCourses에서 해당 교과목 제거(확정)
-        const idx = initialCourses.findIndex(c => c.id === entry.course.id);
-        if (idx !== -1) initialCourses.splice(idx, 1);
-    } else if (entry.type === '매트릭스 수정 (임시)') {
-        // 매트릭스 수정 (임시): 현재 매트릭스 데이터를 초기 데이터로 확정
-        if (entry.course && entry.course.courseName) {
-            if (!initialMatrixData[entry.course.id]) {
-                initialMatrixData[entry.course.id] = emptyMarks();
-            }
-            // 현재 matrixData의 값을 initialMatrixData로 복사
-            if (matrixData[entry.course.id]) {
-                initialMatrixData[entry.course.id] = [...matrixData[entry.course.id]];
-            }
-        }
-        // 임시 변경이력에서 해당 항목 제거
-        tempMatrixChangeHistory = tempMatrixChangeHistory.filter(item => 
-            !(item.courseId === entry.course.id)
-        );
-    }
-    
-    // changeHistory 배열은 사용하지 않음 (getCurrentDiffSummary()가 실시간으로 계산)
-    recordConfirm(subtractChanges(pending, listPendingChanges(entry.course.id)), true);
-    
-    // UI 갱신
-    commonValuesCellTexts = currentCommonValuesData;
-    renderChangeHistoryPanel();
-    renderCurriculumTable();
-    renderCourses();
-    renderMatrix();  // 매트릭스 테이블도 즉시 갱신
-    if (document.getElementById('commonValues')?.classList.contains('active')) {
-        renderCommonValuesTable();
-    }
-    updateStats();
-    
 }
 
 // diff 항목 삭제(되돌리기) 처리

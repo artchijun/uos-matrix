@@ -941,12 +941,8 @@ test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async (
     const edit = log[0].items.find(x => x.type === '수정');
     same([edit.name, edit.changes.map(c => [c[0], c[2]])], [name, [['학년학기', '5-2'], ['담당교수', '<b>새 교수</b>'], ['10. 건축과 도시설계', '◐']]], '수정');
     same(log[0].items.filter(x => x.type === '삭제').length, 1, '삭제');
-    // 하나씩 확정(✓)
-    await page.evaluate(() => { courses[1].credits = 9; courses[2].credits = 9; });
-    for (const i of [1, 2]) await page.evaluate(k => handleChangeHistoryApply(getCurrentDiffSummary().find(x => x.course.id === courses[k].id)), i);
-    same(await page.evaluate(() => confirmLog.map(l => l.items.length)), [2, 2], '하나씩 확정한 것은 한 기록으로');
     await page.evaluate(() => toggleChangeHistoryPanel());
-    same(await page.locator('#confirmLog details').count(), 2, '화면');
+    same(await page.locator('#confirmLog details').count(), 1, '화면');
     yes((await page.evaluate(() => document.querySelector('#confirmLog').textContent)).includes('<b>새 교수</b>'), '글자 그대로 보여야 한다');
     same(page.failed, [], '오류');
 });
@@ -1459,7 +1455,7 @@ test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과
     same(page.failed, [], '오류');
 });
 
-test('확정은 버전 관리, 기록 창, 변경 이력에 있고, 변경을 모두 반영한 뒤에도 남아 있다', async () => {
+test('확정은 버전 관리, 기록 창, 변경 이력에 있고, 달라진 것이 없어도 남아 있다', async () => {
     const start = 'A 확정본';
     await api('PUT', `versions/${start}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1.79e12 } });
     await api('PUT', 'versionList', [...await api('GET', 'versionList'), start]);
@@ -1473,10 +1469,11 @@ test('확정은 버전 관리, 기록 창, 변경 이력에 있고, 변경을 �
     await edit(7);
     await page.evaluate(() => saveCurrentVersion());
     await page.waitForTimeout(600);
-    await page.locator('#changeHistoryPanelList li').first().hover();
-    await page.locator('#changeHistoryPanelList .change-history-apply-btn').first().click();
+    same(await page.locator('#changeHistoryPanelList .change-history-apply-btn').count(), 0, '줄마다 반영하는 단추는 없다');
+    page.accept = true;
+    await page.locator('#changeHistoryPanelList .change-history-delete-btn').first().click();
     await page.waitForTimeout(400);
-    same([await page.locator('#changeHistoryPanelList .change-history-apply-btn').count(), await confirm.isVisible(), await page.locator('#resetChangesBtn').isVisible()], [0, true, false], '모두 반영한 뒤');
+    same([await page.locator('#changeHistoryPanelList .change-history-delete-btn').count(), await confirm.isVisible(), await page.locator('#resetChangesBtn').isVisible()], [0, true, false], '달라진 것이 없을 때');
     await page.evaluate(() => { toggleChangeHistoryPanel(); showVersionManager(); });
     yes(await page.locator('#versionActions [data-action=confirm]').isVisible(), '버전 관리');
     await page.evaluate(() => { closeVersionManager(); autoSaveOn = true; AUTO_SAVE.wait = 300; });
@@ -1493,6 +1490,35 @@ test('확정은 버전 관리, 기록 창, 변경 이력에 있고, 변경을 �
     await nameIt(page, '2027 최종');
     const made = await api('GET', 'versions/2027 최종');
     same([made.metadata.status, made.metadata.startedFrom, Object.values(made.coursesTab.courses)[0].credits, await page.evaluate(() => [currentVersion, getPendingRecord(), hasUnsavedChanges(), document.querySelectorAll('dialog[open]').length])], ['final', start, 5, ['2027 최종', '', false, 0]], '이름 붙여 확정');
+    same(page.failed, [], '오류');
+});
+
+test('예전에 한 줄만 반영한(✓) 것도 시작 버전과의 차이로 나오고, 지난 확정 기록은 확정본에서만 보인다', async () => {
+    const start = 'A 확정본', draft = '한 줄 반영', base = structuredClone(FIXTURE.versions[VERSION]), list = c => Object.values(c);
+    base.coursesTab.initialCourses = base.coursesTab.courses;
+    base.metadata = { status: 'final', timestamp: 1.79e12 };
+    base.settings = { ...base.settings, confirmLog: [{ at: 1, single: true, items: [{ type: '수정', name: '옛 확정', changes: [] }] }] };
+    const edited = structuredClone(base), [one, two] = list(edited.coursesTab.courses);
+    edited.coursesTab.initialCourses = structuredClone(edited.coursesTab.courses);
+    one.credits = 7; two.credits = 8;
+    list(edited.coursesTab.initialCourses)[0].credits = 7; // ✓로 반영된 과목은 기준도 바뀌어 있다
+    edited.metadata = { status: 'draft', startedFrom: start, timestamp: 1.791e12 };
+    edited.settings.confirmLog = [{ at: 2, single: true, items: [{ type: '수정', name: one.courseName, changes: [['학점', '3', '7']] }] }, ...edited.settings.confirmLog];
+    await api('PUT', `versions/${start}`, base);
+    await api('PUT', `versions/${draft}`, edited);
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), start, draft]);
+    await api('PUT', 'currentVersion', draft);
+    const kept = await api('GET', '');
+    const page = await openApp();
+    const seen = () => page.evaluate(() => [currentVersion, listPendingChanges().filter(x => x.changes.some(c => c[0] === '학점')).map(x => x.changes.find(c => c[0] === '학점')[2]), confirmLog.map(l => l.at), document.getElementById('confirmLog').hidden]);
+    await page.evaluate(() => toggleChangeHistoryPanel());
+    same(await seen(), [draft, ['7', '8'], [1], true], '처음 열 때');
+    await unlock(page);
+    await page.evaluate(v => restoreVersion(v), start);
+    same(await seen(), [start, [], [1], false], '확정본');
+    await page.evaluate(v => restoreVersion(v), draft);
+    same([await seen(), await page.evaluate(() => hasUnsavedChanges())], [[draft, ['7', '8'], [1], true], false], '다시 열 때');
+    same((await api('GET', '')).versions, kept.versions, '여는 것만으로는 아무것도 쓰지 않는다');
     same(page.failed, [], '오류');
 });
 

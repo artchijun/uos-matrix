@@ -38,7 +38,7 @@ const copyData = data => JSON.parse(JSON.stringify(data));
 function startFromHere(name) {
     storedBaseline = null;
     startOverride = '';
-    if (isDraftVersion(name)) return;
+    if (isDraftVersion(name)) return forgetSingleConfirms(name);
     if (listPendingChanges().length) storedBaseline = { initialCourses, initialMatrixData, deletedCoursesData };
     initialCourses = copyData(courses);
     initialMatrixData = copyData(matrixData);
@@ -79,6 +79,35 @@ function followPreviousRecord() {
     else setBaselineVersion(PREVIOUS_RECORD);
 }
 
+// 그 버전의 내용을 지금 과목의 id에 맞춘 기준으로
+function readBaseline(name) {
+    const base = getVersionContent(name), partner = pairCourses(base.courses, courses);
+    const newId = new Map([...partner].map(([course, old]) => [old.id, course.id]));
+    const at = CRITERIA_NAMES.map(label => base.names.indexOf(label));
+    const next = { initialCourses: [], initialMatrixData: {}, deletedCoursesData: {} };
+    base.courses.forEach(old => {
+        const id = newId.get(old.id) || old.id, marks = base.matrix[old.id] || [], now = tempMatrixData[id] || matrixData[id] || [];
+        next.initialCourses.push({ ...old, id });
+        // 그때는 없던 평가기준은 차이로 치지 않는다
+        next.initialMatrixData[id] = at.map((k, i) => k < 0 ? now[i] || 0 : marks[k] || 0);
+        if (!newId.has(old.id)) next.deletedCoursesData[id] = { ...old, matrixValues: at.map(k => k < 0 ? 0 : marks[k] || 0) };
+    });
+    return next;
+}
+
+/* v2.18.27까지는 변경 이력의 줄마다 ✓가 있어, 누르면 확정본도 아닌데 그 과목만 기준이 바뀌었다(확정 기록에 single로 남는다).
+   그러면 '2026 최종'과 견준다면서 달라진 과목이 빠진다. 그런 수정중을 열면 시작 버전의 내용으로 기준을 바로잡는다 */
+function forgetSingleConfirms(name) {
+    const start = versions[name]?.metadata?.startedFrom;
+    if (!versions[start] || isDraftVersion(start)) return;
+    const known = new Set(Object.values(versions[start].settings?.confirmLog || {}).map(log => log.at));
+    const kept = confirmLog.filter(log => !log.single || known.has(log.at));
+    if (kept.length === confirmLog.length) return;
+    swapBaseline(readBaseline(start));
+    setConfirmLog(kept);
+    rebuildMatrixChanges();
+}
+
 function setBaselineVersion(choice) {
     leaveBaselineVersion();
     stepCompare = choice === PREVIOUS_RECORD;
@@ -87,18 +116,7 @@ function setBaselineVersion(choice) {
         ownBaseline = swapBaseline(copyData(storedBaseline));
         baselineVersion = name;
     } else if (name && versions[name]) {
-        const base = getVersionContent(name), partner = pairCourses(base.courses, courses);
-        const newId = new Map([...partner].map(([course, old]) => [old.id, course.id]));
-        const at = CRITERIA_NAMES.map(label => base.names.indexOf(label));
-        const next = { initialCourses: [], initialMatrixData: {}, deletedCoursesData: {} };
-        base.courses.forEach(old => {
-            const id = newId.get(old.id) || old.id, marks = base.matrix[old.id] || [], now = tempMatrixData[id] || matrixData[id] || [];
-            next.initialCourses.push({ ...old, id });
-            // 그때는 없던 평가기준은 차이로 치지 않는다
-            next.initialMatrixData[id] = at.map((k, i) => k < 0 ? now[i] || 0 : marks[k] || 0);
-            if (!newId.has(old.id)) next.deletedCoursesData[id] = { ...old, matrixValues: at.map(k => k < 0 ? 0 : marks[k] || 0) };
-        });
-        ownBaseline = swapBaseline(next);
+        ownBaseline = swapBaseline(readBaseline(name));
         baselineVersion = name;
     }
     redrawBaseline();

@@ -7,7 +7,6 @@ const CONFIRM_FIELDS = [
     ['courseName', '교과목명'], ['yearSemester', '학년학기'], ['courseNumber', '과목번호'], ['credits', '학점'], ['category', '구분'],
     ['subjectType', '과목분류'], ['isRequired', '필수여부'], ['professor', '담당교수'], ['description', '설명']
 ];
-const CONFIRM_JOIN = 10 * 60 * 1000; // 하나씩 확정(✓)할 때 이 시간 안이면 한 기록으로 묶는다
 
 // 기준과 지금 화면의 차이. id를 주면 그 과목만
 function listPendingChanges(id) {
@@ -26,24 +25,9 @@ function listPendingChanges(id) {
     return [...edited, ...added, ...removed];
 }
 
-// 하나씩 확정(✓)하면 항목 일부만 확정될 수 있다. 확정 뒤에도 남은 차이는 뺀다
-function subtractChanges(before, left) {
-    return before.map(item => {
-        const rest = left.find(x => x.type === item.type);
-        if (!rest) return item;
-        const still = new Set((rest.changes || []).map(([label]) => label));
-        return { ...item, changes: (item.changes || []).filter(([label]) => !still.has(label)) };
-    }).filter(item => item.type !== '수정' || item.changes.length);
-}
-
-function recordConfirm(items, join) {
+function recordConfirm(items) {
     if (!items.length) return;
-    const by = getEditorName() || '', last = confirmLog[0];
-    if (join && last?.single && last.by === by && Date.now() - last.at < CONFIRM_JOIN) {
-        confirmLog = [{ ...last, at: Date.now(), items: [...last.items, ...items] }, ...confirmLog.slice(1)];
-    } else {
-        confirmLog = [{ at: Date.now(), by, items, ...(join ? { single: true } : {}) }, ...confirmLog];
-    }
+    confirmLog = [{ at: Date.now(), by: getEditorName() || '', items }, ...confirmLog];
     renderConfirmLog();
 }
 
@@ -66,7 +50,7 @@ function renderConfirmLog() {
         box = Object.assign(document.createElement('section'), { id: 'confirmLog' });
         list.after(box);
     }
-    box.hidden = !confirmLog.length;
+    box.hidden = !confirmLog.length || isDraftVersion(currentVersion); // 확정본을 볼 때만. 고치는 중에는 지금의 변경만 보인다
     box.innerHTML = `<h4>지난 확정 기록</h4>${confirmLog.map((log, i) => {
         const items = log.items || [], count = ['수정', '추가', '삭제', '공통가치'].map(t => [t, items.filter(x => x.type === t).length]).filter(([, n]) => n);
         const when = new Date(log.at).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
