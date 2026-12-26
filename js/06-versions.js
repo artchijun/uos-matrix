@@ -237,11 +237,9 @@ function describeChanges(items) {
 async function saveCurrentVersion() {
     if (!requireEditor()) return false;
     if (autoSaving) await autoSaving;
-    // 자동 저장하던 기록이면 그 기록을 마무리한다. 다시 고치면 새 기록이 시작된다
-    if (autoRecord && autoRecord === currentVersion) {
-        const name = autoRecord;
-        autoRecord = null;
-        return writeVersion(name, describeChanges(listAllChanges()), false, 'draft');
+    // '저장 전 작업'이면 그것이 기록이 된다. 다시 고치면 새 '저장 전 작업'이 시작된다
+    if (isPending(currentVersion)) {
+        return writeVersion(currentVersion, describeChanges(listAllChanges()), false, 'draft');
     }
     if (!hasUnsavedChanges()) {
         showToast('바뀐 내용이 없습니다.');
@@ -278,7 +276,10 @@ async function writeVersionData(versionName, versionDescription, isNewName, stat
         if (serverMeta || serverVersionList.includes(versionName)) {
             const loaded = versions[versionName]?.metadata?.timestamp;
             const changedByOther = !!serverMeta && serverMeta.timestamp !== loaded;
-            if (auto && changedByOther) return false;
+            if (auto && changedByOther) {
+                autoConflict = versionName;
+                return false;
+            }
             if (isNewName) { // 이름을 적어 새로 저장할 때: 있는 버전은 덮어쓰지 않는다
                 tellUser(`'${versionName}'은(는) 이미 있는 이름입니다.\n다른 이름을 적어 주세요.`);
                 return false;
@@ -449,12 +450,16 @@ async function writeVersionData(versionName, versionDescription, isNewName, stat
         
         // 서버 저장이 확인된 뒤에만 화면 상태를 바꾼다
         const savedVersion = JSON.parse(JSON.stringify(versionData)), savedKey = takeDataSnapshot();
+        // '저장 전 작업'을 이름 붙여 저장하면 그것이 새 이름으로 옮겨 간 것이다
+        const absorbed = status === 'draft' && !auto && versionName !== currentVersion && isPending(currentVersion) ? currentVersion : null;
+        const newList = (serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName]).filter(name => name !== absorbed);
         try {
             await updateFirebase({
                 ...(auto ? {} : await getBackupChanges(versionName, 'overwrite')),
                 [`versions/${versionName}`]: savedVersion,
-                ...(lastRecord ? { [`versions/${lastRecord}/metadata/confirmedAs`]: versionName } : {}),
-                versionList: serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName],
+                ...(lastRecord ? { [`versions/${lastRecord}/metadata/confirmedAs`]: versionName, [`versions/${lastRecord}/metadata/auto`]: null } : {}),
+                ...(absorbed ? { [`versions/${absorbed}`]: null } : {}),
+                versionList: newList,
                 currentVersion: versionName
             });
         } catch (error) {
@@ -464,7 +469,11 @@ async function writeVersionData(versionName, versionDescription, isNewName, stat
         const editedMeanwhile = takeDataSnapshot() !== savedKey; // 서버에 쓰는 사이에 또 고쳤으면 아직 저장 안 한 것으로 둔다
         if (versionName !== currentVersion) putBackTitles();
         versions[versionName] = savedVersion;
-        if (versions[lastRecord]) versions[lastRecord].metadata.confirmedAs = versionName;
+        if (versions[lastRecord]) {
+            versions[lastRecord].metadata.confirmedAs = versionName;
+            delete versions[lastRecord].metadata.auto;
+        }
+        if (absorbed) delete versions[absorbed];
         currentVersion = versionName;
         if (!isDraftVersion(versionName)) startFromHere(versionName); // 여기서부터 고치는 것은 이 버전에서 시작한다
         
@@ -734,7 +743,11 @@ async function deleteVersion(versionName) {
     if (!await askUser(`'${versionName}' 버전을 삭제하시겠습니까?\n버전 관리 창 아래 '지운 버전'에서 되살릴 수 있습니다.`, { yes: '삭제', danger: true })) {
         return;
     }
-    
+    if (await removeVersion(versionName)) showToast(`'${versionName}' 버전이 삭제되었습니다.`);
+}
+
+// 묻지 않고 지운다. next: 보고 있던 버전이면 그다음에 열 버전. 지운 내용은 '지운 버전'에 남는다
+async function removeVersion(versionName, next) {
     // 서버에서 먼저 지우고, 성공했을 때만 화면에서도 지운다
     try {
         const serverVersionList = await loadServerVersionList();
@@ -745,13 +758,13 @@ async function deleteVersion(versionName) {
         });
     } catch (error) {
         tellUser(`버전을 삭제하지 못했습니다.\n${error.message}`);
-        return;
+        return false;
     }
     delete versions[versionName];
     
     // 보고 있던 버전을 지웠으면 목록 맨 위 버전을 연다
     if (currentVersion === versionName) {
-        currentVersion = getVisibleVersionOrder()[0] || getVersionOrder()[0] || '기본';
+        currentVersion = (versions[next] && next) || getVisibleVersionOrder()[0] || getVersionOrder()[0] || '기본';
         if (versions[currentVersion]) {
             markDataSaved();
             restoreVersion(currentVersion);
@@ -761,7 +774,7 @@ async function deleteVersion(versionName) {
     
     renderVersionList();
     updateVersionNavigationButtons();
-    showToast(`'${versionName}' 버전이 삭제되었습니다.`);
+    return true;
 }
 
 

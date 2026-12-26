@@ -70,7 +70,7 @@ function rebuildMatrixChanges() {
 // 이 수정중 안의 기록들. 최신이 앞
 const getSiblings = () => { const group = getCurrentGroup(); return group?.draft ? group.names : []; };
 const getPreviousRecord = () => { const names = getSiblings(); return names[names.indexOf(currentVersion) + 1] || ''; };
-const describeRecord = name => { const names = getSiblings(), i = names.indexOf(name); return i < 0 ? name : `기록 ${names.length - i} · ${getSaveTime(name) || name}`; };
+const describeRecord = name => { const names = getSiblings().filter(n => !isPending(n)), i = names.indexOf(name); return isPending(name) ? `저장 전 작업 · ${getSaveTime(name)}` : i < 0 ? name : `기록 ${names.length - i} · ${getSaveTime(name) || name}`; };
 
 // 기록을 넘기거나 새 기록이 생긴 뒤, 그 바로 앞 기록을 다시 기준으로. 첫 기록이면 시작 버전과 견준다
 function followPreviousRecord() {

@@ -1188,6 +1188,62 @@ test('확정본을 고치면 수정중 기록에 자동 저장되고 확정본�
     same(page.failed, [], '오류');
 });
 
+test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름 붙이기·버리기로 정리된다', async () => {
+    const final = 'A 확정', other = 'B안';
+    await api('PUT', `versions/${final}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1.7e12 } });
+    await api('PUT', `versions/${other}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'draft', timestamp: 1.71e12, startedFrom: final } });
+    await api('PUT', 'versionList', [...await api('GET', 'versionList'), final, other]);
+    let page = await openApp();
+    await unlock(page);
+    const on = () => page.evaluate(() => { autoSaveOn = true; AUTO_SAVE.wait = 300; });
+    const edit = async n => { await page.evaluate(k => { courses[0].credits = k; recordUndo(); }, n); await page.waitForTimeout(1300); };
+    const autos = async () => Object.entries(await api('GET', 'versions')).filter(([, v]) => v.metadata?.auto).map(([n, v]) => [n, Object.values(v.coursesTab.courses)[0].credits]);
+    const label = () => page.innerText('#draftRecordButton').then(t => t.replace(' ▾', ''));
+    await page.evaluate(v => restoreVersion(v), final);
+    await on();
+    await edit(7);
+    const [[first]] = await autos();
+    same(await label(), '저장 전 작업', '단추');
+    // 새로고침해도 이어 쓴다
+    await page.reload();
+    await page.waitForFunction(() => typeof isEditor !== 'undefined' && isEditor && currentVersion, null, { timeout: 15000 });
+    await page.waitForTimeout(800);
+    await on();
+    await edit(8);
+    same(await autos(), [[first, 8]], '새로고침 뒤');
+    await page.click('#draftRecordButton');
+    same(await page.evaluate(() => [document.querySelector('.pending-work b').textContent, document.querySelectorAll('#draftRecords li').length]), ['저장 전 작업', 1], '기록 창');
+    await page.evaluate(() => toggleDraftRecords(false));
+    // 다른 버전을 고치면 묻고, 남기면 기록이 된다
+    await page.evaluate(v => restoreVersion(v), other);
+    page.accept = true;
+    page.said.length = 0;
+    await edit(5);
+    await page.waitForTimeout(1200);
+    yes(page.said.some(t => t.includes("앞서 고치던 '저장 전 작업'")), `물음: ${page.said}`);
+    let now = await autos();
+    same([now.length, now[0][1], !!(await api('GET', `versions/${first}`)).metadata.auto], [1, 5, false], '남기기');
+    same(Object.values((await api('GET', `versions/${other}`)).coursesTab.courses)[0].credits === 5, false, '안은 그대로');
+    // 이름을 붙여 저장하면 그리로 옮겨 간다
+    await page.evaluate(() => saveVersion());
+    await page.fill('#versionNameInput', '이름 붙인 안');
+    await page.click('#versionSaveForm [type=submit]');
+    await page.waitForTimeout(600);
+    same([await autos(), (await api('GET', 'versionList')).includes(now[0][0]), await api('GET', `versions/${now[0][0]}`), Object.values((await api('GET', 'versions/이름 붙인 안')).coursesTab.courses)[0].credits], [[], false, null, 5], '이름 붙이기');
+    // 버리면 시작한 버전으로 돌아가고 지운 버전에 남는다
+    await edit(3);
+    now = await autos();
+    same(now.length, 1, '새 저장 전 작업');
+    await page.evaluate(() => showVersionManager());
+    await page.click('.version-item.pending [data-action=discard]');
+    await page.waitForTimeout(900);
+    same([await autos(), await page.evaluate(() => [currentVersion, hasUnsavedChanges()]), !!(await api('GET', `settings/backupIndex/${now[0][0]}`))], [[], [final, false], true], '버리기');
+    // 되살리면 보통 기록이다
+    await page.evaluate(async name => restoreBackup(name, Object.keys(await loadDataFromFirebase(`settings/backupIndex/${name}`))[0]), now[0][0]);
+    same([await autos(), !!(await api('GET', `versions/${now[0][0]}`))], [[], true], '되살리기');
+    same(page.failed, [], '오류');
+});
+
 test('긴 이전 과목명이 있어도 이수모형의 학기 칸 너비가 모두 같다', async () => {
     const page = await openApp({ viewport: { width: 1500, height: 900 } });
     await page.evaluate(() => { initialCourses.forEach((c, i) => { if (i % 2) c.courseName = `아주 긴 이전 과목 이름 캡스톤디자인건축설계 ${i}`; }); showTab('curriculum'); renderCurriculumTable(); });

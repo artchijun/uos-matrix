@@ -279,6 +279,7 @@ const isNamedProposal = name => isDraftVersion(name) && getReadableName(name) ==
 
 // 저장 시각이 이름인 수정중 기록은 날짜로 읽어 준다. 진짜 이름은 마우스를 올리면 보인다
 function getReadableName(name) {
+    if (isPending(name)) return '저장 전 작업';
     const m = isDraftVersion(name) && name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중)?$/);
     return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} 작업` : name;
 }

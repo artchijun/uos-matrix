@@ -36,25 +36,27 @@ function getSaveTime(name, options) {
 function renderDraftRecords() {
     const button = document.getElementById('draftRecordButton'), panel = document.getElementById('draftRecords');
     if (!button) return;
-    if (autoRecord !== currentVersion) document.getElementById('autoSaveNote')?.replaceChildren(); // 다른 버전을 열면 앞 버전의 저장 알림을 지운다
+    if (!isPending(currentVersion)) document.getElementById('autoSaveNote')?.replaceChildren(); // 다른 버전을 열면 앞 버전의 저장 알림을 지운다
     const group = getCurrentGroup(), names = group?.draft ? group.names : [];
     button.hidden = !names.length;
     if (!names.length) { panel.hidden = true; return; }
-    const at = names.indexOf(currentVersion), number = i => names.length - i; // 오래된 것이 1
-    button.innerHTML = `기록 <b>${number(at)}</b>/${names.length} <i>▾</i>`;
+    const at = names.indexOf(currentVersion), pending = names.find(isPending), records = names.filter(name => name !== pending);
+    const number = name => records.length - records.indexOf(name); // 오래된 것이 1. '저장 전 작업'은 세지 않는다
+    button.innerHTML = pending === currentVersion ? '저장 전 작업 <i>▾</i>' : `기록 <b>${number(currentVersion)}</b>/${records.length} <i>▾</i>`;
     if (panel.hidden) return;
     const scroll = panel.querySelector('ol')?.scrollTop || 0;
     panel.innerHTML = `
-        <header><b>수정중 기록 ${names.length}개</b>
+        <header><b>수정중 기록 ${records.length}개</b>
             <button type="button" data-step="1" ${at >= names.length - 1 ? 'disabled' : ''}>◀ 이전</button>
             <button type="button" data-step="-1" ${at <= 0 ? 'disabled' : ''}>다음 ▶</button></header>
-        <ol>${names.map((name, i) => {
+        ${pending ? `<div class="pending-work"><button type="button" data-name="${escapeHtml(pending)}"${pending === currentVersion ? ' aria-current="true"' : ''}><div><b>저장 전 작업</b><small>${escapeHtml(describePending(pending))}</small></div>${pending === currentVersion ? '<em>보는 중</em>' : ''}</button><button type="button" class="editor-only" data-pending="keep" title="번호 있는 기록으로 남깁니다">저장</button><button type="button" class="editor-only" data-pending="discard">버리기</button></div>` : ''}
+        <ol>${records.map((name, i) => {
             const { description, savedBy, auto } = versions[name].metadata || {}, plain = /^\d{8}_\d{2}:\d{2}(:\d{2})?( 수정중)?$/.test(name), time = getSaveTime(name);
-            return `<li><button type="button" data-name="${escapeHtml(name)}"${i === at ? ' aria-current="true"' : ''}><span>${number(i)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${describeStart(name) ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${i === at ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button>${i === at ? '' : `<button type="button" class="record-compare" data-compare="${escapeHtml(name)}" title="지금 보는 기록이 이 기록에서 무엇이 달라졌는지 봅니다">비교</button>`}</li>`;
+            return `<li><button type="button" data-name="${escapeHtml(name)}"${name === currentVersion ? ' aria-current="true"' : ''}><span>${number(name)}</span><div><b>${escapeHtml(plain && time ? time : name)}</b><small>${escapeHtml([auto ? '자동 저장' : '', description, plain ? '' : time, savedBy].filter(Boolean).join(' · ') || '설명 없음')}</small>${describeStart(name) ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${name === currentVersion ? '<em>보는 중</em>' : i === 0 ? '<em class="latest">최신</em>' : ''}</button>${name === currentVersion ? '' : `<button type="button" class="record-compare" data-compare="${escapeHtml(name)}" title="지금 보는 기록이 이 기록에서 무엇이 달라졌는지 봅니다">비교</button>`}</li>`;
         }).join('')}</ol>`;
     const list = panel.querySelector('ol');
     list.scrollTop = scroll;
-    list.querySelector('[aria-current]').scrollIntoView({ block: 'nearest' });
+    list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
     const box = button.getBoundingClientRect();
     panel.style.top = `${box.bottom + 6}px`;
     panel.style.left = `${Math.max(8, Math.min(box.left, innerWidth - panel.offsetWidth - 8))}px`;
@@ -75,6 +77,7 @@ window.addEventListener('DOMContentLoaded', () => {
     panel.onclick = event => {
         const target = event.target.closest('button'), names = getCurrentGroup()?.names || [];
         if (!target) return;
+        if (target.dataset.pending) return (target.dataset.pending === 'keep' ? keepPending : discardPending)(names.find(isPending));
         if (target.dataset.compare) {
             toggleDraftRecords(false);
             if (document.getElementById('changeHistoryPanel').style.display !== 'block') toggleChangeHistoryPanel();
@@ -93,8 +96,25 @@ window.addEventListener('DOMContentLoaded', () => {
 /* ---------- 버전 관리 목록의 묶음 줄 ---------- */
 const openDraftGroups = new Map(); // 펴거나 접은 묶음. 가장 오래된 기록의 이름으로 적는다
 
+// '저장 전 작업' 한 줄. 이름을 바꾸거나 보관하는 것이 아니라 저장하거나 버린다
+function createPendingItem(name) {
+    const item = document.createElement('div'), isCurrent = name === currentVersion;
+    item.className = `version-item pending${isCurrent ? ' current-version' : ''}`;
+    item.dataset.versionName = name;
+    item.innerHTML = `<div class="version-item-info"><div class="version-item-name" title="${escapeHtml(name)}">저장 전 작업</div>
+            <div class="version-item-summary">${escapeHtml(describePending(name))}${describeStart(name) ? ` · <span class="started-from">${escapeHtml(describeStart(name))}</span>` : ''}</div></div>
+        <div class="version-item-main">${isCurrent ? '<b class="version-now">지금 보는 중</b>' : '<button type="button" class="btn btn-sm" data-action="open">열기</button>'}
+            <button type="button" class="btn btn-sm btn-primary editor-only" data-action="keep" title="번호 있는 기록으로 남깁니다">저장</button>
+            <button type="button" class="btn btn-sm btn-secondary editor-only" data-action="discard">버리기</button></div>`;
+    const actions = { open: () => restoreVersion(name), keep: () => keepPending(name), discard: () => discardPending(name) };
+    item.onclick = event => actions[event.target.closest('button')?.dataset.action]?.();
+    return item;
+}
+
 // working: 마지막 확정 뒤의 묶음. 가장 최근 기록을 앞에 크게 두고 앞선 기록만 접는다
-function createDraftGroup(names, working) {
+function createDraftGroup(all, working) {
+    const pending = working && all.find(isPending), names = all.filter(name => name !== pending);
+    if (pending) return [createPendingItem(pending), ...names.length ? createDraftGroup(names, working) : []];
     const from = versions[names[0]].metadata?.startedFrom;
     const first = working ? [createVersionItem(names[0], isNamedProposal(names[0]) ? '' : from ? `'${from}'에서 이어 고치는 중` : '고치는 중')] : [];
     const rest = working ? names.slice(1) : names;

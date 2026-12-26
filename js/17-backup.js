@@ -73,7 +73,7 @@ async function restoreBackup(name, stamp) {
         const [backup, versionList] = await Promise.all([getBackupChanges(name, 'restore'), loadServerVersionList()]);
         // 백업이 꽉 차서 지금 되살리는 기록이 정리 대상이 되어도, 내용은 이미 읽어 두었다
         const now = new Date();
-        const restored = { ...data, metadata: { ...data.metadata, saveDate: now.toISOString(), timestamp: now.getTime(), savedBy: getEditorName() || null } };
+        const restored = { ...data, metadata: { ...data.metadata, saveDate: now.toISOString(), timestamp: now.getTime(), savedBy: getEditorName() || null, auto: null } }; // 되살린 '저장 전 작업'은 보통 기록이 된다
         await updateFirebase({
             ...backup,
             [`versions/${name}`]: restored,

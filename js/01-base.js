@@ -855,7 +855,7 @@ async function confirmAllChanges() {
     const pending = listAllChanges();
     if (autoSaving) await autoSaving;
     // 수정중의 마지막 기록은 늘 확정본과 같은 내용이다. 이미 그 기록을 보고 있을 때만 새로 남기지 않는다
-    const newest = getVersionGroups()[0], isLastRecord = newest?.draft && newest.names[0] === currentVersion;
+    const newest = getVersionGroups()[0], isLastRecord = newest?.draft && (newest.names[0] === currentVersion || isPending(currentVersion));
     const needsRecord = hasUnsavedChanges() || (pending.length || isDraftVersion(currentVersion)) && !isLastRecord;
     if (needsRecord && !await writeVersion(makeVersionName('draft'), describeChanges(pending), false, 'draft')) return;
     const lastRecord = isDraftVersion(currentVersion) ? currentVersion : null;
