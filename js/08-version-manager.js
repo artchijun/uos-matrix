@@ -11,6 +11,7 @@ function showVersionManager(event) {
             // 일반 버전 관리 모드
             modal.querySelector('.modal-header h2').textContent = '버전 관리';
             modal.style.display = 'block';
+            selectedVersion = currentVersion;
             renderVersionList();
         }
     }
@@ -253,8 +254,7 @@ function getReadableName(name) {
     return `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} ${m[6] === ' 확정' ? '확정' : '작업'}`;
 }
 
-// 버전 한 줄
-// 한 줄에는 '열기'와 '삭제'만 두고, 나머지 단추는 줄이나 '더보기'를 누르면 바로 아래에 펼친다.
+// 버전 한 줄. 줄에는 단추를 두지 않는다. 줄을 누르면 골라지고, 창 아래의 단추 한 벌이 고른 버전에 작동한다
 function createVersionItem(name) {
     const data = versions[name];
     const metadata = data.metadata || {};
@@ -276,43 +276,52 @@ function createVersionItem(name) {
     item.innerHTML = `
         ${archived || draft && !isNamedProposal(name) ? '' : '<div class="version-drag-handle editor-only" title="끌어서 순서 바꾸기">⋮⋮</div>'}
         <div class="version-item-info">
-            <div class="version-item-name" title="${escapeHtml(name)}">${escapeHtml(getReadableName(name))}${draft ? isNamedProposal(name) ? ' <span class="version-status">안</span>' : '' : ' <span class="version-status final">확정</span>'}</div>
+            <div class="version-item-name" title="${escapeHtml(name)}"><span class="version-title">${escapeHtml(getReadableName(name))}</span>${draft ? isNamedProposal(name) ? ' <span class="version-status">안</span>' : '' : ' <span class="version-status final">확정</span>'}</div>
             <div class="version-item-summary">${summary}</div>
         </div>
-        <div class="version-item-main">
-            ${isCurrent ? '<b class="version-now">지금 보는 중</b>' : '<button type="button" class="btn btn-sm btn-primary" data-action="open">열기</button>'}
-            <button type="button" class="btn btn-sm btn-secondary editor-only" data-action="delete" ${name === '기본' ? 'disabled' : ''}>삭제</button>
-            <button type="button" class="btn btn-sm version-more" data-action="more"></button>
-        </div>
-        <div class="version-item-actions">
-            ${isCurrent ? '' : '<button type="button" class="btn btn-sm" data-action="compare" title="지금 화면과 비교">비교</button>'}
-            <button type="button" class="btn btn-sm editor-only" data-action="rename">${getReadableName(name) !== name ? '이름 붙이기' : '이름·설명'}</button>
-            ${isCurrent && !archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="archive">${archived ? '꺼내기' : '보관'}</button>`}
-            ${archived ? '' : `<button type="button" class="btn btn-sm editor-only" data-action="status" title="${draft ? '논의가 끝나 확정된 버전으로 표시합니다' : '확정본이 아니라 논의하던 안으로 표시합니다'}">${draft ? '확정본으로 바꾸기' : '안으로 바꾸기'}</button>`}
-            <span class="version-locked">이름 바꾸기·보관·삭제는 '편집 시작'을 누르면 나옵니다.</span>
-        </div>`;
-    const more = item.querySelector('[data-action=more]');
-    const expand = open => {
-        item.classList.toggle('expanded', open);
-        more.textContent = open ? '접기 ▴' : '더보기 ▾';
-        more.setAttribute('aria-expanded', open);
-    };
-    expand(isCurrent);
-    const actions = {
-        open: () => restoreVersion(name),
-        more: () => expand(!item.classList.contains('expanded')),
-        compare: () => openVersionCompare(name),
-        rename: () => openVersionRename(name),
-        status: () => setVersionStatus(name, draft ? 'final' : 'draft'),
-        archive: () => setVersionsArchived([name], !archived),
-        delete: () => deleteVersion(name)
-    };
-    item.onclick = event => {
-        const button = event.target.closest('button');
-        if (button) return actions[button.dataset.action]?.();
-        if (!event.target.closest('.version-item-actions, .version-drag-handle')) actions.more();
-    };
+        ${isCurrent ? '<b class="version-now">지금 보는 중</b>' : ''}`;
+    makeSelectable(item);
     return item;
+}
+
+/* ---------- 고른 버전과 창 아래의 단추 ---------- */
+let selectedVersion = ''; // 줄의 data-version-name
+
+function makeSelectable(item) {
+    const name = item.dataset.versionName;
+    const select = () => { selectedVersion = name; renderVersionActions(); };
+    item.tabIndex = 0;
+    item.onclick = select;
+    item.ondblclick = () => { if (!item.classList.contains('current-version')) restoreVersion(name); };
+    item.onkeydown = event => { if (event.key === 'Enter') select(); };
+}
+
+function renderVersionActions() {
+    const bar = document.getElementById('versionActions'), items = [...document.querySelectorAll('#versionList .version-item')];
+    const item = items.find(i => i.dataset.versionName === selectedVersion) || items.find(i => i.classList.contains('current-version'));
+    items.forEach(i => { i.classList.toggle('selected', i === item); i.setAttribute('aria-current', i === item); });
+    bar.hidden = !item;
+    if (!item) return;
+    const name = item.dataset.versionName, isCurrent = item.classList.contains('current-version');
+    const working = item.classList.contains('working'), archived = isArchived(name), draft = isDraftVersion(name);
+    const actions = [
+        !isCurrent && ['열기', () => restoreVersion(name), 'open'],
+        working && [`기록 ${JSON.parse(item.dataset.records).filter(n => !isPending(n)).length}개 보기`, () => openWorkRecords(JSON.parse(item.dataset.records)), 'records'],
+        ['비교', () => isCurrent ? openVersionCompare() : openVersionCompare(name), 'compare', isCurrent ? '다른 버전과 비교' : '지금 화면과 비교'],
+        ...working ? [] : [
+            [getReadableName(name) !== name ? '이름 붙이기' : '이름·설명', () => openVersionRename(name), 'rename'],
+            !archived && [draft ? '확정본으로' : '안으로', () => setVersionStatus(name, draft ? 'final' : 'draft'), 'status', draft ? '논의가 끝나 확정된 버전으로 표시합니다' : '확정본이 아니라 논의하던 안으로 표시합니다'],
+            (!isCurrent || archived) && [archived ? '꺼내기' : '보관', () => setVersionsArchived([name], !archived), 'archive', archived ? '목록으로 다시 꺼냅니다' : '지우지 않고 목록 아래 보관함으로 옮깁니다'],
+            name !== '기본' && ['삭제', () => deleteVersion(name), 'delete']
+        ]
+    ].filter(Boolean);
+    bar.innerHTML = `<b>${escapeHtml(item.querySelector('.version-title').textContent)}</b>`;
+    actions.forEach(([text, run, key, title = '']) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text, title, onclick: run });
+        button.dataset.action = key;
+        if (['rename', 'status', 'archive', 'delete'].includes(key)) button.className = 'editor-only';
+        bar.append(button);
+    });
 }
 
 // 이름을 따로 짓지 않아 저장 시각이 그대로 이름이 된 버전
@@ -338,8 +347,6 @@ function renderVersionList() {
     
     const tools = document.createElement('div');
     tools.className = 'version-tools';
-    tools.innerHTML = '<button class="btn btn-sm" data-tool="compare">두 버전 비교</button>';
-    tools.querySelector('[data-tool=compare]').onclick = () => openVersionCompare();
     const unnamed = getUnnamedVersions();
     if (unnamed.length) {
         const button = document.createElement('button');
@@ -351,7 +358,7 @@ function renderVersionList() {
         };
         tools.appendChild(button);
     }
-    versionList.appendChild(tools);
+    if (tools.children.length) versionList.appendChild(tools);
     
     // 맨 위의 수정중은 지금 고치는 것이고, 확정본 아래의 수정중은 그 확정본이 나오기까지의 안이다
     const heading = text => versionList.appendChild(Object.assign(document.createElement('h3'), { className: 'version-heading', textContent: text }));
@@ -374,6 +381,7 @@ function renderVersionList() {
     
     // 드래그 앤 드롭 이벤트 핸들러 추가
     setupVersionDragAndDrop();
+    renderVersionActions();
     renderDeletedVersions(versionList);
 }
 
@@ -462,6 +470,7 @@ async function renameVersion(oldName, newName, description) {
         started.forEach(name => { versions[name].metadata.startedFrom = newName; });
         if (Array.isArray(window.versionOrder)) window.versionOrder = window.versionOrder.map(name => name === oldName ? newName : name);
         if (currentVersion === oldName) currentVersion = newName;
+        if (selectedVersion === oldName) selectedVersion = newName;
         if (baselineVersion === oldName) baselineVersion = newName;
     }
     updateCurrentVersionDisplay();

@@ -137,20 +137,18 @@ function createWorkItem(names) {
     item.dataset.versionName = names[0];
     item.dataset.records = JSON.stringify(names); // 순서를 저장할 때 함께 옮긴다
     const summary = [records.length && `마지막 저장 ${getSaveTime(records[0])}`, records.length < names.length && '저장 전 작업 있음'].filter(Boolean).join(' · ');
-    item.innerHTML = `<div class="version-item-info"><div class="version-item-name">${escapeHtml(getWorkName() || '고치는 중')}</div><div class="version-item-summary">${escapeHtml(summary)}</div></div>
-        <div class="version-item-main">${isCurrent ? '<b class="version-now">지금 보는 중</b>' : '<button type="button" class="btn btn-sm btn-primary" data-action="open">열기</button>'}
-            <button type="button" class="btn btn-sm" data-action="records" title="기록을 찾아보고, 열고, 이름 붙이고, 지웁니다">기록 ${records.length}개 보기</button></div>`;
-    const actions = {
-        open: () => restoreVersion(names[0]),
-        records: async () => {
-            if (!isCurrent) await restoreVersion(names[0]);
-            if (!names.includes(currentVersion)) return; // 저장하지 않은 수정이 있어 그만둔 때
-            closeVersionManager();
-            toggleDraftRecords(true);
-        }
-    };
-    item.onclick = event => actions[event.target.closest('button')?.dataset.action]?.();
+    item.innerHTML = `<div class="version-item-info"><div class="version-item-name"><span class="version-title">${escapeHtml(getWorkName() || '고치는 중')}</span></div><div class="version-item-summary">${escapeHtml(summary)}</div></div>
+        ${isCurrent ? '<b class="version-now">지금 보는 중</b>' : ''}`;
+    makeSelectable(item);
     return item;
+}
+
+// 버전 관리에서 위쪽 기록 창으로
+async function openWorkRecords(names) {
+    if (!names.includes(currentVersion)) await restoreVersion(names[0]);
+    if (!names.includes(currentVersion)) return; // 저장하지 않은 수정이 있어 그만둔 때
+    closeVersionManager();
+    toggleDraftRecords(true);
 }
 
 // 확정본 아래의 안과 기록은 접어 둔다

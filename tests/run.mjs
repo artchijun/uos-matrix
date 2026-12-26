@@ -961,14 +961,16 @@ test('이름을 붙인 기록은 안이 되고, 안과 확정본을 서로 바�
     same([await status(), await page.evaluate(() => [isDraftVersion('회의안'), hasUnsavedChanges()])], ['draft', [true, false]], '저장');
     await page.evaluate(() => showVersionManager());
     const line = page.locator('.version-item[data-version-name="회의안"]');
-    await page.click('.version-item.working [data-action=records]'); // 지금 고치는 것의 기록은 위쪽 창에서 다룬다
+    await page.click('.version-item.working');
+    await page.click('#versionActions [data-action=records]'); // 지금 고치는 것의 기록은 위쪽 창에서 다룬다
     const content = await api('GET', 'versions/회의안/coursesTab');
     same(await page.locator('#draftRecords ol button').count(), await page.locator('#draftRecords li').count(), '줄에는 되풀이되는 단추가 없다');
     await page.evaluate(() => setVersionStatus('회의안', 'final'));
     await page.waitForTimeout(500);
     await page.evaluate(() => showVersionManager());
     same([await status(), await line.locator('.version-status').innerText(), await page.evaluate(() => [listPendingChanges().length, hasUnsavedChanges()])], ['final', '확정', [0, false]], '확정본으로');
-    await line.locator('[data-action=status]').click();
+    await line.click();
+    await page.click('#versionActions [data-action=status]');
     await page.waitForTimeout(500);
     same([await status(), await api('GET', 'versions/회의안/coursesTab')], ['draft', content], '다시 안으로');
     same(page.failed, [], '오류');
@@ -1025,12 +1027,17 @@ test('버전 관리는 지금 고치는 것과 완성본, 그 전의 작업을 �
     await page.locator('.draft-group [data-action=toggle]').first().click();
     names = await shown();
     yes(names.includes(older), `펼친 작업: ${names}`);
-    // 나머지 단추는 줄을 누르면 펼쳐진다
-    const line = page.locator(`.version-item[data-version-name="${final}"]`), compare = line.locator('[data-action=compare]');
-    same(await compare.isVisible(), false, '접힌 단추');
-    same(await line.locator('[data-action=delete]').isVisible(), true, '삭제는 늘 보인다');
-    await line.locator('.version-item-name').click();
-    same(await compare.isVisible(), true, '펼친 단추');
+    // 줄에는 단추가 없고, 고른 버전에 작동하는 한 벌이 아래에 있다
+    same(await page.locator('#versionList .version-item button').count(), 0, '줄의 단추');
+    const keys = () => page.evaluate(() => [document.querySelector('#versionActions b').textContent, ...[...document.querySelectorAll('#versionActions button')].filter(b => b.offsetWidth).map(b => b.dataset.action)]);
+    const line = page.locator(`.version-item[data-version-name="${final}"]`);
+    await line.click();
+    same(await keys(), ['2026년 1월 2일 10:00 확정', 'open', 'compare', 'rename', 'status', 'archive', 'delete'], '고른 확정본');
+    await page.evaluate(() => setEditor(false));
+    same((await keys()).slice(1), ['open', 'compare'], '잠겼을 때');
+    await page.click('#versionActions [data-action=open]');
+    await page.waitForTimeout(500);
+    same(await page.evaluate(() => [currentVersion, document.getElementById('versionManagerModal').style.display]), [final, 'none'], '열기');
     same(page.failed, [], '오류');
 });
 
@@ -1120,7 +1127,8 @@ test('두 확정본 사이의 저장은 수정중 하나로 묶이고 그 안에
     same([await now(), await page.isVisible('#draftRecordButton')], ['B 확정', false], '확정본');
     await page.evaluate(() => showVersionManager());
     await page.locator('.draft-group [data-action=toggle]').first().click();
-    await page.click(`.version-item[data-version-name="${made[3][0]}"] [data-action=open]`);
+    await page.click(`.version-item[data-version-name="${made[3][0]}"]`);
+    await page.click('#versionActions [data-action=open]');
     await settle();
     same([await now(), (await page.innerText('#draftRecordButton')).replace(' ▾', '')], [made[3][0], '기록 3/3'], '수정중은 최신 기록부터');
     await page.click('#draftRecordButton');

@@ -6087,7 +6087,6 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
 .undo-buttons .btn:disabled { opacity: 0.35; cursor: default; }
 
 #versionManagerContent { height: min(660px, 86vh) !important; }
-#versionManagerContent #versionList { height: calc(100% - 110px) !important; }
 .course-form-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 24px; }
 @media (min-width: 769px) {
     #courseModal .modal-content { max-width: 680px; }
@@ -7004,11 +7003,7 @@ body.fit .content.active { animation: none !important; }
 #versionList .version-heading { margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: #5b6472; }
 #versionList .version-item { flex-wrap: wrap; gap: 4px 12px; padding: 10px 12px; cursor: pointer; }
 #versionList .version-item-name { margin-bottom: 2px; font-size: 15px; }
-#versionList .version-item-main { display: flex; align-items: center; gap: 6px; }
-#versionList .version-more { color: #5b6472; background: none; border: 1px solid transparent; }
-#versionList .version-more:hover { border-color: #ccd3dc; }
-#versionList .version-item > .version-item-actions { flex: 0 0 100%; } /* 지운 버전 줄(.history-item)에는 걸리지 않게 */
-#versionList .version-item:not(.expanded) .version-item-actions, #versionList .version-item.folded { display: none; }
+#versionList .version-item.folded { display: none; }
 .version-status { white-space: nowrap; }
 .version-now { padding: 0 6px; font-size: 13px; color: #1f5fbf; white-space: nowrap; }
 #versionList .draft-group { margin: -11px 0 10px; border: 1px solid #dee2e6; border-radius: 0 0 8px 8px; background: #fafbfc; }
@@ -7117,16 +7112,11 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 /* 비교과 목록은 한 줄에 여러 개 */
 #commonValuesTable td.activity-list .block-wrap { display: flex !important; flex-flow: row wrap !important; justify-content: flex-start !important; gap: 4px 6px; }
 #commonValuesTable td.activity-list .course-block { flex: 0 0 auto !important; width: auto !important; max-width: 100%; margin: 0 !important; padding-inline: 10px !important; }
-.version-locked { align-self: center; font-size: 12px; color: #6b7482; }
-.is-editor .version-locked { display: none; }
-@media (max-width: 768px), (pointer: coarse) { .version-locked { display: none; } }
 .version-deleted .history-item { flex-wrap: wrap; gap: 6px 12px; padding: 10px 12px; }
 .version-deleted .history-item > div:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 #draftRecords li button[data-name] { flex: 1; min-width: 0; } /* 비교 단추가 밖으로 밀려 가로 스크롤이 생기지 않게 */
 :is(#confirmLog, #changeHistoryPanelList.comparing) .confirm-type[data-type="공통가치"], .change-history-type.공통가치 { background: #f0e9fb; color: #5b3a9b; }
 #changeHistoryPanelList small { color: #6b7482; }
-/* 휴대폰은 보기 전용이라 열려 있는 버전에는 펼칠 단추가 없다 */
-@media (max-width: 768px), (pointer: coarse) { #versionList .version-item.current-version :is(.version-more, .version-item-actions) { display: none; } }
 #draftRecords .pending-work { display: flex; align-items: center; gap: 6px; margin: 8px 8px 0; padding-right: 8px; border: 1px dashed #98a1ad; border-radius: 8px; }
 #draftRecords .pending-work button { flex: none; padding: 4px 8px; border: 1px solid #d5dbe3; border-radius: 6px; background: #fff; color: #3b4350; font-size: 12px; cursor: pointer; }
 #draftRecords .pending-work button[data-pending=keep] { border-color: #1f5fbf; color: #1f5fbf; }
@@ -7182,13 +7172,9 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 .version-info-line .current-version-display { white-space: nowrap; }
 /* 확정본 아래의 안은 확정본보다 작고 옅게 */
 #versionList .version-item.working .version-item-name { font-size: 15px; font-weight: 600; }
-#versionList .version-item.working { cursor: default; }
 .is-editor #versionList .version-item.working .version-item-info { margin-left: 0; }
-#versionList .version-item.working [data-action=records] { color: #2f3742; background: #fff; border: 1px solid #ccd3dc; }
 #versionList .draft-group ~ .version-item.draft:not(.archived) { padding-block: 5px; }
 #versionList .draft-group ~ .version-item.draft:not(.archived) .version-item-name { margin: 0; font-size: 13px; }
-#versionList .draft-group ~ .version-item.draft:not(.archived) .version-item-main .btn { height: 26px; padding: 0 8px; color: #5b6472; background: none; border: 1px solid transparent; font-size: 12px; }
-#versionList .draft-group ~ .version-item.draft:not(.archived) .version-item-main .btn:hover { background: #e6ebf1; }
 /* 휴대폰: 버전 이름이 길면 한 줄을 다 쓰고 단추는 다음 줄로 */
 @media (max-width: 768px), (pointer: coarse) {
     body .main-header-content .version-controls { flex-wrap: wrap !important; }
@@ -7208,3 +7194,27 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 #draftRecords footer button:hover { background: #e6ebf1; }
 #draftRecords footer [data-tool=confirm] { color: #1d6f35; font-weight: 700; }
 #draftRecords footer [data-tool=delete] { color: #a92a2a; }
+/* 버전 관리: 줄은 고르기만, 단추는 아래 한 벌 */
+#versionManagerContent { display: flex; flex-direction: column; }
+#versionManagerContent #versionList { flex: 1; min-height: 0; height: auto !important; margin: 0; overflow-y: auto; }
+#versionList .version-item { flex-wrap: nowrap; }
+#versionList .version-item:hover { box-shadow: none; }
+#versionList#versionList .version-item.current-version:not(.selected) { border: 1px solid #dee2e6 !important; background: #fff !important; box-shadow: none !important; }
+#versionList#versionList .version-item.selected { z-index: 1; border: 1px solid #1f5fbf !important; background: #e8f1fd !important; box-shadow: inset 3px 0 0 #1f5fbf !important; }
+#versionList#versionList .version-item .version-item-info { margin-left: 4px; }
+#versionList#versionList .version-item .version-drag-handle { left: 3px; width: 12px; overflow: hidden; font-size: 12px; letter-spacing: -2px; }
+#versionList .version-item:focus-visible { outline: 2px solid #1f5fbf; outline-offset: -2px; }
+#versionList .version-item:not(.selected) .version-item-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#versionList .version-item:not(:hover, .selected) .version-drag-handle { opacity: 0; }
+#versionActions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 10px; padding: 8px 8px 8px 14px; border: 1px solid #dde3ea; border-radius: 10px; background: #f7f9fb; }
+#versionActions[hidden] { display: none; }
+#versionActions b { flex: 1 1 120px; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+#versionActions button { flex: none; height: 30px; padding: 0 9px; border: 0; border-radius: 7px; background: none; color: #2f3742; font: inherit; font-size: 13px; cursor: pointer; }
+#versionActions button:hover { background: #e6ebf1; }
+#versionActions [data-action=open] { margin-right: 4px; padding: 0 14px; background: #2563b8; color: #fff; font-weight: 600; }
+#versionActions [data-action=open]:hover { background: #1d4f95; }
+#versionActions [data-action=delete] { color: #a92a2a; }
+.version-files { display: flex; flex: none; gap: 4px; margin-top: 6px; }
+.version-files button { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: #5b6472; font: inherit; font-size: 12px; cursor: pointer; }
+.version-files button:hover { background: #eef2f7; }
+@media (max-width: 768px), (pointer: coarse) { #versionActions button { height: 40px; padding-inline: 14px; } }
