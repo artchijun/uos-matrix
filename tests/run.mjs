@@ -1431,6 +1431,17 @@ test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과
     await page.click('#draftRecords [data-tool=compare]'); await settle();
     same([await changes(), await page.isVisible('#draftRecords'), await page.isVisible('#changeHistoryPanel')], [['9→4'], false, true], '앞 기록과 비교');
     same(await page.evaluate(() => hasUnsavedChanges()), false, '비교는 수정이 아니다');
+    // 표에서 과목을 가리키면 그 과목의 줄이 마우스 높이에 온다. 한 과목의 줄은 붙어 있다
+    await page.evaluate(() => { showTab('curriculum'); courses.forEach((c, i) => { if (i > 2) c.professor = `교수 ${i}`; }); const c = courses[12]; toggleCourseValue(c.id, 'value1'); toggleCourseValue(c.id, 'value2'); renderChangeHistoryPanel(); });
+    await settle();
+    for (const at of [12, 25]) {
+        const id = await page.evaluate(i => courses[i].id, at), block = page.locator(`.curriculum-table .course-block[data-course-id="${id}"]:not(.ghost)`).first();
+        await block.scrollIntoViewIfNeeded(); await block.dispatchEvent('mouseenter', { clientY: 330 }); await page.waitForTimeout(100);
+        const seen = await page.evaluate(id => { const all = [...document.querySelectorAll('#changeHistoryPanelList li')], on = all.filter(l => l.classList.contains('pointed')), box = document.getElementById('changeHistoryPanelList').parentElement.getBoundingClientRect(), r = on.map(l => l.getBoundingClientRect()); return [on.every(l => l.dataset.id === id), on.length === all.filter(l => l.dataset.id === id).length && on.length > 0, all.indexOf(on.at(-1)) - all.indexOf(on[0]) === on.length - 1, r[0].top <= 332 && r.at(-1).bottom >= 328 || Math.abs(r.at(-1).bottom - box.bottom) < 3, r.at(-1).bottom <= box.bottom + 2]; }, id);
+        same(seen, [true, true, true, true, true], `가리킨 과목 ${at}`);
+        await block.dispatchEvent('mouseleave');
+    }
+    await page.evaluate(() => { courses.forEach((c, i) => { if (i > 2) c.professor = initialCourses.find(o => o.id === c.id).professor; }); const c = courses[12]; toggleCourseValue(c.id, 'value1'); toggleCourseValue(c.id, 'value2'); });
     // 견주는 중에도 한 줄씩 취소할 수 있다: 앞 기록의 값으로 돌아간다
     await page.evaluate(() => { courses[0].professor = '새 교수'; const id = courses[1].id; matrixData[id] = matrixData[id].map((v, i) => i < 2 ? (v ? 0 : 1) : v); courses.push({ ...courses[2], id: 'new-one', courseName: '새 과목' }); renderChangeHistoryPanel(); });
     const marksBefore = await page.evaluate(() => initialMatrixData[courses[1].id].slice(0, 2));

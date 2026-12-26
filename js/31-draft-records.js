@@ -15,7 +15,7 @@ function getVersionGroups(names = getVisibleVersionOrder()) {
 }
 
 // 이 기록이 그대로 확정본이 되었으면 그 이름
-const getConfirmedAs = name => { const final = versions[name]?.metadata?.confirmedAs; return versions[final] ? final : ''; };
+const getConfirmedAs = name => { const final = versions[name]?.metadata?.confirmedAs; return versions[final] && !isDraftVersion(final) ? final : ''; };
 
 // 이 수정중 기록이 어느 확정본에서 시작했는가. 기록에서 이어 고치면 그 기록이 시작한 버전을 물려받는다
 function getStartVersion(name) {
@@ -74,7 +74,7 @@ function renderDraftRecords() {
         <ol>${records.map((name, i) => {
             const { description, savedBy, startedFrom } = versions[name].metadata || {}, named = isNamedProposal(name), time = getSaveTime(name), key = escapeHtml(name);
             const from = startedFrom && `${getReadableName(startedFrom)}에서 이어 고치는 중` !== getMainName() ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''; // 묶음과 다른 버전에서 시작한 것만
-            return `<li><button type="button" data-name="${key}" title="${key}"${name === currentVersion ? ' aria-current="true"' : ''}><span>${number(name)}</span><div><b>${escapeHtml(named || !time ? name : time)}</b><small>${escapeHtml([description, named ? time : '', savedBy].filter(Boolean).join(' · '))}</small>${from}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getConfirmedAs(name))}</small>` : ''}</div>${name === currentVersion ? '<em>보는 중</em>' : ''}</button></li>`;
+            return `<li><button type="button" data-name="${key}" title="${key}"${name === currentVersion ? ' aria-current="true"' : ''}><span>${number(name)}</span><div><b>${escapeHtml(named || !time ? name : time)}</b><small>${escapeHtml([description, named ? time : '', savedBy].filter(Boolean).join(' · '))}</small>${from}${getConfirmedAs(name) ? `<small class="confirmed-as">확정본으로 저장됨: ${escapeHtml(getReadableName(getConfirmedAs(name)))}</small>` : ''}</div>${name === currentVersion ? '<em>보는 중</em>' : ''}</button></li>`;
         }).join('')}</ol>
         ${pending === currentVersion ? '' : `<footer><b>${escapeHtml(getRecordLabel(currentVersion))}</b>
             <button type="button" class="editor-only" data-tool="name" title="${isNamedProposal(currentVersion) ? '이름과 설명 바꾸기' : '이름을 붙이면 안이 됩니다'}">이름</button>

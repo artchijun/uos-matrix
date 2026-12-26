@@ -675,7 +675,7 @@ function renderChangeHistoryPanel() {
             }).join(', ');
         }
         const displayType = entry.type === '매트릭스 수정 (임시)' ? 'SPC' : entry.type;
-        return `<li data-idx='${idx}'>
+        return `<li data-idx='${idx}' data-id="${escapeHtml(entry.course?.id || '')}">
             <span class=\"change-history-type ${entry.type.replace(/[\s()]/g, '-')}\">${displayType}</span>
             <span class=\"change-history-summary\">${summary}</span>
             <button class='change-history-apply-btn' title='이 변경 적용'>&#10003;</button>
@@ -700,6 +700,7 @@ function renderChangeHistoryPanel() {
         };
     });
     appendValueChanges(panelList, valueChanges);
+    joinCourseLines(panelList);
 }
 
 // diff 항목 적용(확정) 처리

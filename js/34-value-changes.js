@@ -69,6 +69,7 @@ function appendValueChanges(list, items) {
         const line = Object.assign(document.createElement('li'), { innerHTML: `<span class="change-history-type 공통가치">공통가치</span>
             <span class="change-history-summary"><b>${escapeHtml(item.name)}</b> ${item.detail ? `<small>${escapeHtml(item.detail)}</small> ` : ''}${item.changes.map(([, a, b]) => `<span style="color:#888">${a || '없음'}</span>→<span style="color:#1976d2">${b || '없음'}</span>`).join('')}</span>
             <button class="change-history-delete-btn" title="이 변경 되돌리기">&times;</button>` });
+        line.dataset.id = item.id;
         line.querySelector('button').onclick = () => revertValueChanges([item]);
         list.append(line);
     });

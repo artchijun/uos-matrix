@@ -560,10 +560,7 @@ function createCourseBlock(course, isDeleted = false, isGhost = false) {
         block.addEventListener('mouseenter', (e) => {
             showCourseTooltip(e, course);
             
-            // 변경된 블럭인 경우 변경이력 팝업의 해당 항목 하이라이트
-            if (block.classList.contains('modified') || block.classList.contains('highlighted') || block.classList.contains('deleted')) {
-                highlightChangeHistoryItem(course.id);
-            }
+            highlightChangeHistoryItem(course.id, e.clientY);
         });
         block.addEventListener('mouseleave', () => {
             hideCourseTooltip();
@@ -706,53 +703,32 @@ function getCourseTooltipHTML(course) {
 }
 
 // --- 변경이력 팝업 하이라이트 함수들 ---
-function highlightChangeHistoryItem(courseId) {
-    // 변경이력 패널이 열려있는지 확인
-    const changeHistoryPanel = document.getElementById('changeHistoryPanel');
-    if (!changeHistoryPanel || changeHistoryPanel.style.display === 'none') {
-        return;
-    }
-    
-    // 변경이력 리스트 가져오기
-    const panelList = document.getElementById('changeHistoryPanelList');
-    if (!panelList) return;
-    
-    // 현재 diff summary 가져오기
-    const diffSummary = getCurrentDiffSummary();
-    if (!baselineVersion && !diffSummary?.length) return;
-    
-    // 해당 courseId와 일치하는 항목 찾기
-    const historyItems = panelList.querySelectorAll('li');
-    historyItems.forEach((item, index) => {
-        const entry = diffSummary[index];
-        const id = baselineVersion ? item.dataset.id : entry?.course?.id;
-        if (id === courseId) {
-            // 하이라이트 적용
-            item.classList.add('highlighted-history-item');
-            item.style.backgroundColor = '#fff3cd';
-            item.style.border = '2px solid #ffc107';
-            item.style.borderRadius = '4px';
-            item.style.padding = '8px';
-            item.style.transition = 'all 0.3s ease';
-            
-            // 스크롤하여 해당 항목이 보이도록
-            item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-    });
+// 표에서 가리킨 과목의 줄을 짚고, 그 줄이 마우스 높이에 오도록 목록을 옮긴다. 한 과목의 줄은 이어져 있다(joinCourseLines)
+function highlightChangeHistoryItem(courseId, mouseY) {
+    removeChangeHistoryHighlight();
+    const list = document.getElementById('changeHistoryPanelList'), box = list?.parentElement;
+    if (!box?.offsetHeight) return;
+    const lines = [...list.children].filter(line => line.dataset.id === courseId);
+    if (!lines.length) return;
+    lines.forEach(line => line.classList.add('pointed'));
+    const area = box.getBoundingClientRect(), top = area.top + (document.getElementById('baselineBar')?.offsetHeight || 0);
+    const first = lines[0].getBoundingClientRect(), height = lines.at(-1).getBoundingClientRect().bottom - first.top;
+    const goal = Math.max(top, Math.min((mouseY ?? top) - Math.min(first.height, 40) / 2, area.bottom - height));
+    box.scrollTop += first.top - goal;
 }
 
 function removeChangeHistoryHighlight() {
-    // 변경이력 패널의 모든 하이라이트 제거
-    const panelList = document.getElementById('changeHistoryPanelList');
-    if (!panelList) return;
-    
-    const highlightedItems = panelList.querySelectorAll('.highlighted-history-item');
-    highlightedItems.forEach(item => {
-        item.classList.remove('highlighted-history-item');
-        item.style.backgroundColor = '';
-        item.style.border = '';
-        item.style.borderRadius = '';
-        item.style.padding = '';
+    document.querySelectorAll('#changeHistoryPanelList .pointed').forEach(line => line.classList.remove('pointed'));
+}
+
+// 같은 과목의 수정·SPC·공통가치 줄을 나란히 붙인다. 과목의 차례는 처음 나온 줄을 따른다
+function joinCourseLines(list) {
+    const last = new Map();
+    [...list.children].forEach(line => {
+        const { id } = line.dataset;
+        if (!id) return;
+        if (last.has(id)) last.get(id).after(line);
+        last.set(id, line);
     });
 }
 

@@ -199,6 +199,7 @@ function renderBaselinePanel() {
     bar.append(back);
     list.innerHTML = items.map(item => renderChangeLine(item, true)).join('');
     [...list.children].forEach((line, i) => { line.querySelector('.change-history-delete-btn').onclick = () => revertToBaseline(items[i]); });
+    joinCourseLines(list);
     list.classList.add('comparing');
     if (log) log.hidden = true;
     document.getElementById('changeHistoryActions').style.display = 'none';
