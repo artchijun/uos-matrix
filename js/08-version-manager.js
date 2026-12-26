@@ -226,46 +226,14 @@ function getVersionOrder() {
 
 const isArchived = name => !!versions[name]?.metadata?.archived;
 
-// ◀ ▶로 넘길 때는 보관한 버전을 건너뛴다 (지금 열어 둔 버전은 남긴다)
+// 보관한 버전을 뺀 차례 (지금 열어 둔 버전은 남긴다)
 function getVisibleVersionOrder() {
     return getVersionOrder().filter(name => !isArchived(name) || name === currentVersion);
 }
 
-// 버전 목록은 최신 버전이 앞에 있다. 이전(◀) = 더 오래된 쪽, 다음(▶) = 더 최근 쪽
-function moveVersion(step, edgeMessage) {
-    const groups = getVersionGroups(); // 수정중 묶음은 가장 최근 기록을 연다
-    const target = groups[groups.findIndex(group => group.names.includes(currentVersion)) + step]?.names[0];
-    if (!target) {
-        showToast(edgeMessage);
-        return;
-    }
-    restoreVersion(target);
-}
-
-function previousVersion() {
-    moveVersion(1, '가장 오래된 버전입니다.');
-}
-
-function nextVersion() {
-    moveVersion(-1, '가장 최근 버전입니다.');
-}
-
-// 버전 네비게이션 버튼 상태 업데이트
+// 버전이 바뀌거나 늘고 준 뒤: 위쪽의 버전 이름과 '기록 5/5'를 다시 그린다
 function updateVersionNavigationButtons() {
-    const versionNames = getVersionGroups();
-    const currentIndex = versionNames.findIndex(group => group.names.includes(currentVersion));
     renderDraftRecords();
-
-    const prevBtn = document.querySelector('[onclick="previousVersion()"]');
-    const nextBtn = document.querySelector('[onclick="nextVersion()"]');
-
-    if (prevBtn) {
-        prevBtn.disabled = currentIndex >= versionNames.length - 1;
-    }
-
-    if (nextBtn) {
-        nextBtn.disabled = currentIndex <= 0;
-    }
 }
 
 // 수정중인 버전인가. 딱지가 생기기 전의 버전은 저장 시각이 그대로 이름이면 수정중으로 본다

@@ -1117,7 +1117,9 @@ test('두 확정본 사이의 저장은 수정중 하나로 묶이고 그 안에
     const now = () => page.evaluate(() => currentVersion), settle = () => page.waitForTimeout(300);
     await page.evaluate(() => restoreVersion('B 확정'));
     same([await now(), await page.isVisible('#draftRecordButton')], ['B 확정', false], '확정본');
-    await page.click('[onclick="previousVersion()"]');
+    await page.evaluate(() => showVersionManager());
+    await page.locator('.draft-group [data-action=toggle]').first().click();
+    await page.click(`.version-item[data-version-name="${made[3][0]}"] [data-action=open]`);
     await settle();
     same([await now(), (await page.innerText('#draftRecordButton')).replace(' ▾', '')], [made[3][0], '기록 3/3'], '수정중은 최신 기록부터');
     await page.click('#draftRecordButton');
@@ -1130,10 +1132,7 @@ test('두 확정본 사이의 저장은 수정중 하나로 묶이고 그 안에
     same(await now(), made[1][0], '골라서 열기');
     await page.keyboard.press('Escape');
     same(await page.isVisible('#draftRecords'), false, '닫기');
-    // 묶음 안 어디에 있든 화살표는 묶음을 통째로 넘긴다
-    await page.click('[onclick="previousVersion()"]');
-    await settle();
-    same(await now(), 'A 확정', '앞 확정본');
+    same(await page.locator('.version-info-line button').allInnerTexts().then(t => t.length), 2, '이름과 기록 단추뿐이다');
     same(page.failed, [], '오류');
 });
 

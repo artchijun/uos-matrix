@@ -6030,8 +6030,6 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
     .version-info-line { display: flex; align-items: center; gap: 0; padding: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: auto; }
     .version-info-line button { height: 32px; border: 0; background: none; cursor: pointer; color: var(--ink); }
     .version-info-line button:hover:not(:disabled) { background: #eef2f7; }
-    .version-info-line .version-nav-btn-small { width: 30px; min-width: 30px; padding: 0; font-size: 10px; color: var(--sub); }
-    .version-info-line .version-nav-btn-small:disabled { opacity: 0.3; cursor: default; }
     .version-info-line .current-version-display { padding: 0 10px; font-size: 13px; font-weight: 600; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
     .version-buttons-line { display: flex; gap: 6px; width: auto; }
     .version-buttons-line .btn-sm { height: 34px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: none; }
@@ -6184,8 +6182,6 @@ body:not(.is-editor) #coursesTable.no-professor tr > :nth-child(4):not([colspan]
     body .main-header-content .version-controls { width: 100% !important; margin: 0 !important; }
     body .version-controls { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 6px !important; }
     body .version-info-line { flex: 1 1 0 !important; min-width: 0; display: flex !important; align-items: center !important; padding: 0 !important; background: #fff !important; border: 1px solid #d5dbe3 !important; border-radius: 8px !important; }
-    body .version-info-line .version-nav-btn-small { flex: 0 0 38px !important; width: 38px !important; height: 38px !important; padding: 0 !important; font-size: 12px !important; color: #4b5563 !important; background: none !important; border: 0 !important; }
-    body .version-info-line .version-nav-btn-small:disabled { opacity: 0.3; }
     body .version-info-line .current-version-display { flex: 1 1 0; min-width: 0; height: 38px; padding: 0 2px !important; font-size: 13px !important; font-weight: 600; text-align: center; }
     body .version-info-line #currentVersion { display: block; overflow: hidden; font-size: 13px !important; text-overflow: ellipsis; white-space: nowrap; }
     body .version-buttons-line { display: flex !important; flex: 0 0 auto !important; width: auto !important; gap: 6px !important; }
@@ -7208,3 +7204,5 @@ body:not(.is-editor) #adoptBaseline { display: none; }
     body .version-buttons-line .btn-sm { flex: 1 1 auto; }
     #versionList .version-item.working .version-item-info { flex: 1 1 100%; }
 }
+.version-info-line .current-version-display { border-left: 0 !important; border-right: 0 !important; }
+.version-info-line #draftRecordButton { border-right: 0; border-left: 1px solid #dfe5ec; }
