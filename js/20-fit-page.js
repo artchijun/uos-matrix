@@ -181,18 +181,18 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ---------- 편집을 시작하면 바로 고칠 수 있게 ----------
-   매트릭스, 이수모형, 공통가치는 '표 수정 켜기'를 따로 누르지 않아도 된다. 탭을 열 때 저절로 켠다.
-   사용자가 직접 끈 탭은 편집을 끝낼 때까지 다시 켜지 않는다. 잠겨 있을 때 고치려 하면 방법을 알려 준다 */
+   '편집 시작'이 모든 탭의 표 수정을 함께 켠다. 탭을 열 때마다 켜고 '편집 끝'에서 꺼진다. 따로 켜고 끄는 단추는 없다.
+   잠겨 있을 때 고치려 하면 방법을 알려 준다 */
 const EDIT_TABS = {
-    matrix: { button: 'editModeToggle', on: () => isEditModeMatrix, toggle: () => toggleEditMode() },
-    curriculum: { button: 'editModeToggleCurriculum', on: () => isEditModeCurriculum, toggle: () => toggleEditModeCurriculum() },
-    commonValues: { button: 'editModeToggleCommonValues', on: () => isEditModeCommonValues, toggle: () => toggleEditModeCommonValues() }
+    courses: { on: () => isEditMode, toggle: () => toggleEditModeCourses() },
+    matrix: { on: () => isEditModeMatrix, toggle: () => toggleEditMode() },
+    curriculum: { on: () => isEditModeCurriculum, toggle: () => toggleEditModeCurriculum() },
+    commonValues: { on: () => isEditModeCommonValues, toggle: () => toggleEditModeCommonValues() }
 };
-const editTurnedOff = new Set();
 
 function openTabEditing() {
-    const id = document.querySelector('.content.active')?.id, tab = EDIT_TABS[id];
-    if (tab && isEditor && !tab.on() && !isTouchLayout() && !editTurnedOff.has(id)) tab.toggle();
+    const tab = EDIT_TABS[document.querySelector('.content.active')?.id];
+    if (tab && isEditor && !tab.on() && !isTouchLayout()) tab.toggle();
 }
 
 const showTabBeforeEditing = showTab;
@@ -200,14 +200,10 @@ showTab = function(...args) { showTabBeforeEditing.apply(this, args); openTabEdi
 const setEditorBeforeEditing = setEditor;
 setEditor = function(on) {
     setEditorBeforeEditing(on);
-    if (on) openTabEditing(); else editTurnedOff.clear();
+    if (on) openTabEditing();
 };
-window.addEventListener('DOMContentLoaded', () => Object.entries(EDIT_TABS).forEach(([id, tab]) => {
-    // 단추의 onclick이 먼저 돌아 상태가 바뀐 뒤다
-    document.getElementById(tab.button)?.addEventListener('click', () => { if (isEditor) editTurnedOff[tab.on() ? 'delete' : 'add'](id); });
-}));
 
-const howToEdit = what => showToast(isEditor ? `${what} '표 수정 켜기'를 눌러 주세요.` : `${what} 오른쪽 위 '편집 시작'을 먼저 눌러 주세요.`);
+const howToEdit = what => showToast(`${what} 오른쪽 위 '편집 시작'을 먼저 눌러 주세요.`);
 
 // 잠긴 채 과목을 끌 때
 document.addEventListener('pointerdown', down => {

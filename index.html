@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>UOSARCH 교과목 관리 시스템</title>
-    <link rel="stylesheet" href="style.css?v=2.18.20">
+    <link rel="stylesheet" href="style.css?v=2.18.21">
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -134,8 +134,10 @@
                             <button class="btn btn-sm" id="undoButton" onclick="undoEdit()" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기" disabled>↶</button>
                             <button class="btn btn-sm" id="redoButton" onclick="redoEdit()" title="다시 하기 (Ctrl+Y)" aria-label="다시 하기" disabled>↷</button>
                         </span>
-                        <button class="btn btn-sm" onclick="saveVersion()" title="이름을 붙인 안으로 따로 남깁니다. 확정본은 변경 이력의 확정을 눌러 만듭니다">새 버전으로 저장</button>
-                        <button class="btn btn-sm btn-save" onclick="saveCurrentVersion()" title="지금 모습을 수정중의 한 기록으로 남깁니다. 확정본은 바뀌지 않습니다 (Ctrl+S)">저장</button>
+                        <span class="save-split editor-only">
+                            <button class="btn btn-sm btn-save" onclick="saveCurrentVersion()" title="지금 모습을 수정중의 한 기록으로 남깁니다. 확정본은 바뀌지 않습니다 (Ctrl+S)">저장</button>
+                            <button type="button" class="btn btn-sm btn-save" id="saveMenuButton" aria-label="저장 방법 고르기" title="저장 방법 고르기" aria-haspopup="menu" aria-expanded="false">▾</button>
+                        </span>
                         <button class="btn btn-sm btn-edit-lock" id="editLockButton" onclick="toggleEditLock()">🔒 편집 시작</button>
                     </div>
                 </div>
@@ -161,7 +163,7 @@
         <div id="courses" class="content">
             <div class="courses-controls">
                 <button class="btn btn-add" onclick="showModal()">+ 교과목 추가</button>
-                <button class="btn btn-edit-mode-courses" id="editModeToggleCourses" onclick="toggleEditModeCourses()">
+                <button class="btn btn-edit-mode-courses" id="editModeToggleCourses" hidden>
                     <span id="editModeTextCourses">표 수정 켜기</span>
                 </button>
             </div>
@@ -526,8 +528,8 @@
                 
                 <!-- 보기 모드 버튼 -->
                 <div class="view-mode-switch" style="display: inline-flex; align-items: center; gap: 8px; margin-right: 15px;">
-                    <button class="btn btn-sm" id="viewModeToggleMatrix" onclick="toggleViewModeMatrix()" style="min-width: 120px; background: #6c757d; color: white;">
-                        <span id="viewModeTextMatrix">변경 표시 끄기</span>
+                    <button class="btn btn-sm" id="viewModeToggleMatrix" role="switch" aria-checked="true" onclick="toggleViewModeMatrix()">
+                        <span id="viewModeTextMatrix">변경 표시</span>
                     </button>
                 </div>
                 
@@ -542,8 +544,8 @@
                 <button class="btn btn-secondary" onclick="exportMatrixAsPDF()">
                     내보내기
                 </button>
-                <!-- 수정모드 토글 버튼 -->
-                <button class="btn btn-edit-mode-matrix" id="editModeToggle" onclick="toggleEditMode()">
+                <!-- 표 수정 상태. 편집을 시작하고 끝낼 때 저절로 바뀌므로 화면에는 없다 -->
+                <button class="btn btn-edit-mode-matrix" id="editModeToggle" hidden>
                     <span id="editModeText">표 수정 켜기</span>
                 </button>
             </div>
@@ -763,8 +765,8 @@
                 
                 <!-- 보기 모드 전환 버튼 추가 -->
                 <div class="view-mode-switch" style="display: flex; align-items: center; gap: 8px; margin-right: 15px;">
-                    <button class="btn btn-sm" id="viewModeToggleCurriculum" onclick="toggleViewModeCurriculum()" style="min-width: 120px; background: #6c757d; color: white;">
-                        <span id="viewModeTextCurriculum">변경 표시 끄기</span>
+                    <button class="btn btn-sm" id="viewModeToggleCurriculum" role="switch" aria-checked="true" onclick="toggleViewModeCurriculum()">
+                        <span id="viewModeTextCurriculum">변경 표시</span>
                     </button>
                 </div>
                 <div class="font-size-controls">
@@ -781,10 +783,10 @@
 
                 <!-- 교과목 추가 버튼 (수정모드에서만 표시) -->
                 <button class="btn btn-add curriculum-add-btn" onclick="showModal()" style="display: none;">
-                    교과목 추가
+                    + 교과목 추가
                 </button>
-                <!-- 수정모드 토글 버튼 -->
-                <button class="btn btn-edit-mode-curriculum" id="editModeToggleCurriculum" onclick="toggleEditModeCurriculum()">
+                <!-- 표 수정 상태. 편집을 시작하고 끝낼 때 저절로 바뀌므로 화면에는 없다 -->
+                <button class="btn btn-edit-mode-curriculum" id="editModeToggleCurriculum" hidden>
                     <span id="editModeTextCurriculum">표 수정 켜기</span>
                 </button>
             </div>
@@ -866,8 +868,8 @@
                 </div>
                                 <!-- 보기 모드 전환 버튼 추가 -->
                 <div class="view-mode-switch" style="display: flex; align-items: center; gap: 8px; margin-right: 15px;">
-                    <button class="btn btn-sm" id="viewModeToggleCommonValues" onclick="toggleViewModeCommonValues()" style="min-width: 120px; background: #6c757d; color: white;">
-                        <span id="viewModeTextCommonValues">변경 표시 끄기</span>
+                    <button class="btn btn-sm" id="viewModeToggleCommonValues" role="switch" aria-checked="true" onclick="toggleViewModeCommonValues()">
+                        <span id="viewModeTextCommonValues">변경 표시</span>
                     </button>
                 </div>
                 <div class="font-size-controls">
@@ -882,8 +884,8 @@
                     내보내기
                 </button>
 
-                <!-- 수정모드 토글 버튼 -->
-                <button class="btn btn-edit-mode-commonValues" id="editModeToggleCommonValues" onclick="toggleEditModeCommonValues()">
+                <!-- 표 수정 상태. 편집을 시작하고 끝낼 때 저절로 바뀌므로 화면에는 없다 -->
+                <button class="btn btn-edit-mode-commonValues" id="editModeToggleCommonValues" hidden>
                     <span id="editModeTextCommonValues">표 수정 켜기</span>
                 </button>
             </div>
@@ -1215,42 +1217,42 @@
         </div>
     </div>
     <!-- 이미지 내보내기 모듈 -->
-    <script src="image-export.js?v=2.18.20"></script>
-    <script src="edit-lock.js?v=2.18.20"></script>
-    <script src="js/01-base.js?v=2.18.20"></script>
-    <script src="js/02-startup.js?v=2.18.20"></script>
-    <script src="js/03-courses-matrix.js?v=2.18.20"></script>
-    <script src="js/04-titles-stats.js?v=2.18.20"></script>
-    <script src="js/05-curriculum.js?v=2.18.20"></script>
-    <script src="js/06-versions.js?v=2.18.20"></script>
-    <script src="js/07-curriculum-arrows.js?v=2.18.20"></script>
-    <script src="js/08-version-manager.js?v=2.18.20"></script>
-    <script src="js/09-common-values.js?v=2.18.20"></script>
-    <script src="js/10-tables-filters.js?v=2.18.20"></script>
-    <script src="js/11-mobile.js?v=2.18.20"></script>
-    <script src="js/12-value-graph.js?v=2.18.20"></script>
-    <script src="js/13-undo.js?v=2.18.20"></script>
-    <script src="js/14-compare.js?v=2.18.20"></script>
-    <script src="js/15-criteria-coverage.js?v=2.18.20"></script>
-    <script src="js/16-value-views.js?v=2.18.20"></script>
-    <script src="js/17-backup.js?v=2.18.20"></script>
-    <script src="js/18-plan-check.js?v=2.18.20"></script>
-    <script src="js/19-report.js?v=2.18.20"></script>
-    <script src="js/20-fit-page.js?v=2.18.20"></script>
-    <script src="js/21-legend-focus.js?v=2.18.20"></script>
-    <script src="js/22-draft-views.js?v=2.18.20"></script>
-    <script src="js/23-value-drag.js?v=2.18.20"></script>
-    <script src="js/24-fit-lens.js?v=2.18.20"></script>
-    <script src="js/25-tab-tools.js?v=2.18.20"></script>
-    <script src="js/26-browser-fullscreen.js?v=2.18.20"></script>
-    <script src="js/27-joined-tables.js?v=2.18.20"></script>
-    <script src="js/28-import-versions.js?v=2.18.20"></script>
-    <script src="js/29-confirm-log.js?v=2.18.20"></script>
-    <script src="js/30-baseline-version.js?v=2.18.20"></script>
-    <script src="js/31-draft-records.js?v=2.18.20"></script>
-    <script src="js/32-auto-save.js?v=2.18.20"></script>
-    <script src="js/33-value-layout.js?v=2.18.20"></script>
-    <script src="js/34-value-changes.js?v=2.18.20"></script>
+    <script src="image-export.js?v=2.18.21"></script>
+    <script src="edit-lock.js?v=2.18.21"></script>
+    <script src="js/01-base.js?v=2.18.21"></script>
+    <script src="js/02-startup.js?v=2.18.21"></script>
+    <script src="js/03-courses-matrix.js?v=2.18.21"></script>
+    <script src="js/04-titles-stats.js?v=2.18.21"></script>
+    <script src="js/05-curriculum.js?v=2.18.21"></script>
+    <script src="js/06-versions.js?v=2.18.21"></script>
+    <script src="js/07-curriculum-arrows.js?v=2.18.21"></script>
+    <script src="js/08-version-manager.js?v=2.18.21"></script>
+    <script src="js/09-common-values.js?v=2.18.21"></script>
+    <script src="js/10-tables-filters.js?v=2.18.21"></script>
+    <script src="js/11-mobile.js?v=2.18.21"></script>
+    <script src="js/12-value-graph.js?v=2.18.21"></script>
+    <script src="js/13-undo.js?v=2.18.21"></script>
+    <script src="js/14-compare.js?v=2.18.21"></script>
+    <script src="js/15-criteria-coverage.js?v=2.18.21"></script>
+    <script src="js/16-value-views.js?v=2.18.21"></script>
+    <script src="js/17-backup.js?v=2.18.21"></script>
+    <script src="js/18-plan-check.js?v=2.18.21"></script>
+    <script src="js/19-report.js?v=2.18.21"></script>
+    <script src="js/20-fit-page.js?v=2.18.21"></script>
+    <script src="js/21-legend-focus.js?v=2.18.21"></script>
+    <script src="js/22-draft-views.js?v=2.18.21"></script>
+    <script src="js/23-value-drag.js?v=2.18.21"></script>
+    <script src="js/24-fit-lens.js?v=2.18.21"></script>
+    <script src="js/25-tab-tools.js?v=2.18.21"></script>
+    <script src="js/26-browser-fullscreen.js?v=2.18.21"></script>
+    <script src="js/27-joined-tables.js?v=2.18.21"></script>
+    <script src="js/28-import-versions.js?v=2.18.21"></script>
+    <script src="js/29-confirm-log.js?v=2.18.21"></script>
+    <script src="js/30-baseline-version.js?v=2.18.21"></script>
+    <script src="js/31-draft-records.js?v=2.18.21"></script>
+    <script src="js/32-auto-save.js?v=2.18.21"></script>
+    <script src="js/33-value-layout.js?v=2.18.21"></script>
+    <script src="js/34-value-changes.js?v=2.18.21"></script>
     <!-- 변경이력 floating 버튼 삭제 -->
     <div id="changeHistoryPanel" style="display:none;position:fixed;top:120px;right:40px;width:360px;min-width:360px;max-width:360px;min-height:120px;height:380px;max-height:80vh;z-index:1002;background:linear-gradient(120deg,#f8fafc 80%,#e3f0ff 100%);box-shadow:0 4px 24px rgba(0,0,0,0.18);border-radius:14px;overflow:hidden;">
         <div id="changeHistoryPanelHeader" style="cursor:move;padding:8px 14px 8px 14px;background:#1976d2;color:#fff;font-weight:bold;border-radius:14px 14px 0 0;user-select:none;display:flex;align-items:center;justify-content:space-between;">

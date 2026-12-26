@@ -464,7 +464,8 @@ function startCellEdit(cell) {
     // 편집 가능한 입력 필드 생성 (셀 전체 영역 사용)
     const input = document.createElement('input');
     input.type = 'text';
-    input.value = cell.textContent.trim();
+    const shown = cell.textContent.trim();
+    input.defaultValue = shown === '-' ? '' : shown;
     input.className = 'cell-edit-input';
     
 
@@ -725,8 +726,8 @@ function saveCellEdit(cell) {
     const newValue = input.value.trim();
     const originalContent = cell.getAttribute('data-original-content');
     
-    // 값이 변경되었는지 확인
-    if (newValue !== cell.textContent.trim()) {
+    // 값이 변경되었는지 확인. 빈 칸은 '-'로 보이지만 값이 아니다
+    if (newValue !== input.defaultValue) {
         // 매트릭스 테이블의 경우 특별한 처리
         if (cell.closest('#matrixTable')) {
             handleMatrixCellEdit(cell, newValue, originalContent);
@@ -745,19 +746,8 @@ function saveCellEdit(cell) {
 // 교과목 관리 셀 편집 처리 (임시 저장)
 function handleCourseTableEdit(cell, newValue, originalContent) {
     const row = cell.closest('tr');
-    const courseIndex = Array.from(row.parentNode.children).indexOf(row);
     const cellIndex = Array.from(row.children).indexOf(cell);
-    
-    // 필터링된 목록에서 원본 인덱스 찾기
-    const list = filteredCourses || courses;
-    const course = list[courseIndex];
-    if (!course) {
-        cell.innerHTML = originalContent;
-        return;
-    }
-    
-    // 원본 배열에서 해당 교과목 찾기
-    const originalIndex = courses.findIndex(c => c.id === course.id);
+    const originalIndex = courses.findIndex(c => c.id === row.dataset.courseId);
     
     if (originalIndex === -1) {
         cell.innerHTML = originalContent;
@@ -811,8 +801,7 @@ function handleCourseTableEdit(cell, newValue, originalContent) {
             return;
     }
     
-    // 성공 메시지
-    cell.innerHTML = newValue;
+    cell.textContent = newValue || '-';
     showToast('변경사항이 임시 저장되었습니다. 저장 버튼을 눌러주세요.');
 }
 
@@ -1080,17 +1069,7 @@ function showTab(tabName, event) {
         updateColorLegendCommonValues(); // 색상 범례 업데이트
         
         // 보기 모드 버튼 초기 상태 설정
-        const button = document.getElementById('viewModeToggleCommonValues');
-        const text = document.getElementById('viewModeTextCommonValues');
-        if (button && text) {
-            if (showChangesModeCommonValues) {
-                text.textContent = '변경 표시 끄기';
-                button.style.background = '#6c757d';
-            } else {
-                text.textContent = '변경 표시 켜기';
-                button.style.background = '#28a745';
-            }
-        }
+        document.getElementById('viewModeToggleCommonValues').setAttribute('aria-checked', showChangesModeCommonValues);
     }
     
     // 매트릭스 탭 클릭 시 제목 복원
@@ -1215,6 +1194,7 @@ function renderCourses() {
             row.classList.add(rowClass);
         }
         
+        row.dataset.courseId = course.id;
         row.innerHTML = `
             <td class="no-edit">${course.yearSemester}</td>
             <td class="no-edit">${course.courseNumber}</td>

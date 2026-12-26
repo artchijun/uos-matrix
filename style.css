@@ -7147,3 +7147,51 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 #draftRecords .pending-work :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #draftRecords .pending-work b { font-size: 13px; }
 #draftRecords .pending-work em { flex: none; font-size: 11px; font-style: normal; font-weight: 700; color: #1f5fbf; }
+
+/* ===== 위쪽 단추 정리 (2.18.21): 색과 테두리는 저장·편집에만. 버전과 저장은 맨 위 줄, 표를 다루는 단추는 표 바로 위 ===== */
+[id^="editModeToggle"][hidden] { display: none !important; }
+.save-split { display: inline-flex; }
+[id^="viewModeToggle"]::before { content: ''; display: inline-block; flex: none; width: 24px; height: 14px; margin-right: 6px; border-radius: 7px; vertical-align: -2px; background: radial-gradient(circle at 7px 7px, #fff 4.6px, transparent 5.2px) #b4bcc7; }
+[id^="viewModeToggle"][aria-checked=true]::before { background: radial-gradient(circle at 17px 7px, #fff 4.6px, transparent 5.2px) #2563b8; }
+#saveMenu { position: fixed; z-index: 1200; box-sizing: border-box; min-width: 230px; padding: 6px; background: #fff; border: 1px solid #d5dbe3; border-radius: 12px; box-shadow: 0 14px 36px rgba(20, 35, 60, .2); }
+#saveMenu[hidden], body:not(.is-editor) #saveMenu { display: none; }
+#saveMenu button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: #1f2937; font: inherit; text-align: left; cursor: pointer; }
+#saveMenu button:is(:hover, :focus-visible) { background: #e8f1fd; outline: 0; }
+#saveMenu b { display: block; font-size: 13px; font-weight: 600; }
+#saveMenu small { display: block; margin-top: 2px; font-size: 12px; color: #5b6472; }
+@media (min-width: 769px) and (pointer: fine) {
+    .version-buttons-line { align-items: center; gap: 2px; }
+    .version-controls { gap: 8px 6px; }
+    .version-buttons-line .btn-sm:not(.btn-save, .btn-edit-lock) { padding: 0 10px; background: none; border-color: transparent; }
+    .version-buttons-line .btn-sm:not(.btn-save, .btn-edit-lock):hover:not(:disabled) { background: #e6ebf1; }
+    .version-buttons-line .undo-buttons { margin: 0 8px 0 6px; padding: 0 6px; border: solid #d5dbe3; border-width: 0 1px; }
+    .version-buttons-line .undo-buttons .btn { height: 26px; }
+    .version-buttons-line .btn-edit-lock { margin-left: 6px; }
+    .version-info-line #draftRecordButton { background: none; }
+    .save-split .btn-save:first-child { border-radius: 8px 0 0 8px; }
+    .save-split #saveMenuButton { min-width: 0; width: 26px; padding: 0; border-left-color: #7ea3d8; border-radius: 0 8px 8px 0; }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    body.fit .tabs .fit-font, .tabs .fit-toggle, .tabs .fit-toggle[aria-pressed=true] { border-color: transparent; background: none; }
+    body.fit .tabs .fit-font { margin-right: 2px; overflow: visible; }
+    .tabs .fit-font button { border: 0; border-radius: 6px; }
+    #courses > .courses-controls { display: none !important; } /* 단추는 필터 줄로 옮겨져 있다 */
+    .tabs #fitFontValue { min-width: 62px; padding-inline: 4px; border: 0; }
+    .tabs > .tab-tools .btn { color: var(--ink) !important; background: none !important; border: 1px solid transparent; font-weight: 500; }
+    .tabs > .tab-tools .btn:hover { background: #e6ebf1 !important; transform: none; }
+    .tabs :is(.fit-font button:hover:not(:disabled), .fit-toggle:hover) { background: #e6ebf1; }
+    .tabs .fit-toggle[aria-pressed=true] { font-weight: 600; }
+    .content.active:not(.fullscreen-active) .table-tools:not([hidden]) { display: flex !important; flex: none; align-items: center; gap: 2px; width: auto; height: 28px; margin: 0 0 0 auto !important; padding: 0 !important; background: none; border: 0; }
+    .content.active:not(.fullscreen-active) .table-tools .btn { height: 28px !important; padding: 0 9px !important; font-size: 12.5px !important; font-weight: 500; color: var(--ink) !important; background: none !important; border: 1px solid transparent; border-radius: 7px; }
+    .content.active:not(.fullscreen-active) .table-tools .btn:hover { background: #e6ebf1 !important; transform: none; }
+    .content.active:not(.fullscreen-active) .table-tools .btn span { font-size: inherit !important; }
+    .table-tools .btn-add { order: -1; color: #1d4f95 !important; font-weight: 600 !important; }
+    .table-tools .view-mode-switch { order: 0; }
+    .table-tools .btn-secondary { order: 1; }
+    .table-tools .btn-primary { order: 2; }
+    .table-tools .font-size-controls { order: 3; }
+    .content .table-tools .btn-add:not([style*="none"]) + *, .content .table-tools .view-mode-switch { margin-left: 0 !important; }
+}
+@media (min-width: 1024px) and (max-width: 1239px) and (hover: hover) and (pointer: fine) {
+    body .content.active:not(.fullscreen-active) > :is(.filters, .matrix-controls) { flex-wrap: wrap; height: auto; }
+}

@@ -630,20 +630,7 @@ let showChangesModeCommonValues = false; // 기본값을 변경사항 적용으�
 // 보기 모드 전환 함수 (이수모형 탭용)
 function toggleViewModeCurriculum() {
     showChangesModeCurriculum = !showChangesModeCurriculum;
-    const button = document.getElementById('viewModeToggleCurriculum');
-    const text = document.getElementById('viewModeTextCurriculum');
-    
-    if (button && text) {
-        if (showChangesModeCurriculum) {
-            // 변경사항 표시 모드
-            text.textContent = '변경 표시 끄기';
-            button.style.background = '#6c757d';
-        } else {
-            // 변경사항 적용 모드
-            text.textContent = '변경 표시 켜기';
-            button.style.background = '#28a745';
-        }
-    }
+    document.getElementById('viewModeToggleCurriculum').setAttribute('aria-checked', showChangesModeCurriculum);
     
     // 이수모형 탭이 활성화된 경우에만 테이블 재렌더링
     const curriculumTab = document.getElementById('curriculum');
@@ -655,20 +642,7 @@ function toggleViewModeCurriculum() {
 // 보기 모드 전환 함수 (공통가치대응 탭용)
 function toggleViewModeCommonValues() {
     showChangesModeCommonValues = !showChangesModeCommonValues;
-    const button = document.getElementById('viewModeToggleCommonValues');
-    const text = document.getElementById('viewModeTextCommonValues');
-    
-    if (button && text) {
-        if (showChangesModeCommonValues) {
-            // 변경사항 표시 모드
-            text.textContent = '변경 표시 끄기';
-            button.style.background = '#6c757d';
-        } else {
-            // 변경사항 적용 모드
-            text.textContent = '변경 표시 켜기';
-            button.style.background = '#28a745';
-        }
-    }
+    document.getElementById('viewModeToggleCommonValues').setAttribute('aria-checked', showChangesModeCommonValues);
     
     // 공통가치대응 탭이 활성화된 경우에만 테이블 재렌더링
     const commonValuesTab = document.getElementById('commonValues');
@@ -680,20 +654,7 @@ function toggleViewModeCommonValues() {
 // 보기 모드 전환 함수 (매트릭스 탭용)
 function toggleViewModeMatrix() {
     showChangesModeMatrix = !showChangesModeMatrix;
-    const button = document.getElementById('viewModeToggleMatrix');
-    const text = document.getElementById('viewModeTextMatrix');
-    
-    if (button && text) {
-        if (showChangesModeMatrix) {
-            // 변경사항 표시 모드
-            text.textContent = '변경 표시 끄기';
-            button.style.background = '#6c757d';
-        } else {
-            // 변경사항 적용 모드
-            text.textContent = '변경 표시 켜기';
-            button.style.background = '#28a745';
-        }
-    }
+    document.getElementById('viewModeToggleMatrix').setAttribute('aria-checked', showChangesModeMatrix);
     
     // 매트릭스 테이블 다시 렌더링
     renderMatrix();

@@ -446,9 +446,13 @@ test('편집을 시작하면 매트릭스와 이수모형을 바로 고칠 수 �
     const old = await marks();
     await mark();
     yes(await marks() !== old, '매트릭스 누르기');
-    await page.click('#editModeToggle');
-    await page.evaluate(() => { showTab('curriculum'); showTab('matrix'); });
-    same(await page.evaluate(() => isEditModeMatrix), false, '직접 끈 탭');
+    same(await page.locator('[id^=editModeToggle]:visible').count(), 0, '표 수정 단추는 없다');
+    await page.evaluate(() => showTab('courses'));
+    const professor = i => page.evaluate(i => courses.filter(c => !c.isDeleted)[i].professor || '', i);
+    const cell = i => page.evaluate(i => { const c = courses.filter(c => !c.isDeleted)[i]; return `#coursesTableBody tr[data-course-id="${c.id}"] td:nth-child(4)`; }, i);
+    await page.evaluate(() => { const [a, b] = courses.filter(c => !c.isDeleted); a.professor = ''; b.professor = '가나다'; renderCourses(); });
+    const type = async (i, text) => { await page.click(await cell(i)); if (text !== null) await page.fill('.cell-edit-input', text); await page.locator('.cell-edit-input').blur(); return professor(i); };
+    same([await type(0, null), await type(0, '홍길동'), await type(1, '')], ['', '홍길동', ''], '담당교수: 눌렀다 나오기, 적기, 지우기');
 });
 
 test('휴대폰에서 과목 설명이 화면 아래에 붙는다', async () => {
@@ -467,7 +471,15 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
     await page.evaluate(() => showTab('matrix'));
     await seen(['text=버전 관리', 'text=변경 이력', '#editLockButton', '#fitToggle', '#viewModeToggleMatrix', '#fullscreen-text']);
     await unlock(page);
-    await seen(['.btn-save', 'text=새 버전으로 저장', '#editModeToggle']);
+    await seen(['.btn-save', '#saveMenuButton']);
+    await page.click('#saveMenuButton');
+    await seen(['#saveMenu >> text=새 버전으로 저장']);
+    await page.keyboard.press('Escape');
+    yes(!await page.locator('#saveMenu').isVisible(), 'Esc로 닫기');
+    await page.click('#saveMenuButton');
+    await page.click('#saveMenu >> text=새 버전으로 저장');
+    await seen(['#versionNameInput']);
+    await page.evaluate(() => document.querySelector('#versionNameInput').closest('dialog, .modal').querySelector('.close, [onclick*=close]')?.click());
     same(await page.locator('img[alt="uosarch 로고"]').count(), 0, '로고');
     for (const width of [1280, 1366, 1744]) {
         await page.setViewportSize({ width, height: 800 });
@@ -476,7 +488,7 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
             await page.waitForTimeout(200);
             const spread = await page.evaluate(() => { const r = [...document.querySelectorAll('.tabs button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()), y = r.map(q => q.top + q.height / 2); return [Math.round(Math.max(...y) - Math.min(...y)), Math.round(Math.max(...r.map(q => q.height))), r.some(q => q.right > innerWidth)]; });
             yes(spread[0] <= 10 && spread[1] <= 45 && !spread[2], `${width} ${tab} 한 줄이 아님 ${spread}`);
-            const spare = await page.evaluate(() => { const r = document.querySelector('.tab-tools:not([hidden])').getBoundingClientRect().left, tabs = [...document.querySelectorAll('.tabs > .tab')]; return Math.round(r - tabs.at(-1).getBoundingClientRect().right); });
+            const spare = await page.evaluate(() => { const r = Math.min(...[...document.querySelectorAll('.tabs > :is(.tab-tools, .fit-font)')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().left)), tabs = [...document.querySelectorAll('.tabs > .tab')]; return Math.round(r - tabs.at(-1).getBoundingClientRect().right); });
             yes(spare >= 20, `${width} ${tab} 탭과 단추 사이 ${spare}px (글꼴 폭 차이를 견딜 여유)`);
         }
     }
@@ -487,7 +499,7 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
     yes(await page.locator('#matrix > .matrix-controls #fullscreen-text').isVisible(), '전체 화면에서 단추가 제자리');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    yes(await page.locator('.tabs #fullscreen-text').isVisible(), '전체 화면을 나오면 탭 줄');
+    yes(await page.locator('.table-tools #fullscreen-text').isVisible(), '전체 화면을 나오면 표 바로 위');
     await page.click('#fitToggle');
     await page.waitForTimeout(300);
     same(await page.evaluate(() => getComputedStyle(document.querySelector('#matrixTable tbody td')).fontSize), '13px', '맞춤을 끈 글자');
