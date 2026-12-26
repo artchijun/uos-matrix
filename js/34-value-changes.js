@@ -45,17 +45,20 @@ function listValueChanges(baseName = baselineVersion || getKnownStart()) {
 // 시작 버전에서 달라진 모든 것. 저장 설명과 확정 기록에 쓴다
 const listAllChanges = () => [...listPendingChanges(), ...listValueChanges(getKnownStart()).map(({ before, after, ...item }) => item)];
 
-function revertValueChange({ id, name, detail, before, after }) {
-    if (!requireEditor()) return;
-    if (id.startsWith(ACTIVITY)) {
-        const names = getActivityNames();
-        if (detail === '비교과 추가') setActivityNames(names, names.filter(n => n !== name));
-        else {
-            if (detail === '비교과 삭제') setActivityNames(names, [...names, name]);
-            VALUE_KEYS.forEach(key => { if (before.includes(key) !== after.includes(key)) toggleActivityValue(name, key); });
-        }
-        renderCommonValuesTable();
-    } else VALUE_KEYS.forEach(key => { if (before.includes(key) !== after.includes(key)) toggleCourseValue(id, key); });
+function undoValueChange({ id, name, detail, before, after }) {
+    const differs = VALUE_KEYS.filter(key => before.includes(key) !== after.includes(key));
+    if (!id.startsWith(ACTIVITY)) return differs.forEach(key => toggleCourseValue(id, key));
+    const names = getActivityNames();
+    if (detail === '비교과 추가') return setActivityNames(names, names.filter(n => n !== name));
+    if (detail === '비교과 삭제') setActivityNames(names, [...names, name]);
+    differs.forEach(key => toggleActivityValue(name, key));
+}
+
+// 하나 또는 모두(변경 이력의 '초기화') 되돌린다
+function revertValueChanges(items) {
+    if (!requireEditor() || !items.length) return;
+    items.forEach(undoValueChange);
+    renderCommonValuesTable();
     recordUndo();
     renderChangeHistoryPanel();
 }
@@ -66,7 +69,7 @@ function appendValueChanges(list, items) {
         const line = Object.assign(document.createElement('li'), { innerHTML: `<span class="change-history-type 공통가치">공통가치</span>
             <span class="change-history-summary"><b>${escapeHtml(item.name)}</b> ${item.detail ? `<small>${escapeHtml(item.detail)}</small> ` : ''}${item.changes.map(([, a, b]) => `<span style="color:#888">${a || '없음'}</span>→<span style="color:#1976d2">${b || '없음'}</span>`).join('')}</span>
             <button class="change-history-delete-btn" title="이 변경 되돌리기">&times;</button>` });
-        line.querySelector('button').onclick = () => revertValueChange(item);
+        line.querySelector('button').onclick = () => revertValueChanges([item]);
         list.append(line);
     });
 }

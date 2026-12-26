@@ -854,7 +854,8 @@ test('공통가치와 비교과의 변경이 변경 이력과 저장 기록에 �
     same((await lines()).sort(), [`${a.courseName} 환경→환경·기술`, `${b.courseName} 창의→없음`, '공모전 비교과 창의→환경·창의', '답사 비교과 삭제 창의→없음', '특강 비교과 추가'].sort(), '목록');
     // 배정을 뺀 칸에 옛 블록 글자가 나타나지 않는다
     same(await page.evaluate(() => document.getElementById('commonValues-cell-설계-value3').textContent.trim()), '', '빈 칸');
-    await save(page);
+    await page.evaluate(() => saveCurrentVersion());
+    await page.waitForTimeout(500);
     const saved = await page.evaluate(() => currentVersion), stored = await api('GET', `versions/${saved}`);
     yes(stored.metadata.description.includes('공통가치 5'), `설명: ${stored.metadata.description}`);
     same(Object.values(stored.commonValuesTab.commonValuesCellTexts).flatMap(c => Object.values(c)).filter(Boolean), [], '블록 글자는 저장하지 않는다');
@@ -862,6 +863,11 @@ test('공통가치와 비교과의 변경이 변경 이력과 저장 기록에 �
     const undoLine = name => page.evaluate(name => [...document.querySelectorAll('#changeHistoryPanelList li')].find(li => li.querySelector('b')?.textContent === name).querySelector('.change-history-delete-btn').click(), name);
     for (const n of [a.courseName, '답사', '특강', '공모전']) await undoLine(n);
     same(await lines(), [`${b.courseName} 창의→없음`], '되돌린 뒤');
+    // 초기화는 공통가치도 되돌린다
+    await page.evaluate(() => resetAllChanges());
+    await page.waitForTimeout(300);
+    same([await lines(), await page.evaluate(id => getValueCourses().find(i => i.course.id === id).values, b.id)], [[], ['value3']], '초기화');
+    await page.evaluate(id => toggleCourseValue(id, 'value3'), b.id);
     // 확정하면 비워지고 확정 기록에 남는다
     await page.evaluate(() => confirmAllChanges());
     await page.waitForTimeout(800);

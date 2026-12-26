@@ -948,6 +948,8 @@ async function resetAllChanges() {
         return;
     }
     
+    revertValueChanges(listValueChanges()); // 공통가치와 비교과 배정도
+    
     // 공통가치대응 표의 셀 데이터 보존
     const currentCommonValuesData = collectCommonValuesTableData();
     
