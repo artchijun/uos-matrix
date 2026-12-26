@@ -1448,7 +1448,11 @@ test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과
     page.accept = true;
     for (let left = 3; left; left--) {
         same(await page.locator('#changeHistoryPanelList .change-history-delete-btn').count(), left, '취소 단추');
-        yes(Number(await page.evaluate(() => getComputedStyle(document.querySelector('#changeHistoryPanelList .change-history-delete-btn')).opacity)) === 1, '늘 보인다');
+        const shown = () => page.evaluate(() => Number(getComputedStyle(document.querySelector('#changeHistoryPanelList .change-history-delete-btn')).opacity));
+        await page.mouse.move(2, 2); await settle();
+        same(await shown(), 0, '평소에는 숨는다');
+        await page.locator('#changeHistoryPanelList li').first().hover(); await settle();
+        same(await shown(), 1, '마우스를 올리면 나온다');
         await page.locator('#changeHistoryPanelList .change-history-delete-btn').first().click(); await settle();
     }
     same(await page.evaluate(() => [Number(courses[0].credits), courses[0].professor === '새 교수', matrixData[courses[1].id].slice(0, 2), courses.some(c => c.id === 'new-one')]), [9, false, marksBefore, false], '한 줄씩 취소');
