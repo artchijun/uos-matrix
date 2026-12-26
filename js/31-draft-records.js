@@ -35,7 +35,7 @@ function getWorkName() {
 }
 function getRecordLabel(name) {
     if (!versions[name] || !isDraftVersion(name)) return getReadableName(name || '기본');
-    if (isPending(name)) return '저장 전 작업';
+    if (isPending(name)) return '자동 저장';
     if (isNamedProposal(name)) return name;
     const records = getVersionGroups().find(group => group.names.includes(name))?.names.filter(n => !isPending(n));
     return records ? `기록 ${records.length - records.indexOf(name)}` : getReadableName(name);
@@ -64,13 +64,13 @@ function renderDraftRecords() {
     button.hidden = !names.length;
     if (!names.length) { panel.hidden = true; return; }
     const at = names.indexOf(currentVersion), pending = names.find(isPending), records = names.filter(name => name !== pending);
-    const number = name => records.length - records.indexOf(name); // 오래된 것이 1. '저장 전 작업'은 세지 않는다
-    button.innerHTML = pending === currentVersion ? '저장 전 작업 <i>▾</i>' : `기록 <b>${number(currentVersion)}</b>/${records.length}${isNamedProposal(currentVersion) && getMainName() !== currentVersion ? ` · ${escapeHtml(currentVersion)}` : ''} <i>▾</i>`;
+    const number = name => records.length - records.indexOf(name); // 오래된 것이 1. '자동 저장'은 세지 않는다
+    button.innerHTML = pending === currentVersion ? '자동 저장 <i>▾</i>' : `기록 <b>${number(currentVersion)}</b>/${records.length}${isNamedProposal(currentVersion) && getMainName() !== currentVersion ? ` · ${escapeHtml(currentVersion)}` : ''} <i>▾</i>`;
     if (panel.hidden) return;
     const scroll = panel.querySelector('ol')?.scrollTop || 0;
     panel.innerHTML = `
         <header><b>기록 ${records.length}개</b><small>누르면 열립니다</small></header>
-        ${pending ? `<div class="pending-work"><button type="button" data-name="${escapeHtml(pending)}"${pending === currentVersion ? ' aria-current="true"' : ''}><div><b>저장 전 작업</b><small>${escapeHtml(describePending(pending))}</small></div>${pending === currentVersion ? '<em>보는 중</em>' : ''}</button><button type="button" class="editor-only" data-pending="keep" title="번호 있는 기록으로 남깁니다">저장</button><button type="button" class="editor-only" data-pending="discard">버리기</button></div>` : ''}
+        ${pending ? `<div class="pending-work"><button type="button" data-name="${escapeHtml(pending)}"${pending === currentVersion ? ' aria-current="true"' : ''}><div><b>자동 저장</b><small>${escapeHtml(describePending(pending))}</small></div>${pending === currentVersion ? '<em>보는 중</em>' : ''}</button><button type="button" class="editor-only" data-pending="keep" title="번호 있는 기록으로 남깁니다">저장</button><button type="button" class="editor-only" data-pending="discard">버리기</button></div>` : ''}
         <ol>${records.map((name, i) => {
             const { description, savedBy, startedFrom } = versions[name].metadata || {}, named = isNamedProposal(name), time = getSaveTime(name), key = escapeHtml(name);
             const from = startedFrom && `${getReadableName(startedFrom)}에서 이어 고치는 중` !== getMainName() ? `<small class="started-from">${escapeHtml(describeStart(name))}</small>` : ''; // 묶음과 다른 버전에서 시작한 것만
@@ -136,7 +136,7 @@ function createWorkItem(names) {
     item.className = `version-item draft working${isCurrent ? ' current-version' : ''}`;
     item.dataset.versionName = names[0];
     item.dataset.records = JSON.stringify(names); // 순서를 저장할 때 함께 옮긴다
-    const summary = [records.length && `마지막 저장 ${getSaveTime(records[0])}`, records.length < names.length && '저장 전 작업 있음'].filter(Boolean).join(' · ');
+    const summary = [records.length && `마지막 저장 ${getSaveTime(records[0])}`, records.length < names.length && '자동 저장된 것 있음'].filter(Boolean).join(' · ');
     item.innerHTML = `<div class="version-item-info"><div class="version-item-name"><span class="version-title">${escapeHtml(getWorkName() || '고치는 중')}</span></div><div class="version-item-summary">${escapeHtml(summary)}</div></div>
         ${isCurrent ? '<b class="version-now">지금 보는 중</b>' : ''}`;
     makeSelectable(item);

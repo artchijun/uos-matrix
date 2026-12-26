@@ -248,10 +248,10 @@ const isNamedProposal = name => isDraftVersion(name) && getReadableName(name) ==
 
 // 저장 시각이 이름인 수정중 기록은 날짜로 읽어 준다. 진짜 이름은 마우스를 올리면 보인다
 function getReadableName(name) {
-    if (isPending(name)) return '저장 전 작업';
+    if (isPending(name)) return '자동 저장';
     const m = name.match(/^(\d{4})(\d{2})(\d{2})_(\d{2}:\d{2})(:\d{2})?( 수정중| 확정)?$/);
     if (!m || !m[6] && !isDraftVersion(name)) return name;
-    return `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} ${m[6] === ' 확정' ? '확정' : '작업'}`;
+    return `${m[1]}년 ${+m[2]}월 ${+m[3]}일 ${m[4]} ${isDraftVersion(name) ? '작업' : '확정'}`;
 }
 
 // 버전 한 줄. 줄에는 단추를 두지 않는다. 줄을 누르면 골라지고, 창 아래의 단추 한 벌이 고른 버전에 작동한다
@@ -411,12 +411,15 @@ async function setVersionStatus(name, status) {
     if (isOpen && hasUnsavedChanges()) return tellUser('저장되지 않은 수정이 있습니다.\n저장한 뒤 다시 눌러 주세요.');
     const text = status === 'final' ? `'${name}'을(를) 확정본으로 바꿀까요?\n목록에 따로 한 칸으로 나오고, 그 아래에 있던 안은 이 확정본의 안이 됩니다.` : `'${name}'을(를) 안으로 바꿀까요?\n바로 위 확정본 아래에 묶입니다. 내용은 바뀌지 않습니다.`;
     if (!await askUser(text, { yes: '바꾸기' })) return;
+    // 안으로 바꾸면 어느 버전에서 시작했는지도 적는다. 확정할 때 함께 남긴 기록이 알고 있다
+    const source = Object.values(versions).find(v => v.metadata?.confirmedAs === name && v.metadata.startedFrom)?.metadata.startedFrom;
+    const startedFrom = status === 'draft' && !versions[name].metadata?.startedFrom && source !== name && versions[source] ? { startedFrom: source } : {};
     try {
-        await updateFirebase({ [`versions/${name}/metadata/status`]: status });
+        await updateFirebase({ [`versions/${name}/metadata/status`]: status, ...(startedFrom.startedFrom ? { [`versions/${name}/metadata/startedFrom`]: source } : {}) });
     } catch (error) {
         return tellUser(`바꾸지 못했습니다.\n${error.message}`);
     }
-    versions[name].metadata = { ...versions[name].metadata, status };
+    versions[name].metadata = { ...versions[name].metadata, status, ...startedFrom };
     if (isOpen && status === 'final') { // 확정본은 제 내용이 기준이다
         startFromHere(name);
         markDataSaved();

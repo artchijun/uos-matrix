@@ -485,7 +485,7 @@ test('주요 단추가 메뉴 안에 숨지 않고 바로 보인다', async () =
     const page = await openApp();
     const seen = async selectors => { for (const s of selectors) yes(await page.locator(s).first().isVisible(), `${s} 안 보임`); };
     await page.evaluate(() => showTab('matrix'));
-    await seen(['text=버전 관리', 'text=변경 이력', '#editLockButton', '#fitToggle', '#viewModeToggleMatrix', '#fullscreen-text']);
+    await seen(['.current-version-display', 'text=변경 이력', '#editLockButton', '#fitToggle', '#viewModeToggleMatrix', '#fullscreen-text']);
     await unlock(page);
     await seen(['.btn-save']);
     same(await page.locator('img[alt="uosarch 로고"]').count(), 0, '로고');
@@ -932,7 +932,7 @@ test('저장은 수정중, 확정은 확정 버전을 따로 만든다', async (
     same(await page.evaluate(() => [currentVersion.endsWith('확정'), listPendingChanges().length, hasUnsavedChanges()]), [true, 0, false], '확정 뒤');
     const draft = await api('GET', `versions/${made[0]}`), final = await api('GET', `versions/${made[1]}`);
     same([draft.metadata.status, final.metadata.status, draft.metadata.description], ['draft', 'final', '수정 1 · 삭제 1'], '상태');
-    same([draft.metadata.confirmedAs, JSON.stringify(draft.coursesTab.courses) === JSON.stringify(final.coursesTab.courses)], [made[1], true], '마지막 기록은 확정본과 같은 내용');
+    same([draft.metadata.confirmedAs, JSON.stringify(draft.coursesTab.courses) === JSON.stringify(final.coursesTab.courses)], [made[1], true], '저장한 기록을 그대로 확정하면 같은 내용');
     const log = Object.values(final.settings.confirmLog);
     same(log.length, 1, '기록 수');
     // 수정중 버전을 다시 열면 변경 표시가 살아 있다
@@ -1145,7 +1145,7 @@ test('두 확정본 사이의 저장은 수정중 하나로 묶이고 그 안에
     same(page.failed, [], '오류');
 });
 
-test('옛 기록이나 저장 안 한 수정에서 확정해도 마지막 기록이 확정본과 같다', async () => {
+test('확정은 기록을 더 만들지 않고, 저장한 기록을 확정하면 그 기록에 적힌다', async () => {
     const page = await openApp();
     await unlock(page);
     const credits = name => page.evaluate(v => Number(versions[v].coursesTab.courses[0].credits), name);
@@ -1157,13 +1157,14 @@ test('옛 기록이나 저장 안 한 수정에서 확정해도 마지막 기록
     await page.evaluate(v => restoreVersion(v), old);
     await page.evaluate(() => confirmAllChanges());
     await page.waitForTimeout(1100);
-    let [final, last] = await newest();
-    same([await credits(final), await credits(last), await page.evaluate(v => getConfirmedAs(v), last)], [7, 7, final], '옛 기록에서 확정');
+    const count = () => page.evaluate(() => Object.keys(versions).length), total = await count();
+    const [first] = await newest();
+    same([await credits(first), await page.evaluate(v => getConfirmedAs(v), old)], [7, first], '옛 기록에서 확정');
     await edit(9);
     await page.evaluate(() => confirmAllChanges());
-    [final, last] = await newest();
-    same([await credits(final), await credits(last), (await api('GET', `versions/${last}/metadata`)).confirmedAs], [9, 9, final], '저장 안 하고 확정');
-    await page.evaluate(v => renameVersion(v, '2027 최종', ''), final);
+    const [final] = await newest(), last = old;
+    same([await credits(final), await count(), (await api('GET', `versions/${final}/metadata`)).startedFrom], [9, total + 1, first], '저장 안 하고 확정하면 확정본만 생긴다');
+    await page.evaluate(v => renameVersion(v, '2027 최종', ''), first);
     same((await api('GET', `versions/${last}/metadata`)).confirmedAs, '2027 최종', '확정본 이름을 바꾸면 따라간다');
     same(page.failed, [], '오류');
 });
@@ -1208,15 +1209,16 @@ test('확정본을 고치면 수정중 기록에 자동 저장되고 확정본�
     await edit(5);
     list = await made();
     same([list.length, (await saved(list[0]))[0], (await saved(list[1]))[0]], [2, 6, 5], '새 기록');
-    // 확정하면 그 기록이 마지막 기록
+    // 확정하면 자동 저장은 그 확정본이 되고 기록으로 남지 않는다
+    const auto = list[1];
     await page.evaluate(() => confirmAllChanges());
     await page.waitForTimeout(500);
     list = await made();
-    same([list.length, (await api('GET', `versions/${list[1]}/metadata`)).confirmedAs], [3, list[2]], '확정');
+    same([list.length, list[1].endsWith('확정'), await api('GET', `versions/${auto}`), (await saved(list[1]))[0]], [2, true, null, 5], '확정');
     same(page.failed, [], '오류');
 });
 
-test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름 붙이기·버리기로 정리된다', async () => {
+test('자동 저장은 하나만 고쳐 쓰고, 저장·이름 붙이기·버리기로 정리된다', async () => {
     const final = 'A 확정', other = 'B안';
     await api('PUT', `versions/${final}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'final', timestamp: 1.7e12 } });
     await api('PUT', `versions/${other}`, { ...FIXTURE.versions[VERSION], metadata: { status: 'draft', timestamp: 1.71e12, startedFrom: final } });
@@ -1231,7 +1233,7 @@ test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름
     await on();
     await edit(7);
     const [[first]] = await autos();
-    same(await label(), '저장 전 작업', '단추');
+    same(await label(), '자동 저장', '단추');
     // 새로고침해도 이어 쓴다
     await page.reload();
     await page.waitForFunction(() => typeof isEditor !== 'undefined' && isEditor && currentVersion, null, { timeout: 15000 });
@@ -1240,7 +1242,7 @@ test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름
     await edit(8);
     same(await autos(), [[first, 8]], '새로고침 뒤');
     await page.click('#draftRecordButton');
-    same(await page.evaluate(() => [document.querySelector('.pending-work b').textContent, document.querySelectorAll('#draftRecords li').length]), ['저장 전 작업', 1], '기록 창');
+    same(await page.evaluate(() => [document.querySelector('.pending-work b').textContent, document.querySelectorAll('#draftRecords li').length]), ['자동 저장', 1], '기록 창');
     await page.evaluate(() => toggleDraftRecords(false));
     // 다른 버전을 고치면 묻고, 남기면 기록이 된다
     await page.evaluate(v => restoreVersion(v), other);
@@ -1248,7 +1250,7 @@ test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름
     page.said.length = 0;
     await edit(5);
     await page.waitForTimeout(1200);
-    yes(page.said.some(t => t.includes("앞서 고치던 '저장 전 작업'")), `물음: ${page.said}`);
+    yes(page.said.some(t => t.includes("'자동 저장'에 남아")), `물음: ${page.said}`);
     let now = await autos();
     same([now.length, now[0][1], !!(await api('GET', `versions/${first}`)).metadata.auto], [1, 5, false], '남기기');
     same(Object.values((await api('GET', `versions/${other}`)).coursesTab.courses)[0].credits === 5, false, '안은 그대로');
@@ -1258,7 +1260,7 @@ test('자동 저장은 저장 전 작업 하나만 고쳐 쓰고, 저장·이름
     // 버리면 시작한 버전으로 돌아가고 지운 버전에 남는다
     await edit(3);
     now = await autos();
-    same(now.length, 1, '새 저장 전 작업');
+    same(now.length, 1, '새 자동 저장');
     await page.evaluate(() => toggleDraftRecords(true));
     await page.click('#draftRecords [data-pending=discard]');
     await page.waitForTimeout(900);
@@ -1426,9 +1428,50 @@ test('수정중 안의 기록끼리 비교하고, 넘기면 바로 앞 기록과
     same(await changes(), ['9→4'], '새 기록');
     // 기록 창에서 골라 비교
     await page.click('#draftRecordButton');
-await page.click('#draftRecords [data-tool=compare]'); await settle();
+    await page.click('#draftRecords [data-tool=compare]'); await settle();
     same([await changes(), await page.isVisible('#draftRecords'), await page.isVisible('#changeHistoryPanel')], [['9→4'], false, true], '앞 기록과 비교');
     same(await page.evaluate(() => hasUnsavedChanges()), false, '비교는 수정이 아니다');
+    // 견주는 중에도 한 줄씩 취소할 수 있다: 앞 기록의 값으로 돌아간다
+    await page.evaluate(() => { courses[0].professor = '새 교수'; const id = courses[1].id; matrixData[id] = matrixData[id].map((v, i) => i < 2 ? (v ? 0 : 1) : v); courses.push({ ...courses[2], id: 'new-one', courseName: '새 과목' }); renderChangeHistoryPanel(); });
+    const marksBefore = await page.evaluate(() => initialMatrixData[courses[1].id].slice(0, 2));
+    page.accept = true;
+    for (let left = 3; left; left--) {
+        same(await page.locator('#changeHistoryPanelList .change-history-delete-btn').count(), left, '취소 단추');
+        yes(Number(await page.evaluate(() => getComputedStyle(document.querySelector('#changeHistoryPanelList .change-history-delete-btn')).opacity)) === 1, '늘 보인다');
+        await page.locator('#changeHistoryPanelList .change-history-delete-btn').first().click(); await settle();
+    }
+    same(await page.evaluate(() => [Number(courses[0].credits), courses[0].professor === '새 교수', matrixData[courses[1].id].slice(0, 2), courses.some(c => c.id === 'new-one')]), [9, false, marksBefore, false], '한 줄씩 취소');
+    await page.click('#endCompare'); await settle();
+    same(await page.evaluate(() => [baselineVersion, document.getElementById('changeHistoryActions').style.display]), ['', 'block'], '비교 끝내기');
+    same(page.failed, [], '오류');
+});
+
+test('매트릭스에서 고친 여러 점을 변경 이력에서 한 번에 취소하고, 확정본을 안으로 바꾸면 시작 버전이 남는다', async () => {
+    const page = await openApp();
+    await unlock(page);
+    await page.evaluate(() => { autoSaveOn = false; showTab('matrix'); });
+    const id = await page.evaluate(() => document.querySelector('#matrixTableBody tr[data-course-id]').dataset.courseId), marks = () => page.evaluate(id => JSON.stringify(matrixData[id]), id), old = await marks();
+    for (const i of [0, 1, 2]) await page.locator(`#matrixTableBody tr[data-course-id="${id}"] td[data-course-name]`).nth(i).click();
+    yes(await marks() !== old, '고침');
+    await page.evaluate(() => toggleChangeHistoryPanel());
+    page.accept = true;
+    const name = await page.evaluate(id => courses.find(c => c.id === id).courseName, id);
+    await page.locator('#changeHistoryPanelList li', { has: page.locator('b', { hasText: name }) }).filter({ hasText: 'SPC' }).locator('.change-history-delete-btn').click();
+    await page.waitForTimeout(400);
+    same(await marks(), old, '모두 취소');
+    const start = 'A 확정본';
+    await page.evaluate(() => { courses[0].credits = 9; });
+    await page.evaluate(() => confirmAllChanges());
+    await page.waitForTimeout(1200);
+    await page.evaluate(v => renameVersion(currentVersion, v, ''), start);
+    await page.evaluate(() => { courses[0].credits = 5; });
+    await page.evaluate(() => confirmAllChanges());
+    await page.waitForTimeout(1200);
+    const final = await page.evaluate(() => currentVersion);
+    await page.evaluate(v => setVersionStatus(v, 'draft'), final);
+    await page.waitForTimeout(600);
+    const meta = await api('GET', `versions/${final}/metadata`);
+    same([meta.status, meta.startedFrom, await page.evaluate(v => getReadableName(v).endsWith('작업'), final)], ['draft', start, true], '안으로 바꾼 확정본');
     same(page.failed, [], '오류');
 });
 

@@ -154,7 +154,7 @@ function describeChanges(items) {
 async function saveCurrentVersion() {
     if (!requireEditor()) return false;
     if (autoSaving) await autoSaving;
-    // '저장 전 작업'이면 그것이 기록이 된다. 다시 고치면 새 '저장 전 작업'이 시작된다
+    // '자동 저장'이면 그것이 기록이 된다. 다시 고치면 새 '자동 저장'이 시작된다
     if (isPending(currentVersion)) {
         return writeVersion(currentVersion, describeChanges(listAllChanges()), 'draft');
     }
@@ -309,6 +309,7 @@ async function writeVersionData(versionName, versionDescription, status, lastRec
         }
         
         // 깊은 복사를 통해 현재 상태의 독립적인 복사본 생성
+    const start = getStartVersion(versionName);
     const versionData = {
             coursesTab: {
                 courses: Array.isArray(courses) ? JSON.parse(JSON.stringify(courses)) : [],
@@ -356,15 +357,15 @@ async function writeVersionData(versionName, versionDescription, status, lastRec
                 timestamp: Date.now(),
                 savedBy: getEditorName() || null,
                 ...(status ? { status } : {}),
-                ...(status === 'draft' && getStartVersion(versionName) ? { startedFrom: getStartVersion(versionName) } : {}),
+                ...(start && (status === 'draft' || !isDraftVersion(start)) ? { startedFrom: start } : {}),
                 ...(auto ? { auto: true } : {})
             }
         };
         
         // 서버 저장이 확인된 뒤에만 화면 상태를 바꾼다
         const savedVersion = JSON.parse(JSON.stringify(versionData)), savedKey = takeDataSnapshot();
-        // '저장 전 작업'을 이름 붙여 저장하면 그것이 새 이름으로 옮겨 간 것이다
-        const absorbed = status === 'draft' && !auto && versionName !== currentVersion && isPending(currentVersion) ? currentVersion : null;
+        // '자동 저장'을 확정하면 그것이 확정본이 된 것이다. 기록으로 따로 남기지 않는다
+        const absorbed = !auto && versionName !== currentVersion && isPending(currentVersion) ? currentVersion : null;
         const newList = (serverVersionList.includes(versionName) ? serverVersionList : [...serverVersionList, versionName]).filter(name => name !== absorbed);
         try {
             await updateFirebase({

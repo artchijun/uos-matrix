@@ -806,27 +806,17 @@ async function handleChangeHistoryDelete(entry) {
         }
     } else if (entry.type === '매트릭스 수정 (임시)') {
         // 매트릭스 수정 (임시): 해당 변경사항을 초기 값으로 되돌림
-        if (entry.course && entry.course.courseName && entry.changes && entry.changes[0]) {
-            const change = entry.changes[0];
-            const colIndex = change.colIndex;
-            const oldValue = change.oldValue;
-            
-            // matrixData를 원래 값으로 되돌림
-            if (!matrixData[entry.course.id]) {
-                matrixData[entry.course.id] = emptyMarks();
-            }
-            matrixData[entry.course.id][colIndex] = oldValue;
-            
-            // tempMatrixData도 되돌림
-            if (tempMatrixData[entry.course.id]) {
-                tempMatrixData[entry.course.id][colIndex] = oldValue;
-            }
-        }
+        // 한 줄에 한 과목의 바뀐 점이 모두 적혀 있으므로 모두 되돌린다
+        const id = entry.course.id, undone = new Set(entry.changes.map(change => change.colIndex));
+        if (!matrixData[id]) matrixData[id] = emptyMarks();
+        entry.changes.forEach(({ colIndex, oldValue }) => {
+            matrixData[id][colIndex] = oldValue;
+            if (tempMatrixData[id]) tempMatrixData[id][colIndex] = oldValue;
+        });
         
         // 임시 변경이력에서 해당 항목 제거
         tempMatrixChangeHistory = tempMatrixChangeHistory.filter(item => 
-            !(item.courseId === entry.course.id && 
-              item.changes[0].colIndex === entry.changes[0].colIndex)
+            !(item.courseId === id && item.changes.every(change => undone.has(change.colIndex)))
         );
     }
     
@@ -849,16 +839,13 @@ async function handleChangeHistoryDelete(entry) {
 async function confirmAllChanges() {
     if (!requireEditor()) return;
     if (baselineVersion) setBaselineVersion('');
-    if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 '확정' 버전을 새로 만듭니다.\n\n변경 표시가 있는 지금 모습은 수정중의 마지막 기록으로 남습니다.`, { yes: '확정' })) {
+    if (!await askUser(`지금 모습으로 확정할까요?\n변경 표시가 없는 확정본을 새로 만듭니다.\n\n무엇이 바뀌었는지는 확정본의 변경 이력 아래 '지난 확정 기록'에 남습니다.`, { yes: '확정' })) {
         return;
     }
     const pending = listAllChanges();
     if (autoSaving) await autoSaving;
-    // 수정중의 마지막 기록은 늘 확정본과 같은 내용이다. 이미 그 기록을 보고 있을 때만 새로 남기지 않는다
-    const newest = getVersionGroups()[0], isLastRecord = newest?.draft && (newest.names[0] === currentVersion || isPending(currentVersion));
-    const needsRecord = hasUnsavedChanges() || (pending.length || isDraftVersion(currentVersion)) && !isLastRecord;
-    if (needsRecord && !await writeVersion(makeVersionName('draft'), describeChanges(pending), 'draft')) return;
-    const lastRecord = isDraftVersion(currentVersion) ? currentVersion : null;
+    // 직접 저장한 기록을 그대로 확정하면 그 기록에 확정본의 이름을 적는다. 따로 기록을 더 만들지 않고, 자동 저장은 확정본이 된다
+    const lastRecord = isDraftVersion(currentVersion) && !isPending(currentVersion) && !hasUnsavedChanges() ? currentVersion : null;
     const draftState = captureEditState();
     recordConfirm(pending);
     

@@ -54,9 +54,9 @@ function setConfirmLog(log) {
 
 const changeValue = text => text === '' ? '<i>없음</i>' : escapeHtml(text.length > 24 ? `${text.slice(0, 24)}…` : text);
 
-// 바뀐 과목 한 줄. 기준 버전과 견줄 때도 쓴다
-const renderChangeLine = item => `<li data-id="${escapeHtml(item.id || '')}"><span class="confirm-type" data-type="${escapeHtml(item.type)}">${escapeHtml(item.type)}</span><div><b>${escapeHtml(item.name)}</b>${item.detail ? ` <small>${escapeHtml(item.detail)}</small>` : ''}${
-        (item.changes || []).map(([label, a, b]) => `<div><small>${escapeHtml(label)}</small> ${changeValue(a || '')} → <strong>${changeValue(b || '')}</strong></div>`).join('')}</div></li>`;
+// 바뀐 과목 한 줄. 기준 버전과 견줄 때도 쓴다 (undo: 되돌리는 × 단추를 붙인다)
+const renderChangeLine = (item, undo) => `<li data-id="${escapeHtml(item.id || '')}"><span class="confirm-type" data-type="${escapeHtml(item.type)}">${escapeHtml(item.type)}</span><div><b>${escapeHtml(item.name)}</b>${item.detail ? ` <small>${escapeHtml(item.detail)}</small>` : ''}${
+        (item.changes || []).map(([label, a, b]) => `<div><small>${escapeHtml(label)}</small> ${changeValue(a || '')} → <strong>${changeValue(b || '')}</strong></div>`).join('')}</div>${undo === true ? '<button type="button" class="change-history-delete-btn" title="이 변경 취소">&times;</button>' : ''}</li>`;
 
 function renderConfirmLog() {
     const list = document.getElementById('changeHistoryPanelList');

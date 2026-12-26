@@ -7218,3 +7218,11 @@ body:not(.is-editor) #adoptBaseline { display: none; }
 .version-files button { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: #5b6472; font: inherit; font-size: 12px; cursor: pointer; }
 .version-files button:hover { background: #eef2f7; }
 @media (max-width: 768px), (pointer: coarse) { #versionActions button { height: 40px; padding-inline: 14px; } }
+/* 변경 이력의 취소(×)는 마우스를 올리지 않아도 보인다 */
+.is-editor #changeHistoryPanelList .change-history-delete-btn { opacity: 1; color: #98a1ad; font-size: 17px; }
+.is-editor #changeHistoryPanelList .change-history-delete-btn:is(:hover, :focus-visible) { color: #fff; background: #c0392b; }
+#changeHistoryPanelList.comparing li { position: relative; padding-right: 30px; }
+#endCompare { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid #ccd3dc; border-radius: 6px; background: #fff; color: #2f3742; font: inherit; cursor: pointer; }
+#endCompare:hover { background: #eef2f7; }
+.current-version-display { display: inline-flex; align-items: center; gap: 5px; }
+.current-version-display i { flex: none; font-size: 10px; font-style: normal; color: #6b7482; }

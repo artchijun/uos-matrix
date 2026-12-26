@@ -105,6 +105,30 @@ function setBaselineVersion(choice) {
     document.getElementById('changeHistoryPanelList').parentElement.scrollTop = 0;
 }
 
+// 견주는 화면에서 한 줄 취소: 그 과목의 달라진 것만 기준 버전의 값으로. 이때 initialCourses는 기준 버전의 것이다
+async function revertToBaseline(item) {
+    if (!requireEditor()) return;
+    if (!await askUser(`'${item.name}'의 변경을 취소할까요?\n${getBaselineName()}의 내용으로 돌아갑니다.`, { yes: '변경 취소', no: '그대로 두기' })) return;
+    if (item.type === '공통가치') return revertValueChanges([item]);
+    const texts = collectCommonValuesTableData(), { id } = item, old = initialCourses.find(c => c.id === id), at = courses.findIndex(c => c.id === id);
+    if (item.type === '추가') courses.splice(at, 1);
+    else if (item.type === '삭제') {
+        courses.push(copyData(old));
+        matrixData[id] = [...deletedCoursesData[id]?.matrixValues || initialMatrixData[id] || emptyMarks()];
+    } else {
+        const labels = new Set(item.changes.map(([label]) => label));
+        CONFIRM_FIELDS.forEach(([key, label]) => { if (labels.has(label)) courses[at][key] = old[key] ?? ''; });
+        if (!matrixData[id]) matrixData[id] = emptyMarks();
+        CRITERIA_NAMES.forEach((name, i) => {
+            if (labels.has(`${i + 1}. ${name}`)) [matrixData[id], tempMatrixData[id]].forEach(marks => { if (marks) marks[i] = initialMatrixData[id]?.[i] || 0; });
+        });
+    }
+    commonValuesCellTexts = texts;
+    redrawBaseline();
+    updateStats();
+    recordUndo();
+}
+
 // 고른 버전을 이 수정중의 시작 버전으로 삼는다. 이미 그 기준으로 바꿔 끼워 둔 상태라 원래 기준을 잊기만 하면 된다
 function adoptBaseline() {
     if (!requireEditor() || !versions[baselineVersion] || !ownBaseline) return;
@@ -171,7 +195,10 @@ function renderBaselinePanel() {
         const adopt = Object.assign(document.createElement('button'), { type: 'button', id: 'adoptBaseline', className: 'editor-only', textContent: '이 버전을 시작 버전으로 삼기', title: '앞으로 이 수정중의 변경 이력을 이 버전과의 차이로 남깁니다', onclick: adoptBaseline });
         bar.append(adopt);
     }
-    list.innerHTML = items.map(renderChangeLine).join('');
+    const back = Object.assign(document.createElement('button'), { type: 'button', id: 'endCompare', textContent: '비교 끝내기', title: '시작 버전에서 달라진 것을 보는 보통 화면으로 돌아갑니다. 확정과 초기화도 거기 있습니다', onclick: () => setBaselineVersion('') });
+    bar.append(back);
+    list.innerHTML = items.map(item => renderChangeLine(item, true)).join('');
+    [...list.children].forEach((line, i) => { line.querySelector('.change-history-delete-btn').onclick = () => revertToBaseline(items[i]); });
     list.classList.add('comparing');
     if (log) log.hidden = true;
     document.getElementById('changeHistoryActions').style.display = 'none';
